@@ -1,0 +1,76 @@
+---
+name: rauto
+description: Build a Roblox game from a prompt, inside Roblox Studio. Use when the user describes a Roblox game to make, or asks to change, fix, playtest or prepare for publishing a game in rauto. Works in C:\Users\Admin\Desktop\roblox-auto with the Roblox Studio MCP tools, and keeps each game's scripts and map in git. Not for playing Roblox, buying or selling Robux, or games in other engines.
+---
+
+# Rauto: build a Roblox game from a prompt
+
+Work in `C:\Users\Admin\Desktop\roblox-auto`. Read its `CLAUDE.md` first. The user describes a game. You plan it, write it, build the map, playtest it and fix what you find.
+
+## Before starting
+
+Call `list_roblox_studios`. If the tool is missing or lists nothing, point the user to `docs/setup.md` and say which step is left. You can still write the brief, scripts and tests, but say that nothing has been playtested.
+
+If a tool behaves differently from this file, trust the tool's own description, then fix this file.
+
+## 1. Brief
+
+1. Pick a short lowercase-hyphen name. Copy `template/` to `games/<name>/` and set `name` in its `default.project.json`.
+2. Fill in `brief.md`. Decide the small things yourself. Ask only when two readings of the prompt would give two different games.
+3. Keep the first version to one main loop that can be finished and played. Put other ideas under "Leave out for now".
+4. Show the user the brief in a few lines, then carry on building.
+
+The theme, names and characters must be original. Don't copy another game's map, art or name, and don't use brands or characters from films, anime or other games.
+
+## 2. Scripts
+
+- `src/shared` holds the rules and numbers: plain functions with no Roblox services, so Lune can test them. `src/server` holds everything that decides something. `src/client` holds input, UI and effects. Create it when it is needed.
+- **The server decides.** Never trust a price, amount, position or item sent by a client. Check the type and range of every RemoteEvent argument, and limit how often each player can fire it.
+- Rounds, purchases and anything else that moves through steps get one status and one transition function, listed in `docs/state-machines.md`.
+- Save progress with `UpdateAsync` in `pcall`. Save when a player leaves and in `BindToClose`. If loading fails, don't save over the old data with empty data.
+- Products use one `ProcessReceipt`. Grant and save first, then return `PurchaseGranted`. The same receipt must never grant twice.
+- Each new function with logic gets a test in `games/<name>/tests/`.
+
+Check with `stylua .`, `selene lune tests template games` and `lune run test`.
+
+## 3. Map
+
+1. `lune run build <name>` writes `build/<name>.rbxl`.
+2. Open it with `open_place`, using its absolute path.
+3. Build inside `Workspace.Map` only. Everything outside that folder is lost at the next build, terrain included. Use `execute_luau` for parts and `generate_procedural_model` or `generate_mesh` for props. Anchor what shouldn't fall.
+4. Lighting and other service settings go in `default.project.json`, not in Studio.
+5. Look at it with `screen_capture` from the player's height and from above.
+6. `save_place`, then `lune run save-map <name>`. **Always do both before the next build.** If you forgot, the last place is in `build/<name>.old.rbxl`.
+
+Scripts are edited in `src/`, never in Studio: a build replaces what Studio has.
+
+A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
+
+## 4. Playtest
+
+After each build: `close_place`, `lune run build <name>`, `open_place`, `start_stop_play`. Then play it as a new player would, with `character_navigation`, `user_keyboard_input` and `user_mouse_input`:
+
+- the first five minutes from the brief, start to end
+- the main loop, twice
+- every button, shop item and way to die or lose
+- a phone-sized screen, since many players are on phones
+
+Read `get_console_output` after each run. Fix every error and test again. Stop play before editing.
+
+Data saving needs a published place with "Enable Studio Access to API Services" on. If that isn't set up, say that saving wasn't tested.
+
+## 5. Finish
+
+- Commit the game by path: `games/<name>`.
+- Tell the user what the game is, what you playtested, what you couldn't test and what to try themselves.
+- Offer to open the place in Studio so they can play it.
+
+## Publishing and money
+
+- **Never publish, change a game's visibility, set a price or create a pass or product yourself.** Give the user the steps from `docs/publishing.md`.
+- Tell the user which passes and products to create. They paste the IDs back to you.
+- Prices are in Robux and always shown before buying. No fake timers, and no pressure aimed at children. Random paid items need their odds shown and are banned in some countries, so avoid them.
+- Robux become money only through Roblox's Developer Exchange. Never help sell them to other people.
+- The content and maturity questionnaire is the user's to answer. Suggest answers from what is in the game.
+
+When the user says something didn't work, fix the game, then add what was learned to this file.

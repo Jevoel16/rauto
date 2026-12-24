@@ -1,0 +1,20 @@
+{
+  "name": "template",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": { "optional": "src/client" } }
+      }
+    },
+    "Workspace": {
+      "Map": { "$path": "map.rbxm" }
+    }
+  }
+}

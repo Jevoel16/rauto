@@ -1,0 +1,8 @@
+/build/
+*.rbxl.lock
+*.rbxlx.lock
+*.log
+.env*
+!.env.example
+.claude/
+CLAUDE.md
