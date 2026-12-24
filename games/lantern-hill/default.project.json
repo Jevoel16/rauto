@@ -1,0 +1,30 @@
+{
+  "name": "lantern-hill",
+  "tree": {
+    "$className": "DataModel",
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 18.2,
+        "Brightness": 2,
+        "OutdoorAmbient": [0.42, 0.38, 0.5]
+      }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Workspace": {
+      "Map": { "$path": "map.rbxm" }
+    }
+  }
+}
