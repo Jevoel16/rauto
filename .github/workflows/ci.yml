@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rokit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROKIT_SHA256: 951a7f3ec3d2a5e021fd1867d32f69f010ee4c2927f644b759578afc59c65fc0
+        run: |
+          gh release download v1.2.0 -R rojo-rbx/rokit -p rokit-1.2.0-linux-x86_64.zip -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo "$ROKIT_SHA256  rokit-1.2.0-linux-x86_64.zip" | sha256sum -c
+          unzip -q rokit-1.2.0-linux-x86_64.zip
+          chmod +x rokit
+          ./rokit self-install
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+      - name: Install the pinned tools
+        run: rokit install --no-trust-check
+      - run: stylua --check .
+      - run: selene lune tests template games
+      - run: lune run test
+      - run: lune run build
