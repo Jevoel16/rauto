@@ -2,19 +2,89 @@
   "name": "toxic-or-tasty",
   "tree": {
     "$className": "DataModel",
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 14.6,
+        "Brightness": 3,
+        "ExposureCompensation": 0.25,
+        "Ambient": [
+          0.32,
+          0.34,
+          0.32
+        ],
+        "OutdoorAmbient": [
+          0.56,
+          0.58,
+          0.54
+        ],
+        "ColorShift_Top": [
+          0.12,
+          0.08,
+          0.02
+        ]
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.3,
+          "Offset": 0.1,
+          "Color": [
+            0.84,
+            0.87,
+            0.81
+          ],
+          "Decay": [
+            0.55,
+            0.63,
+            0.55
+          ],
+          "Haze": 1.2,
+          "Glare": 0.1
+        }
+      }
+    },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false,
+        "RespawnTime": 3
+      }
+    },
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "Act": {
+          "$className": "RemoteEvent"
+        },
+        "State": {
+          "$className": "RemoteEvent"
+        },
+        "Notice": {
+          "$className": "RemoteEvent"
+        }
+      }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" }
+      "Server": {
+        "$path": "src/server"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Client": { "$path": { "optional": "src/client" } }
+        "Client": {
+          "$path": "src/client"
+        }
       }
     },
     "Workspace": {
-      "Map": { "$path": "map.rbxm" }
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "Map": {
+        "$path": "map.rbxm"
+      }
     }
   }
 }

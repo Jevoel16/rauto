@@ -87,3 +87,18 @@ local nose: any = { stat = "nose", strength = 10, secondsLeft = 180 }
 assert(Profile.senseRange(new, nose) == 50, "a nose potion adds range")
 local poisoned = Profile.eat(new, mushroom(true, 6))
 assert(Profile.senseRange(poisoned) == 10, "poison never takes the sense away completely")
+
+assert(Profile.walkSpeed(new) == 16 and Profile.jumpHeight(new) == 7.2, "starts at Roblox's normal movement")
+assert(Profile.walkSpeed(sick) < 16 and Profile.jumpHeight(sick) < 7.2, "poison slows and shortens jumps")
+assert(Profile.walkSpeed(full) == 28, "full speed points add 12")
+
+assert(Profile.read(nil).coins == 0, "a new player starts fresh")
+local loaded: any = Profile.read(brewer)
+assert(loaded.health.strength == 20 and loaded.counts.witch == 1, "keeps poison and progress")
+assert(#loaded.potions == 1 and loaded.potions[1].brewer == ME, "keeps potions and who brewed them")
+for key, bad in { coins = -1, role = "wizard", points = {} } :: any do
+	local broken: any = table.clone(new)
+	broken[key] = bad
+	assert(not pcall(Profile.read, broken), `rejects a broken {key}`)
+end
+assert(not pcall(Profile.read, "text"), "rejects a save that isn't a table")

@@ -1,1 +1,454 @@
-error("Toxic or Tasty has no server yet. The rules are in ReplicatedStorage.Shared, the plan is in brief.md.")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Equipment = require(ReplicatedStorage.Shared.Equipment)
+local Health = require(ReplicatedStorage.Shared.Health)
+local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
+local Passes = require(ReplicatedStorage.Shared.Passes)
+local Profile = require(ReplicatedStorage.Shared.Profile)
+local Rarities = require(ReplicatedStorage.Shared.Rarities)
+local Session = require(ReplicatedStorage.Shared.Session)
+
+local Body = require(script.Body)
+local Field = require(script.Field)
+local Saves = require(script.Saves)
+
+local Remotes = ReplicatedStorage.Remotes
+
+local AUTOSAVE_SECONDS = 60
+local ACTION_GAP = 0.15
+local STATION_DISTANCE = 18
+local GIVE_DISTANCE = 20
+
+type PlayerSession = {
+	status: Session.Status,
+	profile: Profile.Profile,
+	basket: { [number]: Mushroom.Mushroom },
+	boost: Profile.Boost?,
+	hasBigBasket: boolean,
+	lastAction: number,
+}
+
+local sessions: { [Player]: PlayerSession } = {}
+local pendingSaves = 0
+local nextMushroomId = 0
+
+local function send(session: PlayerSession, event: Session.Event): boolean
+	local status = Session.next(session.status, event)
+	if not status then
+		return false
+	end
+	session.status = status
+	return true
+end
+
+local function playing(player: Player): PlayerSession?
+	local session = sessions[player]
+	return if session and session.status == "playing" then session else nil
+end
+
+local function say(player: Player, text: string, tone: "good" | "bad" | "plain")
+	Remotes.Notice:FireClient(player, { kind = "text", text = text, tone = tone })
+end
+
+local function basketSize(session: PlayerSession): number
+	return Profile.equipment(session.profile, "basket") + (if session.hasBigBasket then Passes.bigBasketSlots else 0)
+end
+
+local function basketCount(session: PlayerSession): number
+	local count = 0
+	for _ in session.basket do
+		count += 1
+	end
+	return count
+end
+
+local function publish(player: Player, session: PlayerSession)
+	local profile, boost = session.profile, session.boost
+	local basket = {}
+	for id, mushroom in session.basket do
+		local view: any = Mushroom.describe(mushroom, Profile.equipment(profile, "lens"))
+		view.id = id
+		table.insert(basket, view)
+	end
+	table.sort(basket, function(a, b)
+		return a.id < b.id
+	end)
+	local potions = {}
+	for index, potion in profile.potions do
+		potions[index] = {
+			stat = potion.stat,
+			strength = potion.strength,
+			seconds = potion.seconds,
+			own = potion.brewer == player.UserId,
+		}
+	end
+	local stats = {}
+	for _, stat in Mushroom.STATS do
+		stats[stat] = Profile.stat(profile, stat, boost)
+	end
+	Remotes.State:FireClient(player, {
+		coins = profile.coins,
+		stats = stats,
+		levels = profile.levels,
+		basket = basket,
+		basketSize = basketSize(session),
+		potions = potions,
+		health = profile.health,
+		boost = boost,
+		role = profile.role,
+		roleLevel = Profile.roleLevel(profile),
+		counts = profile.counts,
+		senseRange = Profile.senseRange(profile, boost),
+		secondsToChange = Field.secondsToChange(),
+		hasBigBasket = session.hasBigBasket,
+	})
+	Body.update(player, profile, boost)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if leaderstats then
+		leaderstats.Coins.Value = profile.coins
+	end
+end
+
+local function near(player: Player, station: string): boolean
+	local character = player.Character
+	local model = Workspace.Map.Camp:FindFirstChild(station)
+	if not character or not model then
+		return false
+	end
+	return (character:GetPivot().Position - model:GetPivot().Position).Magnitude <= STATION_DISTANCE
+end
+
+local function takeFromBasket(session: PlayerSession, id: any, event: Mushroom.Event): Mushroom.Mushroom?
+	local mushroom = if type(id) == "number" then session.basket[id] else nil
+	local status = mushroom and Mushroom.next(mushroom.status, event)
+	if not mushroom or not status then
+		return nil
+	end
+	mushroom.status = status
+	session.basket[id] = nil
+	return mushroom
+end
+
+-- Using a mushroom reveals what it was, which is how players learn the signs.
+local function reveal(player: Player, mushroom: Mushroom.Mushroom, text: string, good: boolean)
+	Remotes.Notice:FireClient(player, {
+		kind = "result",
+		text = text,
+		tone = if good then "good" else "bad",
+		looks = mushroom.looks,
+		poisonous = mushroom.poisonous,
+	})
+end
+
+local actions: { [string]: (Player, PlayerSession, any, any) -> () } = {}
+
+function actions.eat(player, session, id)
+	local mushroom = takeFromBasket(session, id, "used")
+	if not mushroom then
+		return
+	end
+	local rarity = Rarities[mushroom.rarity]
+	session.profile = Profile.eat(session.profile, mushroom)
+	if mushroom.poisonous then
+		reveal(player, mushroom, `Poisonous! All your stats drop by {rarity.poison}.`, false)
+	else
+		reveal(player, mushroom, `Tasty! +{rarity.points} {mushroom.stat}.`, true)
+	end
+end
+
+function actions.sell(player, session, id)
+	if not near(player, "Merchant") then
+		say(player, "Take it to the merchant at camp to sell it.", "plain")
+		return
+	end
+	local mushroom = takeFromBasket(session, id, "used")
+	if not mushroom then
+		return
+	end
+	session.profile = Profile.sell(session.profile, mushroom)
+	if mushroom.poisonous then
+		reveal(player, mushroom, "Poisonous! The merchant throws it out and pays nothing.", false)
+	else
+		reveal(player, mushroom, `Sold for {Rarities[mushroom.rarity].price} coins.`, true)
+	end
+end
+
+function actions.brew(player, session, id)
+	if not near(player, "Cauldron") then
+		say(player, "Take it to the cauldron at camp to brew it.", "plain")
+		return
+	end
+	if not Profile.canBrew(session.profile) then
+		say(player, "You can't carry more potions. Drink one or give one away.", "bad")
+		return
+	end
+	local mushroom = takeFromBasket(session, id, "used")
+	if not mushroom then
+		return
+	end
+	session.profile = Profile.brew(session.profile, mushroom, player.UserId)
+	if mushroom.poisonous then
+		reveal(player, mushroom, `You brewed a {mushroom.stat} potion.`, true)
+	else
+		reveal(player, mushroom, "It wasn't poisonous. You made plain soup.", false)
+	end
+end
+
+function actions.drop(_, session, id)
+	takeFromBasket(session, id, "dropped")
+end
+
+function actions.drink(player, session, index)
+	if type(index) ~= "number" then
+		return
+	end
+	local before = session.profile.health
+	local potion = session.profile.potions[index]
+	local profile, boost = Profile.drink(session.profile, index, player.UserId)
+	if not profile or not boost then
+		return
+	end
+	session.profile, session.boost = profile, boost
+	if before.status == "poisoned" and potion.brewer == player.UserId then
+		say(player, `+{boost.strength} {boost.stat}. Your own potion can't cure poison.`, "plain")
+	elseif before.status == "poisoned" and profile.health.status == "healthy" then
+		say(player, `Cured! +{boost.strength} {boost.stat}.`, "good")
+	else
+		say(player, `+{boost.strength} {boost.stat} for a while.`, "good")
+	end
+end
+
+function actions.give(player, session, index, userId)
+	local friend = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+	local friendSession = friend and playing(friend)
+	if type(index) ~= "number" or not friend or not friendSession or friend == player then
+		return
+	end
+	local from, to = player.Character, friend.Character
+	if not from or not to or (from:GetPivot().Position - to:GetPivot().Position).Magnitude > GIVE_DISTANCE then
+		say(player, `{friend.DisplayName} is too far away.`, "plain")
+		return
+	end
+	local mine, theirs = Profile.give(session.profile, friendSession.profile, index)
+	if not mine or not theirs then
+		say(player, `{friend.DisplayName} can't carry more potions.`, "bad")
+		return
+	end
+	session.profile, friendSession.profile = mine, theirs
+	say(player, `You gave {friend.DisplayName} a potion.`, "good")
+	say(friend, `{player.DisplayName} gave you a potion.`, "good")
+	publish(friend, friendSession)
+end
+
+function actions.buy(player, session, itemId)
+	if type(itemId) ~= "string" or not Equipment[itemId] then
+		return
+	end
+	if not near(player, "Shop") then
+		say(player, "Go to the shop at camp to buy equipment.", "plain")
+		return
+	end
+	local profile = Profile.buy(session.profile, itemId)
+	if not profile then
+		say(player, "You don't have enough coins for that.", "bad")
+		return
+	end
+	session.profile = profile
+	say(player, `{Equipment[itemId].name} upgraded to level {profile.levels[itemId]}.`, "good")
+end
+
+function actions.switchRole(player, session)
+	local profile = Profile.switchRole(session.profile)
+	if not profile then
+		say(player, "Earn both roles first: brew a potion and eat a valuable mushroom.", "plain")
+		return
+	end
+	session.profile = profile
+end
+
+Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
+	local session = playing(player)
+	local action = if type(name) == "string" then actions[name] else nil
+	if not session or not action or os.clock() - session.lastAction < ACTION_GAP then
+		return
+	end
+	session.lastAction = os.clock()
+	action(player, session, first, second)
+	publish(player, session)
+end)
+
+local function onPicked(player: Player, mushroom: Mushroom.Mushroom): boolean
+	local session = playing(player)
+	if not session then
+		return false
+	end
+	if basketCount(session) >= basketSize(session) then
+		say(player, "Your basket is full.", "bad")
+		return false
+	end
+	nextMushroomId += 1
+	session.basket[nextMushroomId] = mushroom
+	say(player, `Picked a {Rarities[mushroom.rarity].name} mushroom. It smells {mushroom.looks.smell}.`, "plain")
+	-- Field marks it as held right after this returns.
+	task.defer(publish, player, session)
+	return true
+end
+
+local function onGrown(rarity: number, zone: string)
+	Remotes.Notice:FireAllClients({ kind = "grown", rarity = rarity, zone = zone })
+end
+
+local function onChanged()
+	Remotes.Notice:FireAllClients({ kind = "changed" })
+	for player, session in sessions do
+		if session.status == "playing" then
+			publish(player, session)
+		end
+	end
+end
+
+local function spawnCharacter(player: Player)
+	local session = playing(player)
+	if not session then
+		return
+	end
+	player:LoadCharacterAsync()
+	local humanoid = player.Character and player.Character:WaitForChild("Humanoid", 10)
+	if not humanoid then
+		return
+	end
+	publish(player, session)
+	humanoid.Died:Once(function()
+		task.wait(Players.RespawnTime)
+		spawnCharacter(player)
+	end)
+end
+
+local function ownsBigBasket(player: Player): boolean
+	if Passes.bigBasket == 0 then
+		return false
+	end
+	local ok, owned = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, Passes.bigBasket)
+	end)
+	return ok and owned
+end
+
+-- Players can still be loading or watching an ad when they join.
+local function waitUntilConnected(player: Player)
+	while player.Parent and player.Presence ~= Enum.PlayerPresence.Connected do
+		task.wait(0.2)
+	end
+end
+
+local function onJoin(player: Player)
+	if sessions[player] then
+		return
+	end
+	local session: PlayerSession = {
+		status = "loading",
+		profile = Profile.new(),
+		basket = {},
+		boost = nil,
+		hasBigBasket = false,
+		lastAction = 0,
+	}
+	sessions[player] = session
+
+	local ok, result = Saves.load(player.UserId)
+	local owned = ownsBigBasket(player)
+	if session.status ~= "loading" then
+		return
+	end
+	if not ok then
+		warn(`Couldn't load player {player.UserId}: {result}`)
+		send(session, "loadFailed")
+		player:Kick("Your progress couldn't be loaded. It's safe. Please rejoin in a minute.")
+		return
+	end
+	session.profile = result
+	session.hasBigBasket = session.hasBigBasket or owned
+	waitUntilConnected(player)
+	if not send(session, "loaded") then
+		return
+	end
+
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = leaderstats
+	leaderstats.Parent = player
+	spawnCharacter(player)
+end
+
+local function onLeave(player: Player)
+	local session = sessions[player]
+	if not session then
+		return
+	end
+	local wasPlaying = session.status == "playing"
+	send(session, "left")
+	sessions[player] = nil
+	if wasPlaying then
+		pendingSaves += 1
+		Saves.writeFinal(player.UserId, session.profile)
+		pendingSaves -= 1
+	end
+end
+
+Field.setUp(onGrown, onPicked, onChanged)
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	local session = sessions[player]
+	if session and purchased and passId ~= 0 and passId == Passes.bigBasket then
+		session.hasBigBasket = true
+		if session.status == "playing" then
+			publish(player, session)
+		end
+	end
+end)
+
+Players.PlayerAdded:Connect(onJoin)
+Players.PlayerRemoving:Connect(onLeave)
+for _, player in Players:GetPlayers() do
+	task.spawn(onJoin, player)
+end
+
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		task.spawn(onLeave, player)
+	end
+	while pendingSaves > 0 do
+		task.wait()
+	end
+end)
+
+local seconds = 0
+while true do
+	task.wait(1)
+	seconds += 1
+	Field.tick()
+	for player, session in sessions do
+		if session.status ~= "playing" then
+			continue
+		end
+		local boost = session.boost
+		if boost or session.profile.health.status == "poisoned" then
+			local profile = table.clone(session.profile)
+			profile.health = Health.tick(profile.health, 1)
+			session.profile = profile
+			if boost then
+				boost.secondsLeft -= 1
+				session.boost = if boost.secondsLeft > 0 then boost else nil
+			end
+			publish(player, session)
+		end
+		if seconds % AUTOSAVE_SECONDS == 0 then
+			task.spawn(Saves.autosave, player.UserId, session.profile)
+		end
+	end
+end

@@ -169,4 +169,59 @@ function Profile.senseRange(profile: Profile, boost: Boost?): number
 	return math.max(studs, Profile.MIN_SENSE_STUDS) * perk(profile, "forager")
 end
 
+function Profile.walkSpeed(profile: Profile, boost: Boost?): number
+	local speed = 16 + Profile.stat(profile, "speed", boost) * 0.12 + Profile.equipment(profile, "boots")
+	return math.clamp(speed, 8, 36)
+end
+
+function Profile.jumpHeight(profile: Profile, boost: Boost?): number
+	return math.clamp(7.2 + Profile.stat(profile, "jump", boost) * 0.08, 3, 20)
+end
+
+local function number(value: any, max: number): number
+	assert(type(value) == "number" and value >= 0 and value < math.huge, "save has a bad number")
+	return math.min(value, max)
+end
+
+local function stat(value: any): Mushroom.Stat
+	assert(table.find(Mushroom.STATS, value), "save has an unknown stat")
+	return value
+end
+
+-- Checks a saved profile. An error means it must not be used or saved over.
+function Profile.read(raw: any): Profile
+	local profile = Profile.new()
+	if raw == nil then
+		return profile
+	end
+	profile.coins = number(raw.coins, Profile.MAX_COINS)
+	for _, name in Mushroom.STATS do
+		profile.points[name] = number(raw.points[name], Profile.MAX_POINTS)
+	end
+	for itemId, item in Equipment do
+		profile.levels[itemId] = number(raw.levels[itemId] or 0, #item.levels)
+	end
+	for _, potion in raw.potions do
+		table.insert(profile.potions, {
+			stat = stat(potion.stat),
+			strength = number(potion.strength, 100),
+			seconds = number(potion.seconds, 3_600),
+			-- Studio's test players have negative ids.
+			brewer = assert(tonumber(potion.brewer), "save has a bad brewer"),
+		})
+	end
+	if raw.health.status == "poisoned" then
+		profile.health = {
+			status = "poisoned",
+			strength = number(raw.health.strength, 100),
+			secondsLeft = number(raw.health.secondsLeft, Health.POISON_SECONDS),
+		}
+	end
+	assert(raw.role == "none" or raw.role == "witch" or raw.role == "forager", "save has an unknown role")
+	profile.role = raw.role
+	profile.counts.witch = number(raw.counts.witch, math.huge)
+	profile.counts.forager = number(raw.counts.forager, math.huge)
+	return profile
+end
+
 return Profile
