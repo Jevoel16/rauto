@@ -4,7 +4,16 @@ local RunService = game:GetService("RunService")
 
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
+local SaveLock = require(script.Parent.SaveLock)
+
 local TRIES = 3
+-- How long a new server waits for the last one to finish saving.
+local CLAIM_TRIES = 8
+local CLAIM_WAIT = 5
+
+export type LoadResult = "loaded" | "busy" | "failed"
+-- "lost" means another server has taken the save over.
+export type SaveResult = "saved" | "lost" | "failed"
 
 -- An unpublished place has no data stores, so progress lasts one playtest.
 local canSave = not (RunService:IsStudio() and game.GameId == 0)
@@ -31,42 +40,85 @@ local function retry(tries: number, action: () -> any): (boolean, any)
 	return ok, result
 end
 
-function Saves.load(userId: number): (boolean, any)
-	if not store then
-		return true, Profile.new()
-	end
-	local ok, raw = retry(TRIES, function()
-		return store:GetAsync(key(userId))
-	end)
-	if not ok then
-		return false, raw
-	end
-	return pcall(Profile.read, raw)
-end
-
-local function write(userId: number, save: Profile.Profile, tries: number): boolean
-	if not store then
-		return true
-	end
-	local ok, problem = retry(tries, function()
-		return store:UpdateAsync(key(userId), function()
-			return save, { userId }
+-- Changes the stored save. The second result is nil when the lock belongs to another session.
+local function update(userId: number, tries: number, change: (raw: any) -> any?): (boolean, any)
+	assert(store, "this place has no data stores")
+	return retry(tries, function()
+		local new
+		store:UpdateAsync(key(userId), function(raw)
+			new = change(raw)
+			return new, { userId }
 		end)
+		return new
 	end)
-	if not ok then
-		warn(`Couldn't save player {userId}: {problem}`)
+end
+
+-- The token names this session. Every later save needs the same one.
+function Saves.load(userId: number, token: string): (LoadResult, any)
+	if not store then
+		return "loaded", Profile.new()
 	end
-	return ok
+	for attempt = 1, CLAIM_TRIES do
+		local ok, claimed = update(userId, TRIES, function(raw)
+			return SaveLock.claim(raw or Profile.new(), token, os.time())
+		end)
+		if not ok then
+			return "failed", claimed
+		end
+		if claimed then
+			local isRead, profile = pcall(Profile.read, claimed)
+			if not isRead then
+				Saves.finish(userId, token)
+			end
+			return if isRead then "loaded" else "failed", profile
+		end
+		if attempt < CLAIM_TRIES then
+			task.wait(CLAIM_WAIT)
+		end
+	end
+	return "busy", nil
 end
 
--- Returns whether it was saved.
-function Saves.writeFinal(userId: number, save: Profile.Profile): boolean
-	return write(userId, save, TRIES)
+local function report(userId: number, ok: boolean, result: any): SaveResult
+	if not ok then
+		warn(`Couldn't save player {userId}: {result}`)
+		return "failed"
+	end
+	return if result then "saved" else "lost"
 end
 
--- No retries: a late one could replace the newer save made when the player leaves.
-function Saves.autosave(userId: number, save: Profile.Profile)
-	write(userId, save, 1)
+local function write(userId: number, token: string, save: Profile.Profile, tries: number): SaveResult
+	if not store then
+		return "saved"
+	end
+	return report(
+		userId,
+		update(userId, tries, function(raw)
+			return SaveLock.save(raw, token, save, os.time())
+		end)
+	)
+end
+
+function Saves.write(userId: number, token: string, save: Profile.Profile): SaveResult
+	return write(userId, token, save, TRIES)
+end
+
+-- No retries: a late one could replace a newer save.
+function Saves.autosave(userId: number, token: string, save: Profile.Profile): SaveResult
+	return write(userId, token, save, 1)
+end
+
+-- Lets another server use the save. Without a profile, the stored progress stays as it is.
+function Saves.finish(userId: number, token: string, save: Profile.Profile?): SaveResult
+	if not store then
+		return "saved"
+	end
+	return report(
+		userId,
+		update(userId, TRIES, function(raw)
+			return SaveLock.release(raw, token, save)
+		end)
+	)
 end
 
 return Saves

@@ -46,6 +46,8 @@ local ACTION_GAP = 0.15
 
 type PlayerSession = {
 	status: Session.Status,
+	-- Proves to the data store that the save belongs to this session.
+	token: string,
 	profile: Profile.Profile,
 	basket: { [number]: Mushroom.Mushroom },
 	boost: Profile.Boost?,
@@ -82,6 +84,13 @@ end
 
 local function say(player: Player, text: string, tone: "good" | "bad" | "plain", sound: string?)
 	Remotes.Notice:FireClient(player, { kind = "text", text = text, tone = tone, sound = sound })
+end
+
+local function save(player: Player, session: PlayerSession)
+	local result = Saves.autosave(player.UserId, session.token, session.profile)
+	if result == "lost" and playing(player) == session then
+		player:Kick("Your progress was opened on another server. Please rejoin.")
+	end
 end
 
 local function basketSize(player: Player, session: PlayerSession): number
@@ -280,7 +289,7 @@ function actions.eat(player, session, id)
 	session.profile, lost = Profile.eat(session.profile, mushroom, session.ride)
 	if lost then
 		-- Saved right away, so leaving can't undo it.
-		task.spawn(Saves.autosave, player.UserId, session.profile)
+		task.spawn(save, player, session)
 		Body.eat(player, mushroom)
 		reveal(player, mushroom, `Two poisons are deadly! {lossText(lost)}`, false, "poison")
 		killSoon(player)
@@ -487,7 +496,7 @@ function actions.roll(player, session): boolean?
 	end
 	-- Settled and saved before the wheel turns, so leaving halfway loses nothing.
 	session.profile = profile
-	task.spawn(Saves.autosave, player.UserId, profile)
+	task.spawn(save, player, session)
 	local opensIn = Rides.SPIN_SECONDS + Rides.OPEN_SECONDS
 	session.spinsAgainAt = os.clock() + opensIn + 1
 	Remotes.Notice:FireAllClients({
@@ -705,6 +714,7 @@ local function onJoin(player: Player)
 	end
 	local session: PlayerSession = {
 		status = "loading",
+		token = HttpService:GenerateGUID(false),
 		profile = Profile.new(),
 		basket = {},
 		boost = nil,
@@ -717,22 +727,26 @@ local function onJoin(player: Player)
 	}
 	sessions[player] = session
 
-	local ok, result = Saves.load(player.UserId)
+	local result, loaded = Saves.load(player.UserId, session.token)
+	if result ~= "loaded" then
+		if send(session, "loadFailed") then
+			warn(`Couldn't load player {player.UserId}: {loaded or "the save is in use"}`)
+			player:Kick(
+				if result == "busy"
+					then "Your last server is still saving your progress. Please rejoin in a minute."
+					else "Your progress couldn't be loaded. It's safe. Please rejoin in a minute."
+			)
+		end
+		return
+	end
 	local owned = ownsBigBasket(player)
 	session.rollPolicy = Receipts.rollPolicy(player)
-	if session.status ~= "loading" then
-		return
-	end
-	if not ok then
-		warn(`Couldn't load player {player.UserId}: {result}`)
-		send(session, "loadFailed")
-		player:Kick("Your progress couldn't be loaded. It's safe. Please rejoin in a minute.")
-		return
-	end
-	session.profile = result
+	session.profile = loaded
 	session.hasBigBasket = session.hasBigBasket or owned
 	waitUntilConnected(player)
 	if not send(session, "loaded") then
+		-- They left while it loaded, so the next server shouldn't have to wait.
+		Saves.finish(player.UserId, session.token)
 		return
 	end
 
@@ -765,7 +779,7 @@ local function onLeave(player: Player)
 	end
 	if wasPlaying then
 		pendingSaves += 1
-		Saves.writeFinal(player.UserId, session.profile)
+		Saves.finish(player.UserId, session.token, session.profile)
 		pendingSaves -= 1
 	end
 end
@@ -816,7 +830,7 @@ Quizzes.setUp(function(player, placing)
 		say(player, `{placing.correct} right: +{prize.coins} coins.`, "good", "coins")
 	end
 	publish(player, session)
-	task.spawn(Saves.autosave, player.UserId, profile)
+	task.spawn(save, player, session)
 end)
 
 Receipts.setUp(function(userId)
@@ -903,7 +917,7 @@ while true do
 			publish(player, session)
 		end
 		if seconds % AUTOSAVE_SECONDS == 0 then
-			task.spawn(Saves.autosave, player.UserId, session.profile)
+			task.spawn(save, player, session)
 		end
 	end
 end

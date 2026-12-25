@@ -8,7 +8,7 @@ local Profile = require(ReplicatedStorage.Shared.Profile)
 local Saves = require(script.Parent.Saves)
 
 export type RollPolicy = "allowed" | "restricted" | "unknown"
-type Buyer = { profile: Profile.Profile, rollPolicy: RollPolicy }
+type Buyer = { profile: Profile.Profile, rollPolicy: RollPolicy, token: string }
 
 local Receipts = {}
 
@@ -45,7 +45,7 @@ function Receipts.setUp(findBuyer: (userId: number) -> Buyer?, onGranted: (userI
 		if buyer.profile ~= before then
 			onGranted(receipt.PlayerId, product)
 		end
-		if Saves.writeFinal(receipt.PlayerId, buyer.profile) then
+		if Saves.write(receipt.PlayerId, buyer.token, buyer.profile) == "saved" then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 		return Enum.ProductPurchaseDecision.NotProcessedYet
