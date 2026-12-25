@@ -5,7 +5,7 @@ export type Type = "broom" | "boar"
 export type Ride = {
 	name: string,
 	kind: Type,
-	-- Its place in Chests. 0 for the plain ride that comes with level 10.
+	-- Its place in Chests.
 	chest: number,
 	speed: number,
 	-- How high a broom flies, in studs.
@@ -26,40 +26,11 @@ export type Ride = {
 
 local Rides = {}
 
-Rides.LEVEL = 10
-Rides.KINDS = { "broom", "boar" } :: { Type }
-Rides.ROLES = { broom = "witch", boar = "forager" }
 -- The strip of chests, then the strip of rides.
 Rides.SPIN_SECONDS = 4.6
 Rides.OPEN_SECONDS = 4.4
 
-local function plain(name: string, kind: Type, speed: number, body: { number }): Ride
-	return {
-		name = name,
-		kind = kind,
-		chest = 0,
-		speed = speed,
-		height = 30,
-		smell = if kind == "boar" then 1.5 else 1,
-		slots = 0,
-		sale = 0,
-		guard = 0,
-		body = body,
-		trim = { 150, 130, 104 },
-		extras = {},
-		rarity = 1,
-	}
-end
-
-Rides.PLAIN = {
-	broom = plain("Plain Broom", "broom", 32, { 120, 84, 56 }),
-	boar = plain("Plain Boar", "boar", 38, { 112, 78, 62 }),
-} :: { [string]: Ride }
-
 local all: { [string]: Ride } = {}
-for _, ride in Rides.PLAIN do
-	all[ride.name] = ride
-end
 for index, chest in Chests do
 	for place, look in chest.rides do
 		-- From 0 for the first wooden ride to nearly 1 for the last mythic one.

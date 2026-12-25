@@ -17,6 +17,7 @@ local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Signs = require(ReplicatedStorage.Shared.Signs)
+local Stations = require(ReplicatedStorage.Shared.Stations)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
 local Chest = require(script.Parent.Chest)
@@ -163,11 +164,24 @@ local function drawBasket(state: any)
 	if #state.basket == 0 then
 		Ui.text(content, "Nothing here yet. Listen for an announcement, then hold E or tap a mushroom to pick it.")
 	end
+	local canBrew = Stations.isNear(player, "Cauldron")
 	for order, mushroom in state.basket do
 		local kind, entry = Kinds[mushroom.kind], state.notebook[tostring(mushroom.kind)]
 		local card = row(order)
-		Ui.text(card, kind.name, { LayoutOrder = 1, TextSize = 18 })
-		Ui.text(card, `{Rarities[kind.rarity].name}. {effects(mushroom.kind, entry)}`, {
+		local head = Ui.make("Frame", card, {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 84),
+			BackgroundTransparency = 1,
+		})
+		Pictures.mushroom(head, mushroom.kind, mushroom.looks, 84).Size = UDim2.fromOffset(96, 84)
+		local words = Ui.make("Frame", head, {
+			Position = UDim2.fromOffset(108, 0),
+			Size = UDim2.new(1, -108, 1, 0),
+			BackgroundTransparency = 1,
+		})
+		Ui.list(words, 4).VerticalAlignment = Enum.VerticalAlignment.Center
+		Ui.text(words, kind.name, { LayoutOrder = 1, TextSize = 18 })
+		Ui.text(words, `{Rarities[kind.rarity].name}. {effects(mushroom.kind, entry)}`, {
 			LayoutOrder = 2,
 			TextColor3 = Ui.MUTED,
 		})
@@ -178,8 +192,16 @@ local function drawBasket(state: any)
 			if choice[2] == "eat" and isRisky then
 				color = Ui.RED
 			end
-			local button = Ui.button(buttons, choice[1], color, function()
+			local label = choice[1]
+			if choice[2] == "brew" and not canBrew then
+				label, color = "Brew at the cauldron", Ui.MUTED
+			end
+			local button = Ui.button(buttons, label, color, function()
 				Act:FireServer(choice[2], mushroom.id)
+				if choice[2] == "eat" then
+					-- The page would cover the character eating it.
+					Panel.show("closed")
+				end
 			end)
 			button.LayoutOrder = index
 		end
@@ -310,26 +332,6 @@ local function drawSigns(state: any, results: { Result })
 	end
 end
 
-local function addPortrait(parent: Frame, number: number)
-	local view = Ui.make("ViewportFrame", parent, {
-		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 92),
-		BackgroundColor3 = Ui.MOSS,
-		Ambient = Color3.fromRGB(170, 170, 170),
-		LightColor = Color3.fromRGB(255, 246, 226),
-		LightDirection = Vector3.new(-1, -1.5, -1),
-	})
-	Ui.corner(view, 6)
-	local model = MushroomModel.build(number, MushroomModel.PORTRAIT_LOOKS, Vector3.zero)
-	model:ScaleTo(1)
-	model.Parent = view
-	local camera = Ui.make("Camera", view, {
-		FieldOfView = 30,
-		CFrame = CFrame.lookAt(Vector3.new(3.4, 4, 7.6), Vector3.new(0.15, 1.75, 0)),
-	})
-	view.CurrentCamera = camera
-end
-
 local function drawNotebook(state: any)
 	local found = {}
 	for key in state.notebook do
@@ -367,7 +369,7 @@ local function drawNotebook(state: any)
 		Ui.pad(card, 8, 8)
 		Ui.skin(card, "moss", 1.5)
 		Ui.list(card, 3)
-		addPortrait(card, number)
+		Pictures.mushroom(card, number, MushroomModel.PORTRAIT_LOOKS, 92)
 		Ui.text(card, kind.name, { LayoutOrder = 2, TextSize = 17 })
 		Ui.text(card, Rarities[kind.rarity].name, {
 			LayoutOrder = 3,
@@ -450,13 +452,11 @@ local function addRide(card: Frame, ride: Rides.Ride, isRiding: boolean)
 	})
 	Ui.list(column, 5)
 	Ui.text(column, ride.name, { LayoutOrder = 1, TextSize = 18 })
-	if ride.chest > 0 then
-		Ui.text(column, `{Rarities[ride.rarity].name}, {Chests[ride.chest].name} Chest`, {
-			LayoutOrder = 2,
-			TextSize = 14,
-			TextColor3 = Colors.rarities[ride.rarity],
-		})
-	end
+	Ui.text(column, `{Rarities[ride.rarity].name}, {Chests[ride.chest].name} Chest`, {
+		LayoutOrder = 2,
+		TextSize = 14,
+		TextColor3 = Colors.rarities[ride.rarity],
+	})
 	Ui.text(column, Rides.describe(ride), { LayoutOrder = 3, TextSize = 14, TextColor3 = Ui.MUTED })
 	local button = Ui.button(column, if isRiding then "Get off" else "Ride", Ui.AMBER, function()
 		Act:FireServer("ride", ride.name)
@@ -466,20 +466,19 @@ local function addRide(card: Frame, ride: Rides.Ride, isRiding: boolean)
 end
 
 local function drawRides(state: any)
-	local won = 0
 	for order, name in state.rides do
-		local ride = Rides.find(name) :: Rides.Ride
-		if ride.chest > 0 then
-			won += 1
-		end
-		addRide(row(order + 1), ride, state.ride == name)
+		addRide(row(order + 1), Rides.find(name) :: Rides.Ride, state.ride == name)
 	end
 
 	local wheel = row(1)
-	Ui.text(wheel, `Rides won: {won} of {RIDE_COUNT}   Spins: {countSpins(state)}`, { LayoutOrder = 1, TextSize = 18 })
 	Ui.text(
 		wheel,
-		`Spin the wheel in the middle of camp for chests with rides inside. A level {Rides.LEVEL} Witch also gets a broom, and a level {Rides.LEVEL} Forager a boar.`,
+		`Rides won: {#state.rides} of {RIDE_COUNT}   Spins: {countSpins(state)}`,
+		{ LayoutOrder = 1, TextSize = 18 }
+	)
+	Ui.text(
+		wheel,
+		"Spin the wheel in the middle of camp for chests with rides inside. Winning the daily quiz gives you a free spin.",
 		{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
 	)
 end
@@ -644,12 +643,12 @@ local CHOICES = {
 	{
 		id = "witch",
 		name = "Witch",
-		about = "Levels up by brewing poisonous mushrooms. Your potions last longer, and at level 10 you fly a broom.",
+		about = "Levels up by brewing poisonous mushrooms. Your potions last longer with each level.",
 	},
 	{
 		id = "forager",
 		name = "Forager",
-		about = "Levels up by eating valuable mushrooms. You smell mushrooms farther away, and at level 10 you ride a boar.",
+		about = "Levels up by eating valuable mushrooms. You smell mushrooms farther away with each level.",
 	},
 }
 
@@ -767,7 +766,14 @@ end
 -- Everything a page shows. Redrawing only when it changes keeps scrolling and typing smooth.
 local function contents(state: any, friend: Player?): any
 	if page == "basket" then
-		return { state.basket, state.notebook, clues, state.tutorial, state.health.status }
+		return {
+			state.basket,
+			state.notebook,
+			clues,
+			state.tutorial,
+			state.health.status,
+			Stations.isNear(player, "Cauldron"),
+		}
 	elseif page == "potions" then
 		return { state.potions, if friend then friend.UserId else 0 }
 	elseif page == "stall" then
@@ -885,7 +891,7 @@ function Panel.refresh()
 		then
 			Panel.show("closed")
 		end
-	elseif page == "potions" or page == "stats" then
+	elseif page == "potions" or page == "stats" or page == "basket" then
 		Panel.draw(latest, latestResults)
 	end
 end

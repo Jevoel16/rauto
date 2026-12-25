@@ -381,12 +381,9 @@ function Profile.roll(profile: Profile, mayUsePaid: boolean, roll: Signs.Roll): 
 	return with(profile, { rolls = rolls, rides = rides }), ride, true
 end
 
--- A won ride works in any role, the level 10 one only in its own.
+-- A won ride works in any role.
 function Profile.mayRide(profile: Profile, ride: Rides.Ride): boolean
-	if ride.chest > 0 then
-		return profile.rides[ride.name] == true
-	end
-	return profile.role == Rides.ROLES[ride.kind] and Profile.roleLevel(profile) >= Rides.LEVEL
+	return profile.rides[ride.name] == true
 end
 
 -- Best first.
@@ -394,11 +391,6 @@ function Profile.ridesOf(profile: Profile): { string }
 	local list = {}
 	for name in profile.rides do
 		table.insert(list, name)
-	end
-	for _, ride in Rides.PLAIN do
-		if Profile.mayRide(profile, ride) then
-			table.insert(list, ride.name)
-		end
 	end
 	table.sort(list, function(a, b)
 		local first, second = Rides.find(a) :: Rides.Ride, Rides.find(b) :: Rides.Ride

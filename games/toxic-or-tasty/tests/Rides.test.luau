@@ -9,7 +9,7 @@ local function always(value: number)
 end
 
 local total, names = 0, {}
-local best = { broom = Rides.PLAIN.broom, boar = Rides.PLAIN.boar }
+local best = {}
 for index, chest in Chests do
 	total += chest.odds
 	local before = Chests[index - 1]
@@ -27,7 +27,7 @@ for index, chest in Chests do
 		assert(Rarities[look.rarity] and look.rarity >= rarity, `{look.name} is at least as rare`)
 		rarity = look.rarity
 		local ride = assert(Rides.find(look.name), "every ride can be found")
-		local last = best[ride.kind]
+		local last = best[ride.kind] or { speed = 0, chest = 0, smell = 1, height = 30 }
 		assert(ride.speed >= last.speed and ride.chest >= last.chest, `{ride.name} is at least as fast`)
 		assert(ride.kind == "broom" or ride.smell > last.smell, `{ride.name} smells farther`)
 		assert(ride.kind == "boar" or ride.height > last.height, `{ride.name} flies higher`)

@@ -22,6 +22,7 @@ local Riding = require(ReplicatedStorage.Shared.Riding)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Session = require(ReplicatedStorage.Shared.Session)
 local Signs = require(ReplicatedStorage.Shared.Signs)
+local Stations = require(ReplicatedStorage.Shared.Stations)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 
@@ -42,7 +43,6 @@ local Remotes = ReplicatedStorage.Remotes
 local AUTOSAVE_SECONDS = 60
 local BOARD_SECONDS = 90
 local ACTION_GAP = 0.15
-local STATION_DISTANCE = 18
 
 type PlayerSession = {
 	status: Session.Status,
@@ -119,10 +119,6 @@ local random = Random.new()
 
 local function publish(player: Player, session: PlayerSession)
 	local profile, boost = session.profile, session.boost
-	-- Switching roles can take away the level 10 ride someone is on.
-	if session.ride and not Profile.mayRide(profile, session.ride) then
-		getOff(session)
-	end
 	local basket = {}
 	for id, mushroom in session.basket do
 		local view: any = Mushroom.describe(mushroom, Profile.equipment(profile, "lens"), Field.today())
@@ -181,15 +177,6 @@ local function publish(player: Player, session: PlayerSession)
 	if leaderstats then
 		leaderstats.Coins.Value = profile.coins
 	end
-end
-
-local function near(player: Player, station: string): boolean
-	local character = player.Character
-	local model = Workspace.Map.Camp:FindFirstChild(station)
-	if not character or not model then
-		return false
-	end
-	return (character:GetPivot().Position - model:GetPivot().Position).Magnitude <= STATION_DISTANCE
 end
 
 local function takeFromBasket(session: PlayerSession, id: any, event: Mushroom.Event): Mushroom.Mushroom?
@@ -273,7 +260,7 @@ end
 local function killSoon(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	task.delay(1.2, function()
+	task.delay(Body.EAT_SECONDS + 1.2, function()
 		if humanoid then
 			-- Ends a portal trip too, so everyone wakes up in the middle of camp.
 			humanoid.Health = 0
@@ -294,12 +281,12 @@ function actions.eat(player, session, id)
 	if lost then
 		-- Saved right away, so leaving can't undo it.
 		task.spawn(Saves.autosave, player.UserId, session.profile)
-		Body.pose(player, "sick")
+		Body.eat(player, mushroom)
 		reveal(player, mushroom, `Two poisons are deadly! {lossText(lost)}`, false, "poison")
 		killSoon(player)
 		return
 	end
-	Body.pose(player, if mushroom.poisonous then "sick" else "eat")
+	Body.eat(player, mushroom)
 	if mushroom.poisonous then
 		reveal(player, mushroom, `Poisonous! All your stats drop by {poison}.`, false, "poison")
 	else
@@ -309,7 +296,7 @@ function actions.eat(player, session, id)
 end
 
 function actions.sell(player, session, id)
-	if not near(player, "Merchant") then
+	if not Stations.isNear(player, "Merchant") then
 		say(player, "Take it to the merchant at camp to sell it.", "plain")
 		return
 	end
@@ -327,7 +314,7 @@ function actions.sell(player, session, id)
 end
 
 function actions.brew(player, session, id)
-	if not near(player, "Cauldron") then
+	if not Stations.isNear(player, "Cauldron") then
 		say(player, "Take it to the cauldron at camp to brew it.", "plain")
 		return
 	end
@@ -451,7 +438,7 @@ function actions.buy(player, session, itemId)
 	if type(itemId) ~= "string" or not Equipment[itemId] then
 		return
 	end
-	if not near(player, "Shop") then
+	if not Stations.isNear(player, "Shop") then
 		say(player, "Go to the shop at camp to buy equipment.", "plain")
 		return
 	end
@@ -486,7 +473,7 @@ function actions.ride(player, session, name)
 end
 
 function actions.roll(player, session): boolean?
-	if not near(player, "Wheel") then
+	if not Stations.isNear(player, "Wheel") then
 		say(player, "Go to the wheel in the middle of camp to spin.", "plain")
 		return nil
 	end

@@ -1,7 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local RideParts = require(ReplicatedStorage.Shared.RideParts)
 local Rides = require(ReplicatedStorage.Shared.Rides)
+local Signs = require(ReplicatedStorage.Shared.Signs)
 
 local Chest = require(script.Parent.Chest)
 local Ui = require(script.Parent.Ui)
@@ -32,6 +34,15 @@ local function addView(parent: Instance, height: number, back: Color3, from: Vec
 	})
 	Ui.corner(view, 6)
 	view.CurrentCamera = Ui.make("Camera", view, { FieldOfView = 30, CFrame = CFrame.lookAt(from, to) })
+	return view
+end
+
+function Pictures.mushroom(parent: Instance, number: number, looks: Signs.Looks, height: number): ViewportFrame
+	local view = addView(parent, height, Ui.MOSS, Vector3.new(3.4, 4, 7.6), Vector3.new(0.15, 1.75, 0))
+	view.LightDirection = Vector3.new(-1, -1.5, -1)
+	local model = MushroomModel.build(number, looks, Vector3.zero)
+	model:ScaleTo(1)
+	model.Parent = view
 	return view
 end
 

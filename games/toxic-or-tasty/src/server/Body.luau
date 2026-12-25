@@ -1,5 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 
@@ -8,6 +9,9 @@ local RideModel = require(script.Parent.RideModel)
 local TITLES = { witch = "Witch", forager = "Forager" }
 
 local Body = {}
+
+-- How long the bites in Meals.luau take.
+Body.EAT_SECONDS = 1.9
 
 local function addTag(head: Instance): TextLabel
 	local tag = Instance.new("BillboardGui")
@@ -70,6 +74,25 @@ function Body.pose(player: Player, name: string)
 	if player.Character then
 		poseCount += 1
 		player.Character:SetAttribute("Pose", `{name} {poseCount}`)
+	end
+end
+
+-- Also tells every screen which mushroom to put in the hand. A bad one hurts once it is swallowed.
+function Body.eat(player: Player, mushroom: Mushroom.Mushroom)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local looks = mushroom.looks
+	character:SetAttribute("Meal", `{mushroom.kind} {looks.cap} {looks.spots} {looks.gills}`)
+	Body.pose(player, "eat")
+	local pose = character:GetAttribute("Pose")
+	if mushroom.poisonous then
+		task.delay(Body.EAT_SECONDS, function()
+			if player.Character == character and character:GetAttribute("Pose") == pose then
+				Body.pose(player, "sick")
+			end
+		end)
 	end
 end
 

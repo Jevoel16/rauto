@@ -197,16 +197,12 @@ for _ = 1, 25 do
 end
 assert(practised.rolls.free == 1, "25 good mushrooms earn a free roll")
 assert(Profile.roll(practised, false, rolls(1)), "anyone can use a free roll")
-local boar, best = Rides.PLAIN.boar, Rides.find("The First Boar")
-assert(not Profile.mayRide(practised, boar), "no boar before level 10")
+local best = Rides.find("The First Boar")
 local expert = table.clone(practised)
 expert.counts = { witch = 0, forager = 250 }
-assert(
-	Profile.mayRide(expert, boar) and not Profile.mayRide(expert, Rides.PLAIN.broom),
-	"a level 10 forager gets a boar"
-)
-assert(Profile.senseRange(expert, nil, boar) == 120, "a boar smells farther")
-assert(Profile.rideSpeed(Profile.eat(expert, mushroom(true, 3)), boar) == 34, "poison slows a ride")
+assert(#Profile.ridesOf(expert) == 0, "level 10 gives no free ride")
+assert(Profile.senseRange(expert, nil, best) > Profile.senseRange(expert), "a boar smells farther")
+assert(Profile.rideSpeed(Profile.eat(expert, mushroom(true, 3)), best) == best.speed - 4, "poison slows a ride")
 local reloaded = Profile.read(rolled)
 assert(
 	Profile.priceOf(mushroom(false, 1), best) == math.round(Profile.priceOf(mushroom(false, 1)) * 1.4),
@@ -217,7 +213,7 @@ assert(
 	"weaker poison"
 )
 expert.rides = { ["Twig Sweeper"] = true, ["The First Boar"] = true }
-assert(table.concat(Profile.ridesOf(expert), ", ") == "The First Boar, Twig Sweeper, Plain Boar", "best ride first")
+assert(table.concat(Profile.ridesOf(expert), ", ") == "The First Boar, Twig Sweeper", "best ride first")
 assert(reloaded.rides["Twig Sweeper"] and reloaded.receipts[1] == "r3", "keeps rides and receipts")
 local instead = Profile.grant(new, "rideRoll", "r5", false)
 assert(instead.coins == 1_500 and instead.rolls.paid == 0, "a restricted player gets coins, not a roll")
@@ -235,6 +231,7 @@ assert((Profile.eat(new, mushroom(true, 6)).health :: any).strength == 50, "late
 local NOON = 20_000 * 86_400 + 12 * 3_600
 local winner = assert(Profile.claimQuiz(new, { coins = 500, rolls = 1 }, NOON), "pays the quiz prize")
 assert(winner.coins == new.coins + 500 and winner.rolls.free == new.rolls.free + 1, "coins and a free roll")
+assert(#Profile.ridesOf(Profile.roll(winner, false, rolls(1))) == 1, "the quiz spin wins a ride")
 assert(Profile.claimQuiz(winner, { coins = 500, rolls = 1 }, NOON + 600) == nil, "once a day")
 assert(Profile.claimQuiz(winner, { coins = 30, rolls = 0 }, NOON + 86_400), "again tomorrow")
 assert(Profile.read(winner).quizDay == 20_000, "the day is saved")

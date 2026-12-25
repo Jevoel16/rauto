@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Meals = require(script.Parent.Meals)
 local Riders = require(script.Parent.Riders)
 
 type Turn = { [string]: CFrame }
@@ -35,11 +36,18 @@ local POSES: { [string]: Pose } = {
 			}
 		end,
 	},
+	-- Lifts the mushroom up first, so the player sees it, then takes bites.
 	eat = {
-		seconds = 1.7,
+		seconds = 2.1,
 		turn = function(time)
 			local chew = math.sin(time * 18) * 6
-			return { RightShoulder = bend(66, 34), RightElbow = bend(104 + chew), Neck = bend(-8 + chew) }
+			local near = math.clamp((time - 0.4) / 0.3, 0, 1)
+			local lifted = { shoulder = bend(105, 0, 24), elbow = bend(30), neck = bend(8) }
+			return {
+				RightShoulder = lifted.shoulder:Lerp(bend(66, 34), near),
+				RightElbow = lifted.elbow:Lerp(bend(104 + chew), near),
+				Neck = lifted.neck:Lerp(bend(-8 + chew), near),
+			}
 		end,
 	},
 	drink = {
@@ -101,6 +109,9 @@ local function follow(character: Model)
 		if pose then
 			local joints = jointsOf(character)
 			playing[character] = { pose = pose, startedAt = now, stopAt = now + pose.seconds, joints = joints }
+			if name == "eat" then
+				Meals.start(character)
+			end
 		elseif playing[character] then
 			playing[character].stopAt = now + BLEND
 		end
@@ -137,6 +148,7 @@ function Poses.setUp()
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
+	Meals.setUp()
 	RunService.PreSimulation:Connect(step)
 end
 

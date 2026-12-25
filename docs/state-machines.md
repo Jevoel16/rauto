@@ -73,7 +73,7 @@ Owner: `games/toxic-or-tasty/src/shared/Riding.luau`
 | `broom`   | `dismount`   | `walking`  |
 | `boar`    | `dismount`   | `walking`  |
 
-Any other pair is rejected. Dying, or losing the ride by switching roles, sends `dismount`.
+Any other pair is rejected. Dying sends `dismount`.
 
 ## Toxic or Tasty: portal
 

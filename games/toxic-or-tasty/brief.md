@@ -15,7 +15,7 @@
 | Sell   | Coins                                  | Nothing: the merchant throws it out |
 | Brew   | Nothing: it boils down to plain soup   | One potion                          |
 
-The mushroom is used up either way, so no action is a free test.
+The mushroom is used up either way, so no action is a free test. Eating works anywhere, selling near the merchant, and brewing within 13 studs of the cauldron.
 
 ## The careful pull
 
@@ -46,7 +46,7 @@ The server never sends "poisonous" to a player's device, because a cheater could
 - A kind sets the rarity, the stat you gain by eating it and the stat its potion raises. Those two are always different.
 - **A kind never tells you if a mushroom is poisonous.** Only the four signs do.
 - The notebook adds a kind when you pick it. Eating a good one shows its eating stat, brewing a poisonous one shows its potion, so you need both to see both.
-- Notebook pictures are small 3D views of the real model, so nothing has to be uploaded.
+- Basket and notebook pictures are small 3D views of the real model, so nothing has to be uploaded.
 
 ## Stats
 
@@ -88,8 +88,8 @@ Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at th
 
 ## Rides
 
-- A level 10 Witch gets a Plain Broom that flies, with a capped speed and height. A level 10 Forager gets a Plain Truffle Boar: faster, on the ground, and it smells mushrooms farther away.
-- Better rides come from the Ride Wheel in the middle of camp. A spin wins a chest, and the chest opens with one ride. Won rides work in any role.
+- Brooms fly, with a capped speed and height. Boars are faster, stay on the ground and smell mushrooms farther away.
+- Role levels give no rides. Every ride comes from the Ride Wheel in the middle of camp. A spin wins a chest, and the chest opens with one ride. Won rides work in any role.
 
 | Chest   | Chance  | Rides inside | Extra stats while riding                    | Coins for a repeat |
 | ------- | ------- | ------------ | ------------------------------------------- | ------------------ |
@@ -105,7 +105,7 @@ Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at th
 - A ride that isn't won yet shows only its silhouette, rarity and exact chance. Its name and colours appear when it is won.
 - **Spinning** works like opening a case: a strip of chests slides past a marker, then a strip of the rides inside. The passing cards are drawn with the real odds, so the strip never fakes a near miss.
 - You can only spin at the wheel. Everyone can spin at once, and the wheel in camp shows the first player's spin. The prize is saved before anything moves, so leaving halfway loses nothing.
-- A spin costs Robux, or is free for every 25 potions brewed and good mushrooms eaten.
+- A spin costs Robux, or is free for winning the daily quiz and for every 25 potions brewed and good mushrooms eaten.
 - Chests, names, colours and odds are in `src/shared/Chests.luau`, stats in `src/shared/Rides.luau`, and shapes in `src/shared/RideParts.luau`. A test checks that the real odds match the ones on screen.
 - **Rules from Roblox:** the odds are shown above the buy button. Players in countries that ban paid random items can't buy spins, but still get free ones.
 
@@ -158,6 +158,7 @@ A cozy storybook: soft rounded shapes, warm afternoon light, waving grass.
 
 ## Animations
 
+- Eating closes the basket. The character lifts that same mushroom, takes three bites, and holds their stomach if it was poisonous (`src/client/Meals.luau`).
 - Characters bend to pull, cheer, munch, drink, stir and hold their stomach (`src/client/Poses.luau`). They move the joints directly, so they fit every avatar and need no uploads.
 - Mushrooms pop out of the ground, trees sway, the windmill turns, boars trot, and butterflies and pollen drift past (`src/client/Motion.luau`).
 
@@ -184,7 +185,7 @@ The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on
 
 - **Near camp:** Thimble Dell, Old Mill, Foggy Marsh, Owl Hill, Stone Arch. New players find mushrooms here within seconds.
 - **Farther out:** Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
-- **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones need a broom from a chest.
+- **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones a broom from a better chest.
 - **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp. `src/server/Scenery.luau` carves their walls from terrain when the game starts, and leaves room around every mushroom and portal spot. Crystal Caves has glowing crystals and stone teeth; Root Cellar has twisted roots, barrels, jars and lanterns.
 - Up to 30 mushrooms grow at once, a new one every 10 seconds. Each stays for 5 minutes.
 
