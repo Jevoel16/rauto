@@ -390,7 +390,9 @@ end
 function Profile.ridesOf(profile: Profile): { string }
 	local list = {}
 	for name in profile.rides do
-		table.insert(list, name)
+		if Rides.find(name) then
+			table.insert(list, name)
+		end
 	end
 	table.sort(list, function(a, b)
 		local first, second = Rides.find(a) :: Rides.Ride, Rides.find(b) :: Rides.Ride
@@ -500,11 +502,12 @@ function Profile.read(raw: any): Profile
 	profile.counts.witch = number(raw.counts.witch, math.huge)
 	profile.counts.forager = number(raw.counts.forager, math.huge)
 	for key, entry in raw.notebook do
-		assert(Kinds[tonumber(key)], "save has an unknown mushroom")
-		profile.notebook[key] = { eaten = entry.eaten == true, brewed = entry.brewed == true }
+		if Kinds[tonumber(key)] then
+			profile.notebook[key] = { eaten = entry.eaten == true, brewed = entry.brewed == true }
+		end
 	end
+	-- A ride that no longer exists stays saved but hidden, so it comes back with its name.
 	for name in raw.rides do
-		assert(Rides.find(name), "save has an unknown ride")
 		profile.rides[name] = true
 	end
 	profile.rolls.free = number(raw.rolls.free, math.huge)

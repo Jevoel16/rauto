@@ -1,3 +1,4 @@
+local Chests = require("../src/shared/Chests")
 local Kinds = require("../src/shared/Kinds")
 local Profile = require("../src/shared/Profile")
 local Rides = require("../src/shared/Rides")
@@ -129,6 +130,17 @@ for key, bad in { coins = -1, role = "wizard", points = {} } :: any do
 	assert(not pcall(Profile.read, broken), `rejects a broken {key}`)
 end
 assert(not pcall(Profile.read, "text"), "rejects a save that isn't a table")
+
+-- Rides and kinds can be renamed or removed in an update. That must not lock anyone out.
+local outdated: any = table.clone(brewer)
+outdated.rides = { ["Old Name"] = true, [Chests[1].rides[1].name] = true }
+outdated.notebook = table.clone(brewer.notebook)
+outdated.notebook["9999"] = { eaten = true, brewed = false }
+local updated = Profile.read(outdated)
+assert(#Profile.ridesOf(updated) == 1, "hides a ride that no longer exists")
+assert(Profile.read(updated).rides["Old Name"], "but keeps it in the save")
+assert(updated.notebook["9999"] == nil, "drops a kind that no longer exists")
+assert(updated.notebook[tostring(SPEEDY)], "and keeps the others")
 
 local key = tostring(SPEEDY)
 local picked = Profile.pick(new, mushroom(true, 1))
