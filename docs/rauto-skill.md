@@ -44,6 +44,15 @@ Check with `stylua .`, `selene lune tests template games` and `lune run test`.
 
 Scripts are edited in `src/`, never in Studio: a build replaces what Studio has.
 
+Lessons from building:
+
+- Studio gets a new `studio_id` each time a place closes. Call `list_roblox_studios` again, a few seconds later.
+- `close_place` waits on a save prompt. Call `save_place` first, close, and only then build, or Studio's save replaces the new build.
+- `character_navigation` can time out on long walks. For tests, move the character with `PivotTo` on the server.
+- A `ScreenGui` made in a script needs `ZIndexBehavior = Sibling`, or a panel hides its own contents.
+- After turning the phone view off, the world can show black until the next playtest. That is Studio, not the game.
+- Check free memory before a test with several players. Each one opens another window.
+
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
 
 ## 4. Playtest
