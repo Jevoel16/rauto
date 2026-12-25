@@ -91,6 +91,7 @@ Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at th
 
 - A small map in the top right corner follows the player. North is up, and the red arrow shows where they face.
 - The full map shows camp, the trails and all 11 zones, each marked as on the ground, up in the trees or underground.
+- Inside a portal the small map is hidden, because those worlds aren't on it.
 - **It never shows mushrooms or portals.** Finding them is the game.
 - It is drawn from `src/shared/Atlas.luau`, because the forest streams in and a player's device doesn't have all of it. When a zone or trail moves in Studio, change it there too.
 - Portal worlds aren't on it.

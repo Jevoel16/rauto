@@ -25,8 +25,8 @@
 
 **Problem:** a cheater can move faster than their stats allow and reach mushrooms first.
 **Options:** Roblox's Server Authority mode, or normal movement with server checks on every action.
-**Choice:** normal movement. The server checks distance for picking, selling, brewing and trading, and never sends the poison answer.
-**Trade-off:** speed cheats still work. Server Authority blocks them but needs movement code written its way, so it waits until the game has enough players for cheating to matter.
+**Choice:** normal movement. The server checks distance for picking, selling, brewing and trading, and never sends the poison answer. It also gives each player a distance budget that refills at their top speed (`src/server/Pace.luau`). Someone who teleports, or runs too fast for long, is put back.
+**Trade-off:** a cheater can still move 25% too fast, make one short jump of about 6 seconds' running, or fly. A player whose connection stalls for more than about 7 seconds while moving can be put back too. Server Authority would block all of it but needs movement code written its way, so it waits until the game has enough players for cheating to matter.
 
 ## Toxic or Tasty: notebook pictures are live 3D views
 

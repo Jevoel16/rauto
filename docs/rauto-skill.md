@@ -48,7 +48,7 @@ Lessons from building:
 
 - Studio gets a new `studio_id` each time a place closes. Call `list_roblox_studios` again, a few seconds later.
 - `close_place` waits on a save prompt. Call `save_place` first, close, and only then build, or Studio's save replaces the new build.
-- `character_navigation` can time out on long walks. For tests, move the character with `PivotTo` on the server.
+- `character_navigation` can time out on long walks. For tests, move the character with `PivotTo` on the server. Toxic or Tasty puts teleporting players back, so first run `workspace:SetAttribute("AllowTeleport", true)` on the server. It only works in Studio.
 - A `ScreenGui` made in a script needs `ZIndexBehavior = Sibling`, or a panel hides its own contents.
 - After turning the phone view off, the world can show black until the next playtest. That is Studio, not the game.
 - The phone view ignores the E key. Test prompts in the normal view.
