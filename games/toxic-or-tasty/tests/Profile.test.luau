@@ -71,3 +71,19 @@ local witch = assert(Profile.switchRole(brewer), "switches once both are earned"
 assert(witch.role == "witch" and witch.counts.forager == 1, "switching keeps the progress")
 assert((Profile.switchRole(witch) :: any).role == "forager", "switches back")
 assert(stocked.counts.witch == 10 and Profile.roleLevel(stocked) == 2, "levels up at 10 potions")
+
+assert(helper.potions[1].seconds == 198, "a level 1 witch brews 10% longer potions")
+assert(brewer.potions[1].seconds == 180, "a forager brews normal potions")
+local _, long = Profile.drink(got, 1, ME)
+assert(long and long.secondsLeft == 198, "the longer time stays after giving it away")
+local master = table.clone(helper)
+master.potions, master.counts = {}, { witch = 1_500, forager = 0 }
+assert(Profile.brew(master, mushroom(true, 1), ME).potions[1].seconds == 360, "level 10 doubles the time")
+
+assert(Profile.senseRange(new) == 40, "senses 40 studs at the start")
+assert(math.abs(Profile.senseRange(fed) - 44) < 1e-6, "a level 1 forager senses 10% farther")
+assert(Profile.senseRange(witch) == 20, "the forager perk is off while a witch")
+local nose: any = { stat = "nose", strength = 10, secondsLeft = 180 }
+assert(Profile.senseRange(new, nose) == 50, "a nose potion adds range")
+local poisoned = Profile.eat(new, mushroom(true, 6))
+assert(Profile.senseRange(poisoned) == 10, "poison never takes the sense away completely")

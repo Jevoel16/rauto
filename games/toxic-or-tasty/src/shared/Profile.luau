@@ -4,7 +4,7 @@ local Mushroom = require("./Mushroom")
 local Rarities = require("./Rarities")
 local Roles = require("./Roles")
 
-export type Potion = { stat: Mushroom.Stat, strength: number, brewer: number }
+export type Potion = { stat: Mushroom.Stat, strength: number, seconds: number, brewer: number }
 export type Boost = { stat: Mushroom.Stat, strength: number, secondsLeft: number }
 export type Profile = {
 	coins: number,
@@ -23,6 +23,8 @@ Profile.MAX_POINTS = 100
 Profile.MAX_COINS = 1_000_000_000
 Profile.MAX_POTIONS = 10
 Profile.BOOST_SECONDS = 180
+Profile.SENSE_STUDS = 40
+Profile.MIN_SENSE_STUDS = 10
 
 function Profile.new(): Profile
 	return {
@@ -66,6 +68,10 @@ function Profile.roleLevel(profile: Profile): number
 	return if profile.role == "none" then 0 else Roles.level(profile.counts[profile.role])
 end
 
+local function perk(profile: Profile, role: Roles.Role): number
+	return if profile.role == role then Roles.perk(Profile.roleLevel(profile)) else 1
+end
+
 function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom): Profile
 	local rarity = Rarities[mushroom.rarity]
 	if mushroom.poisonous then
@@ -93,13 +99,15 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 	if not mushroom.poisonous then
 		return profile
 	end
+	local brewed = practise(profile, "brewed")
 	local potions = table.clone(profile.potions)
 	table.insert(potions, {
 		stat = mushroom.stat,
 		strength = Rarities[mushroom.rarity].potion,
+		seconds = math.round(Profile.BOOST_SECONDS * perk(brewed, "witch")),
 		brewer = userId,
 	})
-	return practise(with(profile, { potions = potions }), "brewed")
+	return with(brewed, { potions = potions })
 end
 
 function Profile.drink(profile: Profile, index: number, userId: number): (Profile?, Boost?)
@@ -113,7 +121,7 @@ function Profile.drink(profile: Profile, index: number, userId: number): (Profil
 	if potion.brewer ~= userId then
 		health = Health.cure(health, potion.strength)
 	end
-	local boost = { stat = potion.stat, strength = potion.strength, secondsLeft = Profile.BOOST_SECONDS }
+	local boost = { stat = potion.stat, strength = potion.strength, secondsLeft = potion.seconds }
 	return with(profile, { potions = potions, health = health }), boost
 end
 
@@ -153,6 +161,12 @@ function Profile.stat(profile: Profile, stat: Mushroom.Stat, boost: Boost?): num
 		value -= profile.health.strength
 	end
 	return value
+end
+
+-- How far away, in studs, the player can sense a mushroom.
+function Profile.senseRange(profile: Profile, boost: Boost?): number
+	local studs = Profile.SENSE_STUDS + Profile.stat(profile, "nose", boost)
+	return math.max(studs, Profile.MIN_SENSE_STUDS) * perk(profile, "forager")
 end
 
 return Profile

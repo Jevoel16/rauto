@@ -31,6 +31,8 @@ The server never sends "poisonous" to a player's device, because a cheater could
 
 Speed, jump and nose (how far away you can sense a mushroom). Each goes from 0 to 100.
 
+Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Poison can cut that to 10 studs, never to nothing.
+
 ## Roles
 
 | Role    | Earned by                       | Levels up with           |
@@ -42,12 +44,15 @@ Speed, jump and nose (how far away you can sense a mushroom). Each goes from 0 t
 - Both counts keep growing, whichever role is active.
 - There are 10 levels, at 1, 10, 30, 75, 150, 300, 500, 750, 1,000 and 1,500.
 - Mistakes don't count: eating a poisonous mushroom or brewing plain soup adds nothing.
+- **Witch perk:** potions brewed as a witch last 10% longer for each level, up to 6 minutes at level 10. The time is set when the potion is brewed and stays with it when it's given away.
+- **Forager perk:** foragers sense mushrooms 10% farther for each level, up to twice as far at level 10.
+- Only the active role's perk works.
 - The active role and its level show above the player's head, such as "Witch 3".
 
 ## Poison and potions
 
 - Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one. A second poisoning keeps the worse of the two.
-- A potion raises one stat for 3 minutes. Anyone can drink it.
+- A potion raises one stat for 3 minutes, or longer when a witch brewed it. Anyone can drink it.
 - A potion also weakens poison, **only when another player brewed it**.
 - Poison wears off by itself after 10 minutes of playing. Without this, someone alone on a server would stay poisoned.
 

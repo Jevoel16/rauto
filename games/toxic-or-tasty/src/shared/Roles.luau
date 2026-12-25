@@ -26,4 +26,9 @@ function Roles.level(count: number): number
 	return level
 end
 
+-- Each level adds 10% to the role's perk, so level 10 doubles it.
+function Roles.perk(level: number): number
+	return 1 + level / 10
+end
+
 return Roles
