@@ -229,6 +229,18 @@ function Quiz.tick(show: Show, now: number): Show
 	return enter(show, "cleared", {})
 end
 
+-- Sorted, so the list doesn't give away which question comes when.
+local function photosIn(questions: { Question }): { number }
+	local photos = {}
+	for _, question in questions do
+		if question.photo ~= 0 then
+			table.insert(photos, question.photo)
+		end
+	end
+	table.sort(photos)
+	return photos
+end
+
 -- What one player's device may know. The right answer is only in it after the question closes.
 function Quiz.view(show: Show, userId: number, now: number): any
 	if show.status == "idle" then
@@ -242,6 +254,8 @@ function Quiz.view(show: Show, userId: number, now: number): any
 	local entrant = show.entrants[userId]
 	view.joined = entrant ~= nil
 	if show.status == "lobby" then
+		-- Loaded while they wait, so a slow connection doesn't cost answering time.
+		view.photos = if entrant then photosIn(show.questions) else nil
 		return view
 	end
 	view.number = show.number

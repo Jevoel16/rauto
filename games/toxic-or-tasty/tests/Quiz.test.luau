@@ -83,6 +83,15 @@ assert(Quiz.tick(empty, 100).status == "idle", "nobody came")
 assert(not pcall(Quiz.open, empty, { question() }, 100), "can't open twice")
 assert(not Quiz.join(IDLE, 1, "A"), "can't join without a quiz")
 
+local pictured = { question(), question(), question() }
+pictured[1].photo, pictured[3].photo = 9, 4
+local waiting = Quiz.open(IDLE, pictured, 100)
+assert(Quiz.view(waiting, 1, 50).photos == nil, "no photos before joining")
+Quiz.join(waiting, 1, "A")
+local early = Quiz.view(waiting, 1, 50)
+assert(#early.photos == 2 and early.photos[1] == 4 and early.photos[2] == 9, "photos to load, not in question order")
+assert(early.questions == nil and early.ask == nil, "but no questions")
+
 local show = Quiz.open(IDLE, { question(), question() }, 100)
 assert(Quiz.join(show, 1, "A") and Quiz.join(show, 2, "B") and Quiz.join(show, 3, "C"), "three join")
 assert(not Quiz.join(show, 1, "A"), "can't join twice")

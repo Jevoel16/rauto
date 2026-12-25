@@ -1,3 +1,4 @@
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -321,7 +322,19 @@ function QuizPanel.isPlaying(): boolean
 	return view.joined == true and (view.status == "asking" or view.status == "revealing")
 end
 
+local function preload(photos: { number })
+	-- It only loads images that belong to an instance, not plain IDs.
+	local images = {}
+	for index, photo in photos do
+		images[index] = Ui.make("ImageLabel", nil, { Image = `rbxassetid://{photo}` })
+	end
+	ContentProvider:PreloadAsync(images)
+end
+
 function QuizPanel.update(newView: any)
+	if newView.photos then
+		task.spawn(preload, newView.photos)
+	end
 	local wasPlaying = QuizPanel.isPlaying()
 	view = newView
 	endsAt = os.clock() + (newView.secondsLeft or 0)
