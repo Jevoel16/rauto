@@ -148,7 +148,9 @@ local function holdOpenItem()
 		toast.Visible = false
 	end
 	-- Messages move down into the free space, clear of the signs and buttons of a page.
-	local up = if isCovered then 4 elseif CaseStrip.isOpen() then 24 else 82
+	-- In a low window a page reaches the item bar, so they cover the bar for a moment instead.
+	local isLow = gui.AbsoluteSize.Y < 590 and Panel.isOpen()
+	local up = if isCovered then 4 elseif isLow then 8 elseif CaseStrip.isOpen() then 24 else 82
 	stack.Position = UDim2.new(0.5, 0, 1, -up)
 end
 
