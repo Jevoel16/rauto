@@ -1,4 +1,4 @@
-# Don't Eat That!
+# Toxic or Tasty
 
 - **Pitch:** A rare mushroom just grew. Everyone runs. Then someone has to decide if it's safe to eat.
 - **Players do this over and over:** hear the announcement, find the mushroom, read its signs, then eat it, sell it or brew it.
