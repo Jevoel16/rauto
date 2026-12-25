@@ -1,0 +1,73 @@
+local Profile = require("../src/shared/Profile")
+
+local ME, FRIEND = 1, 2
+
+local function mushroom(poisonous: boolean, rarity: number): any
+	return { status = "held", rarity = rarity, stat = "speed", looks = {}, warnings = {}, poisonous = poisonous }
+end
+
+local new = Profile.new()
+
+local fed = Profile.eat(new, mushroom(false, 3))
+assert(fed.points.speed == 4 and new.points.speed == 0, "a valuable one adds points to a copy")
+local full = new
+for _ = 1, 10 do
+	full = Profile.eat(full, mushroom(false, 6))
+end
+assert(full.points.speed == Profile.MAX_POINTS, "points stop at the maximum")
+
+local sick = Profile.eat(fed, mushroom(true, 3))
+assert(sick.points.speed == 4, "poison keeps permanent points")
+assert(Profile.stat(sick, "speed") == -16, "poison lowers the stat")
+assert(Profile.stat(sick, "jump") == -20, "poison lowers every stat")
+
+assert(Profile.sell(new, mushroom(false, 2)).coins == 25, "sells a valuable one")
+assert(Profile.sell(new, mushroom(true, 2)).coins == 0, "a poisonous one sells for nothing")
+
+assert(#Profile.brew(new, mushroom(false, 3), ME).potions == 0, "a valuable one makes no potion")
+local brewer = Profile.brew(sick, mushroom(true, 3), ME)
+assert(#brewer.potions == 1, "a poisonous one makes a potion")
+
+local own, boost = Profile.drink(brewer, 1, ME)
+assert(own and boost, "drinks a potion")
+assert(own.health.status == "poisoned" and #own.potions == 0, "your own potion doesn't cure you")
+assert(Profile.stat(own, "speed", boost) == 4, "your own potion still boosts")
+
+local helper = Profile.brew(new, mushroom(true, 3), FRIEND)
+local gave, got = Profile.give(helper, sick, 1)
+assert(gave and got and #gave.potions == 0 and #got.potions == 1, "gives the potion away")
+local cured = Profile.drink(got, 1, ME)
+assert(cured and cured.health.status == "healthy", "a friend's potion cures")
+assert(Profile.drink(new, 1, ME) == nil, "can't drink a potion you don't have")
+assert(Profile.give(new, sick, 1) == nil, "can't give a potion you don't have")
+
+local stocked = new
+for _ = 1, Profile.MAX_POTIONS do
+	stocked = Profile.brew(stocked, mushroom(true, 1), ME)
+end
+assert(not pcall(Profile.brew, stocked, mushroom(true, 1), ME), "rejects a potion with no room")
+assert(Profile.give(helper, stocked, 1) == nil, "can't give to someone with no room")
+
+assert(Profile.buy(new, "basket") == nil, "can't buy without coins")
+assert(Profile.equipment(new, "basket") == 3, "starts with three slots")
+local rich = table.clone(new)
+rich.coins = 100
+local bought = assert(Profile.buy(rich, "basket"), "buys the basket")
+assert(bought.coins == 40 and Profile.equipment(bought, "basket") == 5, "takes the price and adds slots")
+assert(Profile.buy(rich, "crown") == nil, "rejects an unknown item")
+rich.coins, rich.levels = 1e6, { basket = 3, boots = 0, lens = 0 }
+assert(Profile.buy(rich, "basket") == nil, "stops at the last level")
+
+assert(new.role == "none" and Profile.roleLevel(new) == 0, "starts without a role")
+assert(Profile.switchRole(new) == nil, "can't switch without a role")
+assert(fed.role == "forager" and Profile.roleLevel(fed) == 1, "eating makes a forager")
+assert(sick.counts.forager == 1, "a poisonous one doesn't count")
+assert(helper.role == "witch" and helper.counts.witch == 1, "brewing makes a witch")
+assert(Profile.brew(new, mushroom(false, 1), ME).role == "none", "plain soup doesn't make a witch")
+assert(Profile.switchRole(fed) == nil, "can't switch to a role that isn't earned")
+
+assert(brewer.role == "forager" and brewer.counts.witch == 1, "a second role doesn't replace the first")
+local witch = assert(Profile.switchRole(brewer), "switches once both are earned")
+assert(witch.role == "witch" and witch.counts.forager == 1, "switching keeps the progress")
+assert((Profile.switchRole(witch) :: any).role == "forager", "switches back")
+assert(stocked.counts.witch == 10 and Profile.roleLevel(stocked) == 2, "levels up at 10 potions")

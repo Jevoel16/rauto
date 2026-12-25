@@ -40,3 +40,16 @@ Owner: `games/toxic-or-tasty/src/shared/Health.luau`. Strength and time left exi
 | `poisoned` | `tick`   | `healthy` once the time is up, otherwise `poisoned`           |
 
 `cure` and `tick` leave a healthy player healthy.
+
+## Toxic or Tasty: role
+
+Owner: `games/toxic-or-tasty/src/shared/Roles.luau`
+
+| State     | Event      | Next state |
+| --------- | ---------- | ---------- |
+| `none`    | `brewed`   | `witch`    |
+| `none`    | `ate`      | `forager`  |
+| `witch`   | `switched` | `forager`  |
+| `forager` | `switched` | `witch`    |
+
+Any other pair leaves the role as it is. `Profile.switchRole` also rejects a switch to a role the player hasn't earned.
