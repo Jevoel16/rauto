@@ -1,3 +1,4 @@
+local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5,11 +6,13 @@ local Workspace = game:GetService("Workspace")
 
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Health = require(ReplicatedStorage.Shared.Health)
+local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
 local Passes = require(ReplicatedStorage.Shared.Passes)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Session = require(ReplicatedStorage.Shared.Session)
+local Trade = require(ReplicatedStorage.Shared.Trade)
 
 local Body = require(script.Body)
 local Field = require(script.Field)
@@ -20,7 +23,6 @@ local Remotes = ReplicatedStorage.Remotes
 local AUTOSAVE_SECONDS = 60
 local ACTION_GAP = 0.15
 local STATION_DISTANCE = 18
-local GIVE_DISTANCE = 20
 
 type PlayerSession = {
 	status: Session.Status,
@@ -29,6 +31,8 @@ type PlayerSession = {
 	boost: Profile.Boost?,
 	hasBigBasket: boolean,
 	lastAction: number,
+	-- The notebook the client already has. It is big, so it is only sent when it changes.
+	sentNotebook: { [string]: Profile.Entry }?,
 }
 
 local sessions: { [Player]: PlayerSession } = {}
@@ -65,6 +69,16 @@ local function basketCount(session: PlayerSession): number
 	return count
 end
 
+local function forSale(profile: Profile.Profile): { Profile.Potion }
+	local list = {}
+	for _, potion in profile.potions do
+		if potion.price > 0 then
+			table.insert(list, potion)
+		end
+	end
+	return list
+end
+
 local function publish(player: Player, session: PlayerSession)
 	local profile, boost = session.profile, session.boost
 	local basket = {}
@@ -79,6 +93,8 @@ local function publish(player: Player, session: PlayerSession)
 	local potions = {}
 	for index, potion in profile.potions do
 		potions[index] = {
+			id = potion.id,
+			price = potion.price,
 			stat = potion.stat,
 			strength = potion.strength,
 			seconds = potion.seconds,
@@ -104,7 +120,10 @@ local function publish(player: Player, session: PlayerSession)
 		senseRange = Profile.senseRange(profile, boost),
 		secondsToChange = Field.secondsToChange(),
 		hasBigBasket = session.hasBigBasket,
+		notebook = if session.sentNotebook ~= profile.notebook then profile.notebook else nil,
 	})
+	session.sentNotebook = profile.notebook
+	Body.setSelling(player, #forSale(profile) > 0)
 	Body.update(player, profile, boost)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then
@@ -143,6 +162,30 @@ local function reveal(player: Player, mushroom: Mushroom.Mushroom, text: string,
 	})
 end
 
+local function showStall(buyer: Player, seller: Player)
+	local session = playing(seller)
+	if not session or buyer == seller then
+		return
+	end
+	local potions = {}
+	for index, potion in forSale(session.profile) do
+		potions[index] = {
+			id = potion.id,
+			price = potion.price,
+			stat = potion.stat,
+			strength = potion.strength,
+			seconds = potion.seconds,
+			own = potion.brewer == buyer.UserId,
+		}
+	end
+	Remotes.Notice:FireClient(buyer, {
+		kind = "stall",
+		sellerId = seller.UserId,
+		sellerName = seller.DisplayName,
+		potions = potions,
+	})
+end
+
 local actions: { [string]: (Player, PlayerSession, any, any) -> () } = {}
 
 function actions.eat(player, session, id)
@@ -155,7 +198,7 @@ function actions.eat(player, session, id)
 	if mushroom.poisonous then
 		reveal(player, mushroom, `Poisonous! All your stats drop by {rarity.poison}.`, false)
 	else
-		reveal(player, mushroom, `Tasty! +{rarity.points} {mushroom.stat}.`, true)
+		reveal(player, mushroom, `Tasty! +{rarity.points} {Kinds[mushroom.kind].eatStat}.`, true)
 	end
 end
 
@@ -189,9 +232,9 @@ function actions.brew(player, session, id)
 	if not mushroom then
 		return
 	end
-	session.profile = Profile.brew(session.profile, mushroom, player.UserId)
+	session.profile = Profile.brew(session.profile, mushroom, player.UserId, HttpService:GenerateGUID(false))
 	if mushroom.poisonous then
-		reveal(player, mushroom, `You brewed a {mushroom.stat} potion.`, true)
+		reveal(player, mushroom, `You brewed a {Kinds[mushroom.kind].brewStat} potion.`, true)
 	else
 		reveal(player, mushroom, "It wasn't poisonous. You made plain soup.", false)
 	end
@@ -201,14 +244,14 @@ function actions.drop(_, session, id)
 	takeFromBasket(session, id, "dropped")
 end
 
-function actions.drink(player, session, index)
-	if type(index) ~= "number" then
+function actions.drink(player, session, id)
+	if type(id) ~= "string" then
 		return
 	end
 	local before = session.profile.health
-	local potion = session.profile.potions[index]
-	local profile, boost = Profile.drink(session.profile, index, player.UserId)
-	if not profile or not boost then
+	local potion = Profile.findPotion(session.profile, id)
+	local profile, boost = Profile.drink(session.profile, id, player.UserId)
+	if not potion or not profile or not boost then
 		return
 	end
 	session.profile, session.boost = profile, boost
@@ -221,18 +264,30 @@ function actions.drink(player, session, index)
 	end
 end
 
-function actions.give(player, session, index, userId)
-	local friend = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
-	local friendSession = friend and playing(friend)
-	if type(index) ~= "number" or not friend or not friendSession or friend == player then
+-- The other player, when they are playing and close enough to trade.
+local function partner(player: Player, userId: any): (Player?, PlayerSession?)
+	local other = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+	local session = other and playing(other)
+	if not other or not session or other == player then
+		return nil, nil
+	end
+	local mine, theirs = player.Character, other.Character
+	if not mine or not theirs then
+		return nil, nil
+	end
+	if (mine:GetPivot().Position - theirs:GetPivot().Position).Magnitude > Trade.DISTANCE then
+		say(player, `Stand closer to {other.DisplayName}.`, "plain")
+		return nil, nil
+	end
+	return other, session
+end
+
+function actions.give(player, session, id, userId)
+	local friend, friendSession = partner(player, userId)
+	if type(id) ~= "string" or not friend or not friendSession then
 		return
 	end
-	local from, to = player.Character, friend.Character
-	if not from or not to or (from:GetPivot().Position - to:GetPivot().Position).Magnitude > GIVE_DISTANCE then
-		say(player, `{friend.DisplayName} is too far away.`, "plain")
-		return
-	end
-	local mine, theirs = Profile.give(session.profile, friendSession.profile, index)
+	local mine, theirs = Profile.give(session.profile, friendSession.profile, id)
 	if not mine or not theirs then
 		say(player, `{friend.DisplayName} can't carry more potions.`, "bad")
 		return
@@ -241,6 +296,38 @@ function actions.give(player, session, index, userId)
 	say(player, `You gave {friend.DisplayName} a potion.`, "good")
 	say(friend, `{player.DisplayName} gave you a potion.`, "good")
 	publish(friend, friendSession)
+end
+
+function actions.price(player, session, id, price)
+	if type(id) ~= "string" or type(price) ~= "number" then
+		return
+	end
+	local profile = Profile.setPrice(session.profile, id, price)
+	if not profile then
+		say(player, `Set a whole price from 1 to {Profile.MAX_PRICE} coins.`, "bad")
+		return
+	end
+	session.profile = profile
+end
+
+function actions.buyPotion(player, session, sellerId, offer)
+	if type(offer) ~= "table" or type(offer.id) ~= "string" or type(offer.price) ~= "number" then
+		return
+	end
+	local seller, sellerSession = partner(player, sellerId)
+	if not seller or not sellerSession then
+		return
+	end
+	local theirs, mine = Profile.trade(sellerSession.profile, session.profile, offer.id, offer.price)
+	if not theirs or not mine then
+		say(player, "You can't buy that. Check your coins, your potion space and the price.", "bad")
+	else
+		sellerSession.profile, session.profile = theirs, mine
+		say(player, `You bought a potion for {offer.price} coins.`, "good")
+		say(seller, `{player.DisplayName} bought your potion for {offer.price} coins.`, "good")
+		publish(seller, sellerSession)
+	end
+	showStall(player, seller)
 end
 
 function actions.buy(player, session, itemId)
@@ -291,7 +378,8 @@ local function onPicked(player: Player, mushroom: Mushroom.Mushroom): boolean
 	end
 	nextMushroomId += 1
 	session.basket[nextMushroomId] = mushroom
-	say(player, `Picked a {Rarities[mushroom.rarity].name} mushroom. It smells {mushroom.looks.smell}.`, "plain")
+	session.profile = Profile.pick(session.profile, mushroom)
+	say(player, `You picked a {Kinds[mushroom.kind].name}. It smells {mushroom.looks.smell}.`, "plain")
 	-- Field marks it as held right after this returns.
 	task.defer(publish, player, session)
 	return true
@@ -320,6 +408,7 @@ local function spawnCharacter(player: Player)
 	if not humanoid then
 		return
 	end
+	Body.addStall(player, showStall)
 	publish(player, session)
 	humanoid.Died:Once(function()
 		task.wait(Players.RespawnTime)
@@ -355,6 +444,7 @@ local function onJoin(player: Player)
 		boost = nil,
 		hasBigBasket = false,
 		lastAction = 0,
+		sentNotebook = nil,
 	}
 	sessions[player] = session
 

@@ -20,3 +20,17 @@
 **Options:** the `setup-rokit` action or a download with a checksum.
 **Choice:** the download. It avoids trusting a small third-party action.
 **Trade-off:** a Rokit update means changing the version and the checksum by hand.
+
+## Toxic or Tasty: normal movement, not Server Authority
+
+**Problem:** a cheater can move faster than their stats allow and reach mushrooms first.
+**Options:** Roblox's Server Authority mode, or normal movement with server checks on every action.
+**Choice:** normal movement. The server checks distance for picking, selling, brewing and trading, and never sends the poison answer.
+**Trade-off:** speed cheats still work. Server Authority blocks them but needs movement code written its way, so it waits until the game has enough players for cheating to matter.
+
+## Toxic or Tasty: notebook pictures are live 3D views
+
+**Problem:** 200 kinds each need a picture.
+**Options:** draw and upload 200 images, or show the real model in a `ViewportFrame`.
+**Choice:** the real model, 12 to a page.
+**Trade-off:** more work for the player's device than an image, which is why it's paged. Nothing to upload or have moderated, and the picture always matches the mushroom.

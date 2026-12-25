@@ -18,11 +18,17 @@ local player = Players.LocalPlayer
 local state: any = nil
 local results: { Panel.Result } = {}
 
-local gui = Ui.make("ScreenGui", nil, { Name = "Foraging", ResetOnSpawn = false })
+-- Above Roblox's touch controls, so the thumbstick can't take taps meant for a panel.
+local gui = Ui.make(
+	"ScreenGui",
+	nil,
+	{ Name = "Foraging", ResetOnSpawn = false, DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }
+)
 
 local card = Ui.make("Frame", gui, {
 	Name = "Stats",
-	Position = UDim2.fromOffset(12, 8),
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -136, 0, 8),
 	Size = UDim2.fromOffset(190, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = Ui.MOSS,
@@ -54,7 +60,7 @@ local menu = Ui.make("Frame", gui, {
 })
 Ui.list(menu, 6)
 local buttons = {}
-for order, page in { "basket", "potions", "notebook" } do
+for order, page in { "basket", "potions", "notebook", "signs" } do
 	local button = Ui.button(menu, "", Ui.CREAM, function()
 		Panel.toggle(page :: any)
 	end)
@@ -65,43 +71,44 @@ for order, page in { "basket", "potions", "notebook" } do
 	buttons[page] = button
 end
 buttons.notebook.Text = "Notebook"
+buttons.signs.Text = "Signs"
 
-local toast = Ui.text(gui, "", {
-	Name = "Toast",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 8),
-	Size = UDim2.new(1, -350, 0, 0),
-	BackgroundTransparency = 0.08,
-	BackgroundColor3 = Ui.MOSS,
-	Font = Ui.TITLE,
-	TextSize = 18,
-	TextXAlignment = Enum.TextXAlignment.Center,
-	Visible = false,
-})
-Ui.corner(toast, 10)
-Ui.pad(toast, 14, 10)
-Ui.make("UISizeConstraint", toast, { MaxSize = Vector2.new(440, math.huge) })
-
-local message = Ui.text(gui, "", {
-	Name = "Message",
+-- Announcements and messages stack up from the bottom, clear of the chat and the thumbstick.
+local stack = Ui.make("Frame", gui, {
+	Name = "Messages",
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -92),
-	Size = UDim2.fromScale(0.6, 0),
-	TextSize = 20,
-	TextXAlignment = Enum.TextXAlignment.Center,
-	TextStrokeTransparency = 0.4,
-	Visible = false,
+	Position = UDim2.new(0.5, 0, 1, -24),
+	Size = UDim2.fromScale(0.46, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundTransparency = 1,
 	ZIndex = 5,
 })
+Ui.list(stack, 6).HorizontalAlignment = Enum.HorizontalAlignment.Center
+Ui.make("UISizeConstraint", stack, { MaxSize = Vector2.new(460, math.huge) })
 
-local sense = Ui.text(gui, "", {
-	Name = "Sense",
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -64),
-	Size = UDim2.fromScale(0.6, 0),
-	TextXAlignment = Enum.TextXAlignment.Center,
-	TextStrokeTransparency = 0.5,
-})
+local function line(name: string, order: number, size: number): TextLabel
+	return Ui.text(stack, "", {
+		Name = name,
+		LayoutOrder = order,
+		TextSize = size,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0.4,
+		Visible = false,
+	})
+end
+
+local toast = line("Toast", 1, 18)
+toast.Font = Ui.TITLE
+local message = line("Message", 2, 18)
+for _, label in { toast, message } do
+	label.BackgroundColor3 = Ui.MOSS
+	label.BackgroundTransparency = 0.08
+	label.TextStrokeTransparency = 1
+	Ui.corner(label, 10)
+	Ui.pad(label, 14, 8)
+end
+local sense = line("Sense", 3, 16)
+sense.Visible = true
 
 Panel.setUp(gui)
 
@@ -145,6 +152,7 @@ end
 local TONES = { good = Ui.AMBER, bad = Ui.RED, plain = Ui.CREAM }
 
 Remotes.State.OnClientEvent:Connect(function(newState)
+	newState.notebook = newState.notebook or state.notebook
 	state = newState
 	draw()
 end)
@@ -160,6 +168,8 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		if state then
 			draw()
 		end
+	elseif notice.kind == "stall" then
+		Panel.openStall(notice)
 	else
 		if notice.kind == "result" then
 			table.insert(results, { looks = notice.looks, poisonous = notice.poisonous })
@@ -189,8 +199,19 @@ local glow = Ui.make("Highlight", gui, {
 })
 local mushrooms = Workspace:WaitForChild("Mushrooms")
 
+-- Hides your own "See potions" prompt from yourself.
+local function hideOwnStall(character: Model)
+	local prompt = character:WaitForChild("HumanoidRootPart"):WaitForChild("Stall") :: ProximityPrompt
+	prompt.MaxActivationDistance = 0
+end
+player.CharacterAdded:Connect(hideOwnStall)
+if player.Character then
+	task.spawn(hideOwnStall, player.Character)
+end
+
 while true do
 	task.wait(0.2)
+	Panel.refresh()
 	local character = player.Character
 	local nearest, best = nil, if state then state.senseRange else 0
 	if character then
@@ -204,5 +225,5 @@ while true do
 	end
 	glow.Adornee = nearest
 	glow.Enabled = nearest ~= nil
-	sense.Text = if nearest then `You smell a mushroom, {math.round(best)} studs away` else ""
+	sense.Text = if nearest and not Panel.isOpen() then `You smell a mushroom, {math.round(best)} studs away` else ""
 end

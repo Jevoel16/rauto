@@ -15,6 +15,10 @@ Owner: `games/lantern-hill/src/shared/Session.luau`. The server keeps one sessio
 
 Any other pair is rejected. A full server also sends `loadFailed`, because the player never gets a plot.
 
+## Toxic or Tasty: player session
+
+Owner: `games/toxic-or-tasty/src/shared/Session.luau`. Same table as Lantern Hill's player session.
+
 ## Toxic or Tasty: mushroom
 
 Owner: `games/toxic-or-tasty/src/shared/Mushroom.luau`

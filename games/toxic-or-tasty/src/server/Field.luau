@@ -1,11 +1,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Colors = require(ReplicatedStorage.Shared.Colors)
+local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
+local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Signs = require(ReplicatedStorage.Shared.Signs)
-
-local MushroomModel = require(script.Parent.MushroomModel)
 
 local MOST = 12
 local GROW_EVERY = 15
@@ -74,7 +75,7 @@ local function grow()
 		return
 	end
 	local mushroom = Mushroom.grow(warnings, roll)
-	local model = MushroomModel.build(mushroom, spot.Position)
+	local model = MushroomModel.build(mushroom.kind, mushroom.looks, spot.Position)
 	local entry: Growing = {
 		mushroom = mushroom,
 		model = model,
@@ -84,7 +85,7 @@ local function grow()
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick"
-	prompt.ObjectText = `{Rarities[mushroom.rarity].name} mushroom`
+	prompt.ObjectText = `{Kinds[mushroom.kind].name} ({Rarities[mushroom.rarity].name})`
 	prompt.HoldDuration = 0.4
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -92,6 +93,14 @@ local function grow()
 		pick(player, entry)
 	end)
 	prompt.Parent = model.PrimaryPart
+
+	if mushroom.rarity >= 3 then
+		local light = Instance.new("PointLight")
+		light.Color = Colors.rarities[mushroom.rarity]
+		light.Range = 8 + mushroom.rarity * 2
+		light.Brightness = 2
+		light.Parent = model.PrimaryPart
+	end
 
 	growing[spot] = entry
 	model.Parent = folder

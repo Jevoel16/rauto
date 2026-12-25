@@ -63,7 +63,7 @@ end
 function Ui.button(parent: Instance, text: string, color: Color3, onPress: () -> ()): TextButton
 	local button = Ui.make("TextButton", nil, {
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(44, 36),
+		Size = UDim2.fromOffset(44, 40),
 		BackgroundColor3 = color,
 		Font = Ui.BODY,
 		TextSize = 16,

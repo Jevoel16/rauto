@@ -1,13 +1,14 @@
+local Kinds = require("./Kinds")
 local Rarities = require("./Rarities")
 local Signs = require("./Signs")
 
-export type Stat = "speed" | "jump" | "nose"
+export type Stat = Kinds.Stat
 export type Status = "growing" | "held" | "gone"
 export type Event = "picked" | "withered" | "used" | "dropped"
 export type Mushroom = {
 	status: Status,
+	kind: number,
 	rarity: number,
-	stat: Stat,
 	looks: Signs.Looks,
 	warnings: { Signs.Kind },
 	poisonous: boolean,
@@ -43,13 +44,24 @@ function Mushroom.pickRarity(roll: Signs.Roll): number
 	error("the roll was higher than the total weight")
 end
 
+function Mushroom.pickKind(rarity: number, roll: Signs.Roll): number
+	local options = {}
+	for number, kind in Kinds do
+		if kind.rarity == rarity then
+			table.insert(options, number)
+		end
+	end
+	return options[roll(#options)]
+end
+
 function Mushroom.grow(warnings: Signs.Looks, roll: Signs.Roll): Mushroom
 	local poisonous = roll(100) <= Mushroom.POISON_PERCENT
 	local looks = Signs.lookFor(poisonous, warnings, roll)
+	local rarity = Mushroom.pickRarity(roll)
 	return {
 		status = "growing",
-		rarity = Mushroom.pickRarity(roll),
-		stat = Mushroom.STATS[roll(#Mushroom.STATS)],
+		kind = Mushroom.pickKind(rarity, roll),
+		rarity = rarity,
 		looks = looks,
 		warnings = Signs.found(looks, warnings),
 		poisonous = poisonous,
@@ -63,8 +75,7 @@ function Mushroom.describe(mushroom: Mushroom, lensLevel: number)
 		marked[index] = mushroom.warnings[index]
 	end
 	return {
-		rarity = Rarities[mushroom.rarity].name,
-		stat = mushroom.stat,
+		kind = mushroom.kind,
 		looks = table.clone(mushroom.looks),
 		marked = marked,
 	}

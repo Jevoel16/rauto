@@ -1,3 +1,4 @@
+local Kinds = require("../src/shared/Kinds")
 local Mushroom = require("../src/shared/Mushroom")
 local Rarities = require("../src/shared/Rarities")
 local Signs = require("../src/shared/Signs")
@@ -37,6 +38,7 @@ for _ = 1, 5000 do
 		poisonous += 1
 	end
 	local view: any = Mushroom.describe(mushroom, 1)
+	assert(Kinds[mushroom.kind].rarity == mushroom.rarity, "the kind has the rolled rarity")
 	assert(view.poisonous == nil and view.warnings == nil, "never tells the client the answer")
 	assert(#view.marked <= 1, "a level 1 lens marks one warning at most")
 end

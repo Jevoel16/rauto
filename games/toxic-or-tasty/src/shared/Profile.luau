@@ -1,11 +1,22 @@
 local Equipment = require("./Equipment")
 local Health = require("./Health")
+local Kinds = require("./Kinds")
 local Mushroom = require("./Mushroom")
 local Rarities = require("./Rarities")
 local Roles = require("./Roles")
 
-export type Potion = { stat: Mushroom.Stat, strength: number, seconds: number, brewer: number }
+export type Potion = {
+	id: string,
+	stat: Mushroom.Stat,
+	strength: number,
+	seconds: number,
+	brewer: number,
+	-- What other players pay for it. 0 means it isn't for sale.
+	price: number,
+}
 export type Boost = { stat: Mushroom.Stat, strength: number, secondsLeft: number }
+-- Whether the player has seen what a kind does.
+export type Entry = { eaten: boolean, brewed: boolean }
 export type Profile = {
 	coins: number,
 	points: { [Mushroom.Stat]: number },
@@ -15,6 +26,8 @@ export type Profile = {
 	role: Roles.Role,
 	-- Potions brewed and valuable mushrooms eaten.
 	counts: { witch: number, forager: number },
+	-- Every kind picked so far, by its number as text.
+	notebook: { [string]: Entry },
 }
 
 local Profile = {}
@@ -22,6 +35,7 @@ local Profile = {}
 Profile.MAX_POINTS = 100
 Profile.MAX_COINS = 1_000_000_000
 Profile.MAX_POTIONS = 10
+Profile.MAX_PRICE = 100_000
 Profile.BOOST_SECONDS = 180
 Profile.SENSE_STUDS = 40
 Profile.MIN_SENSE_STUDS = 10
@@ -35,6 +49,7 @@ function Profile.new(): Profile
 		health = Health.healthy(),
 		role = "none",
 		counts = { witch = 0, forager = 0 },
+		notebook = {},
 	}
 end
 
@@ -72,14 +87,33 @@ local function perk(profile: Profile, role: Roles.Role): number
 	return if profile.role == role then Roles.perk(Profile.roleLevel(profile)) else 1
 end
 
+local function learn(profile: Profile, kind: number, seen: "picked" | "eaten" | "brewed"): Profile
+	local entry = profile.notebook[tostring(kind)]
+	if entry and (seen == "picked" or entry[seen]) then
+		return profile
+	end
+	local new: any = if entry then table.clone(entry) else { eaten = false, brewed = false }
+	if seen ~= "picked" then
+		new[seen] = true
+	end
+	local notebook = table.clone(profile.notebook)
+	notebook[tostring(kind)] = new
+	return with(profile, { notebook = notebook })
+end
+
+function Profile.pick(profile: Profile, mushroom: Mushroom.Mushroom): Profile
+	return learn(profile, mushroom.kind, "picked")
+end
+
 function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom): Profile
 	local rarity = Rarities[mushroom.rarity]
 	if mushroom.poisonous then
 		return with(profile, { health = Health.poison(profile.health, rarity.poison) })
 	end
 	local points = table.clone(profile.points)
-	points[mushroom.stat] = math.min(points[mushroom.stat] + rarity.points, Profile.MAX_POINTS)
-	return practise(with(profile, { points = points }), "ate")
+	local stat = Kinds[mushroom.kind].eatStat
+	points[stat] = math.min(points[stat] + rarity.points, Profile.MAX_POINTS)
+	return learn(practise(with(profile, { points = points }), "ate"), mushroom.kind, "eaten")
 end
 
 function Profile.sell(profile: Profile, mushroom: Mushroom.Mushroom): Profile
@@ -94,7 +128,7 @@ function Profile.canBrew(profile: Profile): boolean
 	return #profile.potions < Profile.MAX_POTIONS
 end
 
-function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: number): Profile
+function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: number, id: string): Profile
 	assert(Profile.canBrew(profile), "no room for another potion")
 	if not mushroom.poisonous then
 		return profile
@@ -102,16 +136,27 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 	local brewed = practise(profile, "brewed")
 	local potions = table.clone(profile.potions)
 	table.insert(potions, {
-		stat = mushroom.stat,
+		id = id,
+		stat = Kinds[mushroom.kind].brewStat,
 		strength = Rarities[mushroom.rarity].potion,
 		seconds = math.round(Profile.BOOST_SECONDS * perk(brewed, "witch")),
 		brewer = userId,
+		price = 0,
 	})
-	return with(brewed, { potions = potions })
+	return learn(with(brewed, { potions = potions }), mushroom.kind, "brewed")
 end
 
-function Profile.drink(profile: Profile, index: number, userId: number): (Profile?, Boost?)
-	local potion = profile.potions[index]
+function Profile.findPotion(profile: Profile, id: string): (Potion?, number?)
+	for index, potion in profile.potions do
+		if potion.id == id then
+			return potion, index
+		end
+	end
+	return nil, nil
+end
+
+function Profile.drink(profile: Profile, id: string, userId: number): (Profile?, Boost?)
+	local potion, index = Profile.findPotion(profile, id)
 	if not potion then
 		return nil, nil
 	end
@@ -125,14 +170,45 @@ function Profile.drink(profile: Profile, index: number, userId: number): (Profil
 	return with(profile, { potions = potions, health = health }), boost
 end
 
-function Profile.give(from: Profile, to: Profile, index: number): (Profile?, Profile?)
-	local potion = from.potions[index]
+local function priced(potion: Potion, price: number): Potion
+	local copy = table.clone(potion)
+	copy.price = price
+	return copy
+end
+
+function Profile.give(from: Profile, to: Profile, id: string): (Profile?, Profile?)
+	local potion, index = Profile.findPotion(from, id)
 	if not potion or not Profile.canBrew(to) then
 		return nil, nil
 	end
 	local left, right = table.clone(from.potions), table.clone(to.potions)
-	table.insert(right, table.remove(left, index) :: Potion)
+	table.remove(left, index)
+	table.insert(right, priced(potion, 0))
 	return with(from, { potions = left }), with(to, { potions = right })
+end
+
+function Profile.setPrice(profile: Profile, id: string, price: number): Profile?
+	local potion, index = Profile.findPotion(profile, id)
+	if not potion or not index or price % 1 ~= 0 or price < 0 or price > Profile.MAX_PRICE then
+		return nil
+	end
+	local potions = table.clone(profile.potions)
+	potions[index] = priced(potion, price)
+	return with(profile, { potions = potions })
+end
+
+-- The buyer says which price they saw, so it can't change while they decide.
+function Profile.trade(seller: Profile, buyer: Profile, id: string, price: number): (Profile?, Profile?)
+	local potion = Profile.findPotion(seller, id)
+	if not potion or potion.price == 0 or potion.price ~= price or buyer.coins < price then
+		return nil, nil
+	end
+	local left, right = Profile.give(seller, buyer, id)
+	if not left or not right then
+		return nil, nil
+	end
+	return with(left, { coins = math.min(left.coins + price, Profile.MAX_COINS) }),
+		with(right, { coins = right.coins - price })
 end
 
 function Profile.buy(profile: Profile, itemId: string): Profile?
@@ -202,12 +278,15 @@ function Profile.read(raw: any): Profile
 		profile.levels[itemId] = number(raw.levels[itemId] or 0, #item.levels)
 	end
 	for _, potion in raw.potions do
+		assert(type(potion.id) == "string", "save has a potion without an id")
 		table.insert(profile.potions, {
+			id = potion.id,
 			stat = stat(potion.stat),
 			strength = number(potion.strength, 100),
 			seconds = number(potion.seconds, 3_600),
 			-- Studio's test players have negative ids.
 			brewer = assert(tonumber(potion.brewer), "save has a bad brewer"),
+			price = number(potion.price, Profile.MAX_PRICE),
 		})
 	end
 	if raw.health.status == "poisoned" then
@@ -221,6 +300,10 @@ function Profile.read(raw: any): Profile
 	profile.role = raw.role
 	profile.counts.witch = number(raw.counts.witch, math.huge)
 	profile.counts.forager = number(raw.counts.forager, math.huge)
+	for key, entry in raw.notebook do
+		assert(Kinds[tonumber(key)], "save has an unknown mushroom")
+		profile.notebook[key] = { eaten = entry.eaten == true, brewed = entry.brewed == true }
+	end
 	return profile
 end
 

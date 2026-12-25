@@ -44,4 +44,31 @@ function Body.update(player: Player, profile: Profile.Profile, boost: Profile.Bo
 	label.TextColor3 = if poisoned then Color3.fromRGB(164, 222, 92) else Color3.fromRGB(248, 236, 208)
 end
 
+-- Lets other players press E on this one to see the potions for sale.
+function Body.addStall(player: Player, onOpen: (buyer: Player, seller: Player) -> ())
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Stall"
+	prompt.ActionText = "See potions"
+	prompt.ObjectText = player.DisplayName
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Triggered:Connect(function(buyer)
+		onOpen(buyer, player)
+	end)
+	prompt.Parent = root
+end
+
+function Body.setSelling(player: Player, selling: boolean)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local prompt = root and root:FindFirstChild("Stall")
+	if prompt then
+		(prompt :: ProximityPrompt).Enabled = selling
+	end
+end
+
 return Body
