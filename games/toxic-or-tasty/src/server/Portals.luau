@@ -10,7 +10,7 @@ local PortalModel = require(script.Parent.PortalModel)
 
 local ENTER_DISTANCE = 14
 -- Left of the start and a little ahead, clear of the trees in every world.
-local WAY_BACK = CFrame.new(-9, 0, -3)
+local WAY_BACK = CFrame.new(-12, 0, -3)
 
 type Entry = {
 	status: Portal.Status,
