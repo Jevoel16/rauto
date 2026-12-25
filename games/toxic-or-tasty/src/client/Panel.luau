@@ -69,6 +69,8 @@ local Panel = {}
 local player = Players.LocalPlayer
 local page: Page = "closed"
 local frame: Frame
+local limit: UISizeConstraint
+local isSmall = false
 local title: TextLabel
 local content: ScrollingFrame
 local closeButton: TextButton
@@ -90,8 +92,8 @@ local function effects(number: number, entry: any): string
 	return `Eat: {eat}   Brew: {brew}`
 end
 
-local function row(order: number): Frame
-	local new = Ui.make("Frame", content, {
+local function row(order: number, parent: Instance?): Frame
+	local new = Ui.make("Frame", parent or content, {
 		LayoutOrder = order,
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Size = UDim2.fromScale(1, 0),
@@ -149,8 +151,8 @@ local function drawBasket(state: any)
 	if state.tutorial ~= "done" and #state.basket > 0 then
 		Ui.text(
 			content,
-			"Four signs, and two or more warnings mean it's poisonous. You don't know the warnings yet, so guess! "
-				.. "Good ones: eat or sell. Poisonous ones: brew. Careful pulls give you clues.",
+			"Two or more warning signs mean it's poisonous. Eat or sell good ones, and brew poisonous ones. "
+				.. "No clues yet? Take a guess.",
 			{ TextColor3 = Ui.AMBER }
 		)
 	end
@@ -167,15 +169,17 @@ local function drawBasket(state: any)
 		Ui.text(content, "Nothing here yet. Listen for an announcement, then hold E or tap a mushroom to pick it.")
 	end
 	local canBrew = Stations.isNear(player, "Cauldron")
+	-- Smaller on a phone, so the signs and the buttons fit without scrolling.
+	local picture = if isSmall then 48 else 84
 	for order, mushroom in state.basket do
 		local kind, entry = Kinds[mushroom.kind], state.notebook[tostring(mushroom.kind)]
 		local card = row(order)
 		local head = Ui.make("Frame", card, {
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 84),
+			Size = UDim2.new(1, 0, 0, picture),
 			BackgroundTransparency = 1,
 		})
-		Pictures.mushroom(head, mushroom.kind, mushroom.looks, 84).Size = UDim2.fromOffset(96, 84)
+		Pictures.mushroom(head, mushroom.kind, mushroom.looks, picture).Size = UDim2.fromOffset(96, picture)
 		local words = Ui.make("Frame", head, {
 			Position = UDim2.fromOffset(108, 0),
 			Size = UDim2.new(1, -108, 1, 0),
@@ -663,13 +667,22 @@ local CHOICES = {
 	{
 		id = "forager",
 		name = "Forager",
-		about = "Levels up by eating valuable mushrooms. You smell mushrooms farther away with each level.",
+		about = "Levels up by eating good mushrooms. Each level lets you smell farther.",
 	},
 }
 
 local function drawChoices()
+	-- Side by side, so a phone shows both without scrolling.
+	local pair = Ui.make("Frame", content, {
+		LayoutOrder = 1,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, 0),
+		BackgroundTransparency = 1,
+	})
+	Ui.list(pair, 8, true)
 	for order, choice in CHOICES do
-		local card = row(order)
+		local card = row(order, pair)
+		card.Size = UDim2.new(0.5, -4, 0, 0)
 		Ui.text(card, choice.name, { LayoutOrder = 1, TextSize = 20, Font = Ui.TITLE })
 		Ui.text(card, choice.about, { LayoutOrder = 2 })
 		local button = Ui.button(card, `Be a {choice.name}`, Ui.AMBER, function()
@@ -744,7 +757,7 @@ function Panel.setUp(gui: ScreenGui)
 		ZIndex = 4,
 		Visible = false,
 	})
-	Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(460, 396) })
+	limit = Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(460, 396) })
 	Ui.corner(frame, 12)
 	Ui.pad(frame, 14, 12)
 	Ui.skin(frame, "board", 3)
@@ -776,6 +789,18 @@ function Panel.setUp(gui: ScreenGui)
 	})
 	Ui.list(content, 8)
 	Ui.make("UIPadding", content, { PaddingRight = UDim.new(0, 10) })
+end
+
+-- A phone needs nearly the whole screen for a page.
+function Panel.fit(small: boolean)
+	if small == isSmall then
+		return
+	end
+	isSmall = small
+	frame.Position = UDim2.fromScale(0.5, if small then 0.5 else 0.45)
+	frame.Size = if small then UDim2.fromScale(0.94, 0.94) else UDim2.fromScale(0.9, 0.8)
+	limit.MaxSize = Vector2.new(if small then 620 else 460, 396)
+	Panel.draw(latest, latestResults)
 end
 
 -- Everything a page shows. Redrawing only when it changes keeps scrolling and typing smooth.
@@ -826,7 +851,7 @@ function Panel.draw(state: any, results: { Result })
 		return
 	end
 	local friend = nearestFriend()
-	local now = page .. HttpService:JSONEncode(contents(state, friend))
+	local now = page .. tostring(isSmall) .. HttpService:JSONEncode(contents(state, friend))
 	if now == drawn then
 		return
 	end

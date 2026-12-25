@@ -101,7 +101,6 @@ for _, label in { toast, message } do
 	Ui.skin(label, "plank", 2)
 end
 local sense = line("Sense", 3, 16)
-sense.Visible = true
 
 Panel.setUp(gui)
 CaseStrip.setUp(gui)
@@ -133,6 +132,8 @@ local function holdOpenItem()
 	local isSmall = (Workspace.CurrentCamera :: Camera).ViewportSize.Y < 500
 	local isCovered = isSmall and (Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen())
 	Hotbar.show(not CaseStrip.isOpen() and not isCovered)
+	Panel.fit(isSmall)
+	Guide.cover(isCovered)
 	local side = MapPanel.fit(isSmall)
 	MapPanel.showMini(state ~= nil and state.role ~= "none" and not CaseStrip.isOpen() and not isCovered)
 	-- Under the small map, or beside it on a phone, where the right thumb needs the space below.
@@ -140,8 +141,9 @@ local function holdOpenItem()
 	if isCovered then
 		toast.Visible = false
 	end
-	-- Messages move down into the free space.
-	stack.Position = UDim2.new(0.5, 0, 1, if CaseStrip.isOpen() then -24 else -82)
+	-- Messages move down into the free space, clear of the signs and buttons of a page.
+	local up = if isCovered then 4 elseif CaseStrip.isOpen() then 24 else 82
+	stack.Position = UDim2.new(0.5, 0, 1, -up)
 end
 
 local function chooseItem(id: string)
@@ -383,4 +385,5 @@ while true do
 	glow.Adornee = nearest
 	glow.Enabled = nearest ~= nil
 	sense.Text = if nearest and not Panel.isOpen() then `You smell a mushroom, {math.round(best)} studs away` else ""
+	sense.Visible = sense.Text ~= ""
 end

@@ -20,6 +20,7 @@ local beam: Beam
 local from: Attachment
 local to: Attachment
 local step = "done"
+local isCovered = false
 
 function Guide.setUp(gui: ScreenGui, onSkip: () -> ())
 	card = Ui.make("Frame", gui, {
@@ -57,7 +58,7 @@ end
 
 function Guide.show(newStep: string, below: number)
 	step = newStep
-	card.Visible = step ~= "done"
+	card.Visible = step ~= "done" and not isCovered
 	-- On a phone the right side is full, and the chat that fills the left on a computer is closed.
 	if (Workspace.CurrentCamera :: Camera).ViewportSize.X < PHONE_WIDTH then
 		card.AnchorPoint = Vector2.zero
@@ -69,6 +70,12 @@ function Guide.show(newStep: string, below: number)
 	if card.Visible then
 		label.Text = TEXT[step]
 	end
+end
+
+-- On a phone an open page takes the space of the card.
+function Guide.cover(covered: boolean)
+	isCovered = covered
+	card.Visible = step ~= "done" and not isCovered
 end
 
 -- Points a new player at the closest mushroom on open ground.
