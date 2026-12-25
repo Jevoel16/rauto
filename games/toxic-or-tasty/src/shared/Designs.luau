@@ -1,4 +1,4 @@
-local Rides = require("./Rides")
+local Chests = require("./Chests")
 local Shapes = require("./Shapes")
 
 type Paint = (number, number, number) -> Shapes.Color
@@ -190,27 +190,95 @@ local function roof(): Shapes.Mesh
 	end)
 end
 
+-- A soft box with rounded corners. The outline is { scale, height } from the top down.
+local function box(outline: { { number } }, width: number, depth: number, paint: Paint): Shapes.Mesh
+	return Shapes.surface(#outline - 1, 28, function(ring, angle)
+		local step = outline[math.round(ring * (#outline - 1)) + 1]
+		local x, z = math.cos(angle), math.sin(angle)
+		-- A power below 1 pushes a circle out toward the corners.
+		x, z = math.sign(x) * math.abs(x) ^ 0.35, math.sign(z) * math.abs(z) ^ 0.35
+		return x * step[1] * width / 2, step[2], z * step[1] * depth / 2
+	end, paint)
+end
+
+local function planks(y: number, _: number, _: number): Shapes.Color
+	return if (y * 2.2) % 1 < 0.14 then SHADE else WHITE
+end
+
+local CHEST_BODY =
+	{ { 0, 1.6 }, { 1, 1.6 }, { 1, 1.2 }, { 1, 0.8 }, { 0.98, 0.4 }, { 0.94, 0.1 }, { 0.86, 0 }, { 0, 0 } }
+local CHEST_LID = {
+	{ 0, 1.1 },
+	{ 0.42, 1.06 },
+	{ 0.72, 0.9 },
+	{ 0.92, 0.6 },
+	{ 1, 0.28 },
+	{ 1.02, 0 },
+	{ 0.96, -0.04 },
+	{ 0, -0.04 },
+}
+
+-- Metal straps just outside the wood, and a round lock.
+local function straps(outline: { { number } }, lock: number): Shapes.Mesh
+	local parts = { Shapes.move(Shapes.blob({ 0.3, 0.32, 0.16 }, 1, 0, 6, 10, shaded(-0.3, 0.3)), { 0, lock, 1.04 }) }
+	for _, x in { -0.95, 0.95 } do
+		table.insert(parts, Shapes.move(box(outline, 0.34, 2.12, shaded(-0.4, 1.6)), { x, 0.02, 0 }))
+	end
+	return Shapes.join(parts)
+end
+
+-- A flat star that faces the front.
+local function star(): Shapes.Mesh
+	local mesh = Shapes.surface(3, 10, function(ring, angle)
+		local edge = if ring > 0.1 and ring < 0.9 then 1 else 0
+		local radius = if math.round(angle / math.pi * 5) % 2 == 0 then 0.5 else 0.25
+		local y = if ring < 0.1 then 0.16 elseif ring > 0.9 then -0.16 elseif ring < 0.5 then 0.05 else -0.05
+		return math.cos(angle) * radius * edge, y, math.sin(angle) * radius * edge
+	end, plain(WHITE))
+	return Shapes.move(mesh, { 0, 0, 0 }, math.pi / 2)
+end
+
+local function hoop(): Shapes.Mesh
+	local outline = {}
+	for step = 0, 8 do
+		local angle = step / 8 * math.pi * 2
+		table.insert(outline, { 0.44 + math.sin(angle) * 0.06, math.cos(angle) * 0.06 })
+	end
+	return Shapes.lathe(outline, 24, plain(WHITE))
+end
+
+local function bristles(): Shapes.Mesh
+	local outline =
+		{ { 0, 0.5 }, { 0.16, 0.5 }, { 0.24, 0.34 }, { 0.42, 0.08 }, { 0.5, -0.2 }, { 0.44, -0.46 }, { 0, -0.38 } }
+	return Shapes.surface(#outline - 1, 24, function(ring, angle)
+		local step = outline[math.round(ring * (#outline - 1)) + 1]
+		local radius = step[1] * (1 + math.cos(angle * 8) * 0.07)
+		return math.cos(angle) * radius, step[2], math.sin(angle) * radius
+	end, function(y, _, angle)
+		return Shapes.mix(SHADE, WHITE, 0.55 + math.cos(angle * 8) * 0.3 + y * 0.3)
+	end)
+end
+
 -- The face of the prize wheel. Every slice is exactly as wide as its odds.
 local function wheelFace(): Shapes.Mesh
 	local slices = {}
 	local start = 0
-	for _, tier in Rides.TIERS do
-		if tier.odds > 0 then
-			local color = { tier.color[1] / 255, tier.color[2] / 255, tier.color[3] / 255 }
-			local steps = math.max(1, math.ceil(tier.odds / 3))
-			local slice: Shapes.Mesh = { points = { { 0, 0, 0.3 } }, colors = { color }, faces = {} }
-			for step = 0, steps do
-				-- Clockwise from the right, seen from the front.
-				local angle = (start + tier.odds * step / steps) / 100 * math.pi * 2
-				table.insert(slice.points, { math.cos(angle) * 4, -math.sin(angle) * 4, 0.3 })
-				table.insert(slice.colors, color)
-				if step > 0 then
-					table.insert(slice.faces, { 1, step + 2, step + 1 })
-				end
+	for _, chest in Chests do
+		local color = { chest.color[1] / 255, chest.color[2] / 255, chest.color[3] / 255 }
+		local width = chest.odds / 1_000_000
+		local steps = math.max(1, math.ceil(width * 34))
+		local slice: Shapes.Mesh = { points = { { 0, 0, 0.3 } }, colors = { color }, faces = {} }
+		for step = 0, steps do
+			-- Clockwise from the right, seen from the front.
+			local angle = (start + width * step / steps) * math.pi * 2
+			table.insert(slice.points, { math.cos(angle) * 4, -math.sin(angle) * 4, 0.3 })
+			table.insert(slice.colors, color)
+			if step > 0 then
+				table.insert(slice.faces, { 1, step + 2, step + 1 })
 			end
-			table.insert(slices, slice)
-			start += tier.odds
 		end
+		table.insert(slices, slice)
+		start += width
 	end
 	-- A round wooden back, tipped up to face the front.
 	local back = Shapes.lathe(
@@ -335,6 +403,102 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 	lantern = lantern,
 	roof = roof,
 	wheelFace = wheelFace,
+	-- The board of a sign, 1 wide and 1 high, facing the front.
+	signBoard = function()
+		local outline = { { 0, 0.5 }, { 0.97, 0.5 }, { 1, 0.35 }, { 1, -0.35 }, { 0.97, -0.5 }, { 0, -0.5 } }
+		return Shapes.move(box(outline, 1, 1, plain(WHITE)), { 0, 0, 0 }, math.pi / 2)
+	end,
+	log = function()
+		return Shapes.tube({
+			{ 0.1, 0.5, 0, 0.02 },
+			{ 0.1, 0.49, 0, 0.42 },
+			{ -0.04, 0.1, 0, 0.44 },
+			{ 0.03, -0.42, 0, 0.5 },
+			{ 0, -0.5, 0, 0.44 },
+			{ 0, -0.5, 0, 0.02 },
+		}, 10, bark(0.5))
+	end,
+	chestBody = function()
+		return box(CHEST_BODY, 3, 2, planks)
+	end,
+	chestLid = function()
+		return box(CHEST_LID, 3, 2, planks)
+	end,
+	chestStraps = function()
+		return straps(CHEST_BODY, 1.35)
+	end,
+	lidStraps = function()
+		return straps(CHEST_LID, 0.1)
+	end,
+	-- Parts of the rides, each about 1 stud big so they can be stretched.
+	ball = function()
+		return Shapes.blob({ 0.5, 0.5, 0.5 }, 1, 0, 8, 14, shaded(-0.5, 0.3))
+	end,
+	rod = function()
+		return Shapes.lathe(
+			{ { 0, 0.5 }, { 0.36, 0.48 }, { 0.5, 0.4 }, { 0.46, 0 }, { 0.5, -0.4 }, { 0.36, -0.48 }, { 0, -0.5 } },
+			10,
+			shaded(-1.2, 0.5)
+		)
+	end,
+	cone = function()
+		return Shapes.lathe(
+			{ { 0, 0.5 }, { 0.12, 0.3 }, { 0.32, -0.15 }, { 0.46, -0.42 }, { 0.36, -0.5 }, { 0, -0.5 } },
+			10,
+			shaded(-0.6, 0.4)
+		)
+	end,
+	horn = function()
+		return Shapes.tube({
+			{ 0, 0.5, -0.45, 0.01 },
+			{ 0, 0.3, -0.3, 0.08 },
+			{ 0, 0.02, 0, 0.14 },
+			{ 0, -0.28, 0.1, 0.18 },
+			{ 0, -0.5, 0, 0.2 },
+			{ 0, -0.5, 0, 0.01 },
+		}, 8, shaded(-0.7, 0.4))
+	end,
+	leaf = function()
+		return Shapes.surface(8, 10, function(ring, angle)
+			local width = math.sin(ring * math.pi) ^ 0.8 * (1.15 - ring * 0.3)
+			return math.cos(angle) * width * 0.46, 0.5 - ring, math.sin(angle) * width * 0.3
+		end, function(_, _, angle)
+			return if math.abs(math.cos(angle)) < 0.2 then SHADE else WHITE
+		end)
+	end,
+	crystal = function()
+		return Shapes.lathe({ { 0, 0.5 }, { 0.3, 0.2 }, { 0.36, -0.35 }, { 0, -0.5 } }, 6, function(_, _, angle)
+			return if math.round(angle / math.pi * 3) % 2 == 0 then WHITE else SHADE
+		end)
+	end,
+	dome = function()
+		return Shapes.lathe(
+			{ { 0, 0.5 }, { 0.26, 0.44 }, { 0.44, 0.2 }, { 0.5, -0.15 }, { 0.42, -0.4 }, { 0, -0.3 } },
+			14,
+			shaded(-0.6, 0.3)
+		)
+	end,
+	flame = function()
+		return Shapes.tube({
+			{ 0.12, 0.5, 0, 0.01 },
+			{ 0.04, 0.25, 0, 0.13 },
+			{ -0.03, 0, 0, 0.27 },
+			{ 0, -0.25, 0, 0.36 },
+			{ 0, -0.42, 0, 0.26 },
+			{ 0, -0.5, 0, 0.01 },
+		}, 10, plain(WHITE))
+	end,
+	puff = function()
+		return leaves({
+			{ 0, 0.08, 0, 0.3, 0.3, 31 },
+			{ 0.3, -0.06, 0.04, 0.2, 0.2, 32 },
+			{ -0.3, -0.08, 0, 0.21, 0.2, 33 },
+			{ 0.05, -0.1, 0.22, 0.22, 0.18, 34 },
+		})
+	end,
+	star = star,
+	ring = hoop,
+	bristles = bristles,
 }
 
 return Designs

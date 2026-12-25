@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
+local Rides = require(ReplicatedStorage.Shared.Rides)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 
 local Flight = require(script.Flight)
@@ -286,7 +287,12 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			-- Out of the way, so the wheel can be seen.
 			Panel.show("closed")
 		end
-		Wheel.spin(notice.landing)
+		local ride = Rides.find(notice.ride)
+		if ride then
+			local isMine = notice.userId == player.UserId
+			local isKnown = isMine or (state ~= nil and table.find(state.rides, ride.name) ~= nil)
+			Wheel.spin(notice.landing, ride.chest, ride, isKnown)
+		end
 	elseif notice.kind == "stall" then
 		QuizPanel.hide()
 		Panel.openStall(notice)

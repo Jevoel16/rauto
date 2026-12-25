@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Chests = require(ReplicatedStorage.Shared.Chests)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
@@ -12,15 +13,22 @@ local Passes = require(ReplicatedStorage.Shared.Passes)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
+local RideParts = require(ReplicatedStorage.Shared.RideParts)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
 local Ui = require(script.Parent.Ui)
+local Wheel = require(script.Parent.Wheel)
 
 local Act = ReplicatedStorage.Remotes.Act
 local PER_SHEET = 12
+local SHADOW = Color3.fromRGB(164, 176, 140)
+local RIDE_COUNT = 0
+for _, chest in Chests do
+	RIDE_COUNT += #chest.rides
+end
 local ITEMS = { "basket", "boots", "lens" }
 local ABOUT = {
 	basket = "Carry more mushrooms.",
@@ -64,6 +72,8 @@ local latestResults: { Result } = {}
 local stall: any = { sellerId = 0, sellerName = "", potions = {} }
 local sheet = 1
 local drawn = ""
+-- The chest whose rides are shown on the wheel page. 0 is none.
+local openChest = 0
 
 local function effects(number: number, entry: any): string
 	local kind = Kinds[number]
@@ -401,83 +411,124 @@ local function isSold(name: string): boolean
 	return Products[name].id ~= 0 or RunService:IsStudio()
 end
 
-local function describeTier(ride: Rides.Type, tier: Rides.Tier): string
-	if ride == "broom" then
-		return `speed {tier.broomSpeed}, flies {tier.broomHeight} studs high`
-	end
-	return `speed {tier.boarSpeed}, smells {tier.boarSniff}x as far`
-end
-
 -- Paid spins only count for players who may use them.
 local function countSpins(state: any): number
 	return state.rolls.free + (if state.mayBuyRolls then state.rolls.paid else 0)
 end
 
 local function drawRides(state: any)
-	for order, ride in Rides.TYPES do
-		local tier = state.rides[ride]
-		local card = row(order)
-		local name = Rides.NAMES[ride]
-		if tier == 0 then
-			local role = if ride == "broom" then "Witch" else "Forager"
-			Ui.text(card, name, { LayoutOrder = 1, TextSize = 18 })
-			Ui.text(
-				card,
-				`Reach {role} level {Rides.LEVEL}, or win one at the wheel.`,
-				{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
-			)
-		else
-			Ui.text(card, `{Rides.TIERS[tier].name} {name}`, { LayoutOrder = 1, TextSize = 18 })
-			Ui.text(card, describeTier(ride, Rides.TIERS[tier]), { LayoutOrder = 2, TextColor3 = Ui.MUTED })
-			local button = Ui.button(card, if state.riding == ride then "Get off" else "Ride", Ui.AMBER, function()
-				Act:FireServer("ride", ride)
-				Panel.show("closed")
-			end)
-			button.LayoutOrder = 3
+	local won = 0
+	for order, name in state.rides do
+		local ride = Rides.find(name) :: Rides.Ride
+		if ride.chest > 0 then
+			won += 1
 		end
+		local card = row(order + 1)
+		local label = if ride.chest > 0 then `{ride.name}  ({Rarities[ride.rarity].name})` else ride.name
+		Ui.text(card, label, { LayoutOrder = 1, TextSize = 18 })
+		Ui.text(card, Rides.describe(ride), { LayoutOrder = 2, TextColor3 = Ui.MUTED })
+		local button = Ui.button(card, "Ride", Ui.AMBER, function()
+			Act:FireServer("ride", name)
+			Panel.show("closed")
+		end)
+		button.LayoutOrder = 3
 	end
 
-	local wheel = row(3)
-	Ui.text(wheel, `Spins: {countSpins(state)}`, { LayoutOrder = 1, TextSize = 18 })
-	Ui.text(wheel, "Use them at the wheel in the middle of camp to win better rides.", {
-		LayoutOrder = 2,
-		TextColor3 = Ui.MUTED,
+	local wheel = row(1)
+	Ui.text(wheel, `Rides won: {won} of {RIDE_COUNT}   Spins: {countSpins(state)}`, { LayoutOrder = 1, TextSize = 18 })
+	Ui.text(
+		wheel,
+		`Spin the wheel in the middle of camp for chests with rides inside. A level {Rides.LEVEL} Witch also gets a broom, and a level {Rides.LEVEL} Forager a boar.`,
+		{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
+	)
+end
+
+-- A ride that isn't won yet only shows its shape, its rarity and its chance.
+local function addRideCard(parent: Frame, order: number, chest: number, look: Chests.Look, isWon: boolean)
+	local card = Ui.make("Frame", parent, {
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(118, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
 	})
+	Ui.list(card, 2)
+	local view = Ui.make("ViewportFrame", card, {
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 84),
+		BackgroundColor3 = if isWon then Ui.MOSS else SHADOW,
+		Ambient = Color3.fromRGB(170, 170, 170),
+		LightColor = Color3.fromRGB(255, 246, 226),
+		LightDirection = Vector3.new(-1, -1.5, -1),
+	})
+	Ui.corner(view, 6)
+	local model = RideParts.build(Rides.find(look.name) :: Rides.Ride)
+	if not isWon then
+		Wheel.hide(model)
+	end
+	model.Parent = view
+	view.CurrentCamera = Ui.make("Camera", view, {
+		FieldOfView = 30,
+		CFrame = CFrame.lookAt(Vector3.new(-15, 3.5, -10), Vector3.new(0, -1, 0.4)),
+	})
+	Ui.text(card, Rarities[look.rarity].name, {
+		LayoutOrder = 2,
+		TextSize = 14,
+		TextColor3 = Colors.rarities[look.rarity],
+	})
+	Ui.text(card, Rides.rideChance(chest, look), { LayoutOrder = 3, TextSize = 14 })
+	if isWon then
+		Ui.text(card, look.name, { LayoutOrder = 4, TextSize = 14, TextColor3 = Ui.MUTED })
+	end
 end
 
 local function drawWheel(state: any)
 	local total = countSpins(state)
-	local rolls = row(1)
-	Ui.text(rolls, `Spins: {total}`, { LayoutOrder = 1, TextSize = 18 })
+	local spins = row(1)
+	Ui.text(spins, `Spins: {total}`, { LayoutOrder = 1, TextSize = 18 })
 	Ui.text(
-		rolls,
-		`You get a free spin for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten. Won rides work in any role.`,
+		spins,
+		`Win a chest, and it opens with one ride inside. You get a free spin for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten.`,
 		{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
 	)
-	local buttons = strip(rolls, 3)
-	for order, ride in Rides.TYPES do
-		local color = if total > 0 then Ui.AMBER else Ui.MUTED
-		local button = Ui.button(buttons, `Spin for a {Rides.NAMES[ride]}`, color, function()
-			Act:FireServer("roll", ride)
-		end)
-		button.LayoutOrder = order
-	end
+	local spin = Ui.button(spins, "Spin", if total > 0 then Ui.AMBER else Ui.MUTED, function()
+		Act:FireServer("roll")
+	end)
+	spin.LayoutOrder = 3
 
 	-- Above the buy button: Roblox requires the odds to be seen before paying.
-	local odds = row(2)
-	Ui.text(odds, "Odds for every spin", { LayoutOrder = 1, TextSize = 18 })
-	for index, tier in Rides.TIERS do
-		if tier.odds > 0 then
-			Ui.text(
-				odds,
-				`{tier.odds}%  {tier.name}\nBroom: {describeTier("broom", tier)}\nBoar: {describeTier("boar", tier)}`
-					.. `\nIf you have this or better: {tier.coins} coins`,
-				{ LayoutOrder = index + 1, TextSize = 14 }
-			)
+	for index, chest in Chests do
+		local card = row(index + 1)
+		local won = 0
+		for _, look in chest.rides do
+			if table.find(state.rides, look.name) then
+				won += 1
+			end
+		end
+		Ui.text(card, `{chest.name} Chest   {Rides.chestChance(index)}`, {
+			LayoutOrder = 1,
+			TextSize = 18,
+			TextColor3 = Color3.fromRGB(table.unpack(chest.color)),
+		})
+		Ui.text(card, `{won} of {#chest.rides} rides won. A repeat gives {chest.coins} coins.`, {
+			LayoutOrder = 2,
+			TextColor3 = Ui.MUTED,
+		})
+		local isOpen = openChest == index
+		local button = Ui.button(card, if isOpen then "Hide rides" else "See rides and odds", Ui.CREAM, function()
+			openChest = if isOpen then 0 else index
+			Panel.draw(latest, latestResults)
+		end)
+		button.LayoutOrder = 3
+		if isOpen then
+			Ui.text(card, "The chance of each ride from one spin:", { LayoutOrder = 4, TextSize = 14 })
+			local grid = strip(card, 5)
+			for order, look in chest.rides do
+				addRideCard(grid, order, index, look, table.find(state.rides, look.name) ~= nil)
+			end
 		end
 	end
 	if state.mayBuyRolls and isSold("rideRoll") then
-		addPurchase(row(3), 1, "rideRoll")
+		addPurchase(row(#Chests + 2), 1, "rideRoll")
 	end
 end
 
@@ -612,9 +663,9 @@ local function contents(state: any, friend: Player?): any
 	elseif page == "choose" then
 		return {}
 	elseif page == "wheel" then
-		return { state.rolls, state.mayBuyRolls }
+		return { state.rolls, state.mayBuyRolls, state.rides, openChest }
 	elseif page == "rides" then
-		return { state.rides, state.rolls, state.riding, state.mayBuyRolls }
+		return { state.rides, state.rolls, state.mayBuyRolls }
 	end
 	return { state.levels, state.coins, state.hasBigBasket }
 end

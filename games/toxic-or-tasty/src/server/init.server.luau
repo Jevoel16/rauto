@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Health = require(ReplicatedStorage.Shared.Health)
+local Chests = require(ReplicatedStorage.Shared.Chests)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
 local Passes = require(ReplicatedStorage.Shared.Passes)
@@ -49,6 +50,8 @@ type PlayerSession = {
 	boost: Profile.Boost?,
 	hasBigBasket: boolean,
 	riding: Riding.Status,
+	-- Only set while riding.
+	ride: Rides.Ride?,
 	rollPolicy: Receipts.RollPolicy,
 	lastAction: number,
 	-- The notebook the client already has. It is big, so it is only sent when it changes.
@@ -83,6 +86,12 @@ local function basketSize(player: Player, session: PlayerSession): number
 	return extra
 		+ Profile.equipment(session.profile, "basket")
 		+ (if session.hasBigBasket then Passes.bigBasketSlots else 0)
+		+ (if session.ride then session.ride.slots else 0)
+end
+
+local function getOff(session: PlayerSession)
+	session.riding = Riding.next(session.riding, "dismount") or "walking"
+	session.ride = nil
 end
 
 local function basketCount(session: PlayerSession): number
@@ -108,8 +117,8 @@ local random = Random.new()
 local function publish(player: Player, session: PlayerSession)
 	local profile, boost = session.profile, session.boost
 	-- Switching roles can take away the level 10 ride someone is on.
-	if session.riding ~= "walking" and Profile.rideTier(profile, session.riding :: Rides.Type) == 0 then
-		session.riding = Riding.next(session.riding, "dismount") :: Riding.Status
+	if session.ride and not Profile.mayRide(profile, session.ride) then
+		getOff(session)
 	end
 	local basket = {}
 	for id, mushroom in session.basket do
@@ -152,11 +161,11 @@ local function publish(player: Player, session: PlayerSession)
 		canSwitch = Profile.canEverSwitch(profile),
 		switchAt = profile.switchedAt + Roles.SWITCH_WAIT,
 		counts = profile.counts,
-		senseRange = Profile.senseRange(profile, boost, session.riding == "boar"),
+		senseRange = Profile.senseRange(profile, boost, session.ride),
 		secondsToChange = Field.secondsToChange(),
 		hasBigBasket = session.hasBigBasket,
-		rides = { broom = Profile.rideTier(profile, "broom"), boar = Profile.rideTier(profile, "boar") },
-		owned = profile.rides,
+		rides = Profile.ridesOf(profile),
+		ride = if session.ride then session.ride.name else nil,
 		rolls = profile.rolls,
 		riding = session.riding,
 		mayBuyRolls = session.rollPolicy == "allowed",
@@ -164,7 +173,7 @@ local function publish(player: Player, session: PlayerSession)
 	})
 	session.sentNotebook = profile.notebook
 	Body.setSelling(player, #forSale(profile) > 0)
-	Body.update(player, profile, boost, session.riding)
+	Body.update(player, profile, boost, session.ride)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then
 		leaderstats.Coins.Value = profile.coins
@@ -250,8 +259,8 @@ function actions.eat(player, session, id)
 		return
 	end
 	local rarity = Rarities[mushroom.rarity]
-	local poison = Profile.poisonFrom(session.profile, mushroom)
-	session.profile = Profile.eat(session.profile, mushroom)
+	local poison = Profile.poisonFrom(session.profile, mushroom, session.ride)
+	session.profile = Profile.eat(session.profile, mushroom, session.ride)
 	Body.pose(player, if mushroom.poisonous then "sick" else "eat")
 	if mushroom.poisonous then
 		reveal(player, mushroom, `Poisonous! All your stats drop by {poison}.`, false, "poison")
@@ -270,11 +279,11 @@ function actions.sell(player, session, id)
 	if not mushroom then
 		return
 	end
-	session.profile = Profile.sell(session.profile, mushroom)
+	session.profile = Profile.sell(session.profile, mushroom, session.ride)
 	if mushroom.poisonous then
 		reveal(player, mushroom, "Poisonous! The merchant throws it out and pays nothing.", false, "bad")
 	else
-		reveal(player, mushroom, `Sold for {Rarities[mushroom.rarity].price} coins.`, true, "coins")
+		reveal(player, mushroom, `Sold for {Profile.priceOf(mushroom, session.ride)} coins.`, true, "coins")
 	end
 	finishTutorial(player, session)
 end
@@ -419,63 +428,73 @@ end
 
 local MOUNT: { [string]: Riding.Event } = { broom = "mountBroom", boar = "mountBoar" }
 
-function actions.ride(player, session, ride)
-	local event = if type(ride) == "string" then MOUNT[ride] else nil
+function actions.ride(player, session, name)
 	if session.riding ~= "walking" then
-		session.riding = Riding.next(session.riding, "dismount") :: Riding.Status
+		getOff(session)
 		return
 	end
-	if not event then
+	local ride = Rides.find(name)
+	if not ride then
 		return
 	end
-	if Profile.rideTier(session.profile, ride) == 0 then
-		local role = if ride == "broom" then "Witch" else "Forager"
-		say(player, `Reach {role} level {Rides.LEVEL} or win one at the wheel in camp.`, "plain")
+	if not Profile.mayRide(session.profile, ride) then
+		say(player, "You don't have that ride.", "plain")
 		return
 	end
-	session.riding = Riding.next(session.riding, event) or session.riding
+	local status = Riding.next(session.riding, MOUNT[ride.kind])
+	if status then
+		session.riding, session.ride = status, ride
+	end
 end
 
--- When the wheel stops turning. Only one player can spin at a time.
-local wheelStopsAt = 0
+-- When the wheel is free again. Only one player can spin at a time.
+local wheelFreeAt = 0
 
-function actions.roll(player, session, ride): boolean?
-	if type(ride) ~= "string" or not MOUNT[ride] then
-		return nil
-	end
+function actions.roll(player, session): boolean?
 	if not near(player, "Wheel") then
 		say(player, "Go to the wheel in the middle of camp to spin.", "plain")
 		return nil
 	end
-	if os.clock() < wheelStopsAt then
-		say(player, "Someone is spinning. Wait for the wheel to stop.", "plain")
+	if os.clock() < wheelFreeAt then
+		say(player, "Someone is spinning. Wait for the chest to close.", "plain")
 		return nil
 	end
-	local profile, tier, isNew = Profile.roll(session.profile, ride, session.rollPolicy == "allowed", roll)
-	if not profile or not tier then
+	local profile, ride, isNew = Profile.roll(session.profile, session.rollPolicy == "allowed", roll)
+	if not profile or not ride then
 		say(player, "You don't have a spin to use.", "plain")
 		return nil
 	end
 	-- Settled and saved before the wheel turns, so leaving halfway loses nothing.
 	session.profile = profile
 	task.spawn(Saves.autosave, player.UserId, profile)
-	wheelStopsAt = os.clock() + Rides.SPIN_SECONDS + 1
-	Remotes.Notice:FireAllClients({ kind = "spin", userId = player.UserId, landing = Rides.landing(tier, roll) })
-	task.delay(Rides.SPIN_SECONDS + 0.2, function()
+	local opensIn = Rides.SPIN_SECONDS + Rides.OPEN_SECONDS
+	wheelFreeAt = os.clock() + opensIn + 2.5
+	Remotes.Notice:FireAllClients({
+		kind = "spin",
+		userId = player.UserId,
+		landing = Rides.landing(ride.chest, roll),
+		ride = ride.name,
+	})
+	task.delay(opensIn, function()
 		if playing(player) ~= session then
 			return
 		end
-		local name = `{Rides.TIERS[tier].name} {Rides.NAMES[ride]}`
+		local chest = Chests[ride.chest]
+		local name = `{ride.name} ({Rarities[ride.rarity].name})`
 		if isNew then
 			Body.pose(player, "cheer")
-			say(player, `You got a {name}!`, "good")
+			say(player, `{chest.name} Chest: you got {name}!`, "good")
 		else
-			local coins = Rides.TIERS[tier].coins
-			say(player, `You already have a {name} or better, so you got {coins} coins.`, "plain", "coins")
+			say(
+				player,
+				`{chest.name} Chest: you already have {name}, so you got {chest.coins} coins.`,
+				"plain",
+				"coins"
+			)
 		end
 		publish(player, session)
 	end)
-	-- The prize shows when the wheel stops, not before.
+	-- The prize shows when the chest opens, not before.
 	return true
 end
 
@@ -635,7 +654,7 @@ local function spawnCharacter(player: Player)
 	Body.addStall(player, showStall)
 	publish(player, session)
 	humanoid.Died:Once(function()
-		session.riding = Riding.next(session.riding, "dismount") or "walking"
+		getOff(session)
 		task.wait(Players.RespawnTime)
 		spawnCharacter(player)
 	end)

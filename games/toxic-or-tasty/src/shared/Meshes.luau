@@ -20,4 +20,26 @@ function Meshes.place(name: string, at: CFrame, scale: Vector3, color: Color3?):
 	return copy
 end
 
+local BALLS = { ball = true, dome = true, puff = true, flame = true }
+
+-- The same, but a plain ball or block when meshes aren't available.
+function Meshes.piece(name: string, at: CFrame, scale: Vector3, color: Color3?): BasePart
+	local mesh = Meshes.place(name, at, scale, color)
+	if mesh then
+		return mesh
+	end
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = if BALLS[name] then Enum.PartType.Ball else Enum.PartType.Block
+	part.Size = scale
+	part.CFrame = at
+	part.Color = color or Color3.fromRGB(150, 110, 78)
+	part.Material = Enum.Material.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	return part
+end
+
 return Meshes

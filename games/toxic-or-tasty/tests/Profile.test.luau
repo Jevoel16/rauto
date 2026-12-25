@@ -1,5 +1,6 @@
 local Kinds = require("../src/shared/Kinds")
 local Profile = require("../src/shared/Profile")
+local Rides = require("../src/shared/Rides")
 
 local ME, FRIEND = 1, 2
 
@@ -177,33 +178,47 @@ local function rolls(value: number)
 		return value
 	end
 end
-assert(Profile.roll(new, "broom", true, rolls(1)) == nil, "can't roll without a roll")
-assert(Profile.roll(paidRoll, "broom", false, rolls(1)) == nil, "a restricted player can't use a paid roll")
-local rolled, tier, isNew = Profile.roll(paidRoll, "broom", true, rolls(100))
-assert(rolled and tier == 6 and isNew and rolled.rides.broom == 6 and rolled.rides.boar == 0, "wins the best broom")
-assert(Profile.rideTier(rolled, "broom") == 6, "a rolled ride works without a role")
+assert(Profile.roll(new, true, rolls(1)) == nil, "can't spin without a spin")
+assert(Profile.roll(paidRoll, false, rolls(1)) == nil, "a restricted player can't use a paid spin")
+local rolled, won, isNew = Profile.roll(paidRoll, true, rolls(1))
+assert(rolled and won and won.name == "Twig Sweeper" and isNew and rolled.rides["Twig Sweeper"], "wins a ride")
+assert(Profile.mayRide(rolled, won) and not Profile.mayRide(new, won), "a won ride works without a role")
 local again = Profile.grant(rolled, "rideRoll", "r4", true)
-local repeated, low, newAgain = Profile.roll(again, "broom", true, rolls(1))
-assert(repeated and low == 2 and not newAgain, "a lower tier isn't new")
-assert(repeated.rides.broom == 6 and repeated.coins == 150, "it becomes coins and keeps the better ride")
+local repeated, _, newAgain = Profile.roll(again, true, rolls(1))
+assert(repeated and not newAgain and repeated.coins == 100, "a repeat becomes coins")
+local mythic = Profile.roll(paidRoll, true, function(most)
+	return most
+end)
+assert(mythic and mythic.rides["The First Boar"], "the highest numbers win the rarest ride")
 
 local practised = new
 for _ = 1, 25 do
 	practised = Profile.eat(practised, mushroom(false, 1))
 end
 assert(practised.rolls.free == 1, "25 good mushrooms earn a free roll")
-assert(Profile.roll(practised, "boar", false, rolls(1)), "anyone can use a free roll")
-assert(Profile.rideTier(practised, "boar") == 0, "no boar before level 10")
+assert(Profile.roll(practised, false, rolls(1)), "anyone can use a free roll")
+local boar, best = Rides.PLAIN.boar, Rides.find("The First Boar")
+assert(not Profile.mayRide(practised, boar), "no boar before level 10")
 local expert = table.clone(practised)
 expert.counts = { witch = 0, forager = 250 }
 assert(
-	Profile.rideTier(expert, "boar") == 1 and Profile.rideTier(expert, "broom") == 0,
+	Profile.mayRide(expert, boar) and not Profile.mayRide(expert, Rides.PLAIN.broom),
 	"a level 10 forager gets a boar"
 )
-assert(Profile.senseRange(expert, nil, true) == 120, "a boar smells farther")
-assert(Profile.rideSpeed(Profile.eat(expert, mushroom(true, 3)), "boar") == 34, "poison slows a ride")
+assert(Profile.senseRange(expert, nil, boar) == 120, "a boar smells farther")
+assert(Profile.rideSpeed(Profile.eat(expert, mushroom(true, 3)), boar) == 34, "poison slows a ride")
 local reloaded = Profile.read(rolled)
-assert(reloaded.rides.broom == 6 and reloaded.receipts[1] == "r3", "keeps rides and receipts")
+assert(
+	Profile.priceOf(mushroom(false, 1), best) == math.round(Profile.priceOf(mushroom(false, 1)) * 1.4),
+	"sells for more"
+)
+assert(
+	Profile.poisonFrom(expert, mushroom(true, 3), best) < Profile.poisonFrom(expert, mushroom(true, 3)),
+	"weaker poison"
+)
+expert.rides = { ["Twig Sweeper"] = true, ["The First Boar"] = true }
+assert(table.concat(Profile.ridesOf(expert), ", ") == "The First Boar, Twig Sweeper, Plain Boar", "best ride first")
+assert(reloaded.rides["Twig Sweeper"] and reloaded.receipts[1] == "r3", "keeps rides and receipts")
 local instead = Profile.grant(new, "rideRoll", "r5", false)
 assert(instead.coins == 1_500 and instead.rolls.paid == 0, "a restricted player gets coins, not a roll")
 

@@ -1,3 +1,4 @@
+local Chests = require("./Chests")
 local Equipment = require("./Equipment")
 local Health = require("./Health")
 local Kinds = require("./Kinds")
@@ -39,8 +40,8 @@ export type Profile = {
 	counts: { witch: number, forager: number },
 	-- Every kind picked so far, by its number as text.
 	notebook: { [string]: Entry },
-	-- The best tier rolled for each ride. 0 means none.
-	rides: { broom: number, boar: number },
+	-- The names of the rides won so far.
+	rides: { [string]: boolean },
 	rolls: { free: number, paid: number },
 	-- Robux purchases already granted, so none is granted twice.
 	receipts: { string },
@@ -79,7 +80,7 @@ function Profile.new(): Profile
 		switchedAt = 0,
 		counts = { witch = 0, forager = 0 },
 		notebook = {},
-		rides = { broom = 0, boar = 0 },
+		rides = {},
 		rolls = { free = 0, paid = 0 },
 		receipts = {},
 		tutorial = "find",
@@ -161,15 +162,16 @@ function Profile.pick(profile: Profile, mushroom: Mushroom.Mushroom): Profile
 	return learn(profile, mushroom.kind, "picked")
 end
 
-function Profile.poisonFrom(profile: Profile, mushroom: Mushroom.Mushroom): number
-	local strength = Rarities[mushroom.rarity].poison
+function Profile.poisonFrom(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.Ride?): number
+	local guard = if ride then ride.guard else 0
+	local strength = math.round(Rarities[mushroom.rarity].poison * (1 - guard / 100))
 	return if profile.tutorial == "done" then strength else math.min(strength, Tutorial.MOST_POISON)
 end
 
-function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom): Profile
+function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.Ride?): Profile
 	local rarity = Rarities[mushroom.rarity]
 	if mushroom.poisonous then
-		return with(profile, { health = Health.poison(profile.health, Profile.poisonFrom(profile, mushroom)) })
+		return with(profile, { health = Health.poison(profile.health, Profile.poisonFrom(profile, mushroom, ride)) })
 	end
 	assert(profile.role ~= "none", "choose a role before eating")
 	local points = table.clone(profile.points)
@@ -180,11 +182,15 @@ function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom): Profile
 	return learn(practise(with(profile, { points = points }), "forager"), mushroom.kind, "eaten")
 end
 
-function Profile.sell(profile: Profile, mushroom: Mushroom.Mushroom): Profile
+function Profile.priceOf(mushroom: Mushroom.Mushroom, ride: Rides.Ride?): number
+	return math.round(Rarities[mushroom.rarity].price * (1 + (if ride then ride.sale else 0) / 100))
+end
+
+function Profile.sell(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.Ride?): Profile
 	if mushroom.poisonous then
 		return profile
 	end
-	local coins = math.min(profile.coins + Rarities[mushroom.rarity].price, Profile.MAX_COINS)
+	local coins = math.min(profile.coins + Profile.priceOf(mushroom, ride), Profile.MAX_COINS)
 	return with(profile, { coins = coins })
 end
 
@@ -332,12 +338,7 @@ function Profile.claimQuiz(profile: Profile, prize: Quiz.Prize, now: number): Pr
 end
 
 -- Uses a free roll first. Players who may not buy random items can only use free ones.
-function Profile.roll(
-	profile: Profile,
-	ride: Rides.Type,
-	mayUsePaid: boolean,
-	roll: Signs.Roll
-): (Profile?, number?, boolean?)
+function Profile.roll(profile: Profile, mayUsePaid: boolean, roll: Signs.Roll): (Profile?, Rides.Ride?, boolean?)
 	local rolls = table.clone(profile.rolls)
 	if rolls.free > 0 then
 		rolls.free -= 1
@@ -346,27 +347,49 @@ function Profile.roll(
 	else
 		return nil, nil, nil
 	end
-	local tier = Rides.roll(roll)
-	if tier <= profile.rides[ride] then
-		local coins = math.min(profile.coins + Rides.TIERS[tier].coins, Profile.MAX_COINS)
-		return with(profile, { rolls = rolls, coins = coins }), tier, false
+	local chest = Rides.rollChest(roll)
+	local ride = Rides.rollRide(chest, roll)
+	if profile.rides[ride.name] then
+		local coins = math.min(profile.coins + Chests[chest].coins, Profile.MAX_COINS)
+		return with(profile, { rolls = rolls, coins = coins }), ride, false
 	end
 	local rides = table.clone(profile.rides)
-	rides[ride] = tier
-	return with(profile, { rolls = rolls, rides = rides }), tier, true
+	rides[ride.name] = true
+	return with(profile, { rolls = rolls, rides = rides }), ride, true
 end
 
--- The tier the player can ride now. A rolled ride works in any role, the level 10 one only in its own.
-function Profile.rideTier(profile: Profile, ride: Rides.Type): number
-	local earned = profile.role == Rides.ROLES[ride] and Profile.roleLevel(profile) >= Rides.LEVEL
-	return math.max(profile.rides[ride], if earned then 1 else 0)
+-- A won ride works in any role, the level 10 one only in its own.
+function Profile.mayRide(profile: Profile, ride: Rides.Ride): boolean
+	if ride.chest > 0 then
+		return profile.rides[ride.name] == true
+	end
+	return profile.role == Rides.ROLES[ride.kind] and Profile.roleLevel(profile) >= Rides.LEVEL
 end
 
-function Profile.rideSpeed(profile: Profile, ride: Rides.Type): number
-	local tier = Rides.TIERS[Profile.rideTier(profile, ride)]
-	local speed = if ride == "broom" then tier.broomSpeed else tier.boarSpeed
+-- Best first.
+function Profile.ridesOf(profile: Profile): { string }
+	local list = {}
+	for name in profile.rides do
+		table.insert(list, name)
+	end
+	for _, ride in Rides.PLAIN do
+		if Profile.mayRide(profile, ride) then
+			table.insert(list, ride.name)
+		end
+	end
+	table.sort(list, function(a, b)
+		local first, second = Rides.find(a) :: Rides.Ride, Rides.find(b) :: Rides.Ride
+		if first.chest ~= second.chest then
+			return first.chest > second.chest
+		end
+		return if first.speed == second.speed then a < b else first.speed > second.speed
+	end)
+	return list
+end
+
+function Profile.rideSpeed(profile: Profile, ride: Rides.Ride): number
 	local poison = if profile.health.status == "poisoned" then profile.health.strength else 0
-	return speed - poison * 0.2
+	return ride.speed - poison * 0.2
 end
 
 function Profile.buy(profile: Profile, itemId: string): Profile?
@@ -398,10 +421,9 @@ function Profile.stat(profile: Profile, stat: Mushroom.Stat, boost: Boost?): num
 end
 
 -- How far away, in studs, the player can sense a mushroom.
-function Profile.senseRange(profile: Profile, boost: Boost?, onBoar: boolean?): number
+function Profile.senseRange(profile: Profile, boost: Boost?, ride: Rides.Ride?): number
 	local studs = Profile.SENSE_STUDS + Profile.stat(profile, "nose", boost)
-	local sniff = if onBoar then Rides.TIERS[Profile.rideTier(profile, "boar")].boarSniff else 1
-	return math.max(studs, Profile.MIN_SENSE_STUDS) * perk(profile, "forager") * sniff
+	return math.max(studs, Profile.MIN_SENSE_STUDS) * perk(profile, "forager") * (if ride then ride.smell else 1)
 end
 
 function Profile.walkSpeed(profile: Profile, boost: Boost?): number
@@ -466,8 +488,10 @@ function Profile.read(raw: any): Profile
 		assert(Kinds[tonumber(key)], "save has an unknown mushroom")
 		profile.notebook[key] = { eaten = entry.eaten == true, brewed = entry.brewed == true }
 	end
-	profile.rides.broom = number(raw.rides.broom, #Rides.TIERS)
-	profile.rides.boar = number(raw.rides.boar, #Rides.TIERS)
+	for name in raw.rides do
+		assert(Rides.find(name), "save has an unknown ride")
+		profile.rides[name] = true
+	end
 	profile.rolls.free = number(raw.rolls.free, math.huge)
 	profile.rolls.paid = number(raw.rolls.paid, math.huge)
 	assert(table.find({ "find", "read", "decide", "done" }, raw.tutorial), "save has an unknown tutorial step")

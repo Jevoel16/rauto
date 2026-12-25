@@ -2,7 +2,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rides = require(ReplicatedStorage.Shared.Rides)
-local Riding = require(ReplicatedStorage.Shared.Riding)
 
 local RideModel = require(script.Parent.RideModel)
 
@@ -29,7 +28,7 @@ local function addTag(head: Instance): TextLabel
 end
 
 -- Makes the character match the profile: movement and the tag above the head.
-function Body.update(player: Player, profile: Profile.Profile, boost: Profile.Boost?, riding: Riding.Status)
+function Body.update(player: Player, profile: Profile.Profile, boost: Profile.Boost?, ride: Rides.Ride?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local head = character and character:FindFirstChild("Head")
@@ -39,22 +38,21 @@ function Body.update(player: Player, profile: Profile.Profile, boost: Profile.Bo
 	humanoid.UseJumpPower = false
 	humanoid.WalkSpeed = Profile.walkSpeed(profile, boost)
 	-- The client moves its own character, so it reads the ride's limits from these.
-	if riding ~= "walking" then
-		local tier = Profile.rideTier(profile, riding)
-		local speed = Profile.rideSpeed(profile, riding)
+	if ride then
+		local speed = Profile.rideSpeed(profile, ride)
 		character:SetAttribute("RideSpeed", speed)
-		character:SetAttribute("RideHeight", Rides.TIERS[tier].broomHeight)
-		if character:GetAttribute("RideTier") ~= tier or character:GetAttribute("Ride") ~= riding then
-			RideModel.add(character, riding, tier)
-			character:SetAttribute("RideTier", tier)
+		character:SetAttribute("RideHeight", ride.height)
+		if character:GetAttribute("RideName") ~= ride.name then
+			RideModel.add(character, ride)
 		end
-		if riding == "boar" then
+		if ride.kind == "boar" then
 			humanoid.WalkSpeed = speed
 		end
 	else
 		RideModel.remove(character)
 	end
-	character:SetAttribute("Ride", if riding == "walking" then nil else riding)
+	character:SetAttribute("RideName", if ride then ride.name else nil)
+	character:SetAttribute("Ride", if ride then ride.kind else nil)
 	humanoid.JumpHeight = Profile.jumpHeight(profile, boost)
 
 	local tag = head:FindFirstChild("RoleTag")
