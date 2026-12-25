@@ -118,10 +118,10 @@ local function digPond(middle: Vector3, radius: number)
 end
 
 local FLOORS = {
-	MossyHollow = Enum.Material.LeafyGrass,
+	ThimbleDell = Enum.Material.LeafyGrass,
 	OldMill = Enum.Material.Ground,
 	FoggyMarsh = Enum.Material.Mud,
-	PineRidge = Enum.Material.LeafyGrass,
+	OwlHill = Enum.Material.LeafyGrass,
 	StoneArch = Enum.Material.Limestone,
 	GiantGrove = Enum.Material.LeafyGrass,
 	HeatherMoor = Enum.Material.Grass,

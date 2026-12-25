@@ -135,7 +135,7 @@ Roblox bans recreational drugs and showing people intoxicated. So: made-up mushr
 
 The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on foot and 30 to 50 seconds on a ride.
 
-- **Near camp:** Mossy Hollow, Old Mill, Foggy Marsh, Pine Ridge, Stone Arch. New players find mushrooms here within seconds.
+- **Near camp:** Thimble Dell, Old Mill, Foggy Marsh, Owl Hill, Stone Arch. New players find mushrooms here within seconds.
 - **Farther out:** Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
 - **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones need a better tier.
 - **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp.
