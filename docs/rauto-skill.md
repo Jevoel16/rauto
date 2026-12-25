@@ -54,6 +54,8 @@ Lessons from building:
 - The phone view ignores the E key. Test prompts in the normal view.
 - To test long timers, shorten them in the source for one build, then put them back before committing.
 - If Studio is in Play mode and you didn't start it, the user may be playing. Check before stopping it.
+- Creator Store audio from random users may be stolen. Use Roblox's own sounds or Pro Sound Effects, and tell the user you can't hear them.
+- The phone view resets when a place closes. Set it again before each phone check.
 - Check free memory before a test with several players. Each one opens another window.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
