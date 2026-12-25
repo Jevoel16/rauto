@@ -49,14 +49,14 @@ Owner: `games/toxic-or-tasty/src/shared/Health.luau`. Strength and time left exi
 
 Owner: `games/toxic-or-tasty/src/shared/Roles.luau`
 
-| State     | Event      | Next state |
-| --------- | ---------- | ---------- |
-| `none`    | `brewed`   | `witch`    |
-| `none`    | `ate`      | `forager`  |
-| `witch`   | `switched` | `forager`  |
-| `forager` | `switched` | `witch`    |
+| State     | Event          | Next state |
+| --------- | -------------- | ---------- |
+| `none`    | `choseWitch`   | `witch`    |
+| `none`    | `choseForager` | `forager`  |
+| `witch`   | `switched`     | `forager`  |
+| `forager` | `switched`     | `witch`    |
 
-Any other pair leaves the role as it is. `Profile.switchRole` also rejects a switch to a role the player hasn't earned.
+Any other pair is rejected. `Profile.switchRole` also rejects a switch before level 5 or within 10 minutes of the last one.
 
 ## Toxic or Tasty: riding
 

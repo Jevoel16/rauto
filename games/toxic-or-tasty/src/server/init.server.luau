@@ -16,6 +16,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Riding = require(ReplicatedStorage.Shared.Riding)
+local Roles = require(ReplicatedStorage.Shared.Roles)
 local Session = require(ReplicatedStorage.Shared.Session)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
@@ -138,6 +139,8 @@ local function publish(player: Player, session: PlayerSession)
 		boost = boost,
 		role = profile.role,
 		roleLevel = Profile.roleLevel(profile),
+		canSwitch = Profile.canEverSwitch(profile),
+		switchAt = profile.switchedAt + Roles.SWITCH_WAIT,
 		counts = profile.counts,
 		senseRange = Profile.senseRange(profile, boost, session.riding == "boar"),
 		secondsToChange = Field.secondsToChange(),
@@ -424,25 +427,43 @@ function actions.testPurchase(player, session, product)
 end
 
 -- Lets me try the portal in Studio without waiting for a holiday.
-function actions.testPortal()
+function actions.testPortal(_, _, disguise)
 	if RunService:IsStudio() then
-		Portals.open()
+		Portals.open(disguise)
+	end
+end
+
+function actions.chooseRole(player, session, choice)
+	local profile = Profile.chooseRole(session.profile, choice)
+	if profile then
+		session.profile = profile
+		say(player, if choice == "witch" then "You're a Witch." else "You're a Forager.", "good")
 	end
 end
 
 function actions.switchRole(player, session)
-	local profile = Profile.switchRole(session.profile)
-	if not profile then
-		say(player, "Earn both roles first: brew a potion and eat a valuable mushroom.", "plain")
-		return
+	local now = os.time()
+	local profile = Profile.switchRole(session.profile, now)
+	if profile then
+		session.profile = profile
+		local name = if profile.role == "witch" then "Witch" else "Forager"
+		say(player, `You're a {name} now, level {Profile.roleLevel(profile)}.`, "good")
+	elseif not Profile.canEverSwitch(session.profile) then
+		say(player, `Reach level {Roles.SWITCH_LEVEL} to unlock switching.`, "plain")
+	else
+		local minutes = math.ceil(Profile.switchWait(session.profile, now) / 60)
+		say(player, `You can switch again in {minutes} min.`, "plain")
 	end
-	session.profile = profile
 end
 
 Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
 	local session = playing(player)
 	local action = if type(name) == "string" then actions[name] else nil
 	if not session or not action or os.clock() - session.lastAction < ACTION_GAP then
+		return
+	end
+	-- Nothing else works until a role is chosen.
+	if session.profile.role == "none" and name ~= "chooseRole" then
 		return
 	end
 	session.lastAction = os.clock()
@@ -453,6 +474,10 @@ end)
 local function onPicked(player: Player, mushroom: Mushroom.Mushroom): boolean
 	local session = playing(player)
 	if not session then
+		return false
+	end
+	if session.profile.role == "none" then
+		say(player, "Choose a role first.", "plain")
 		return false
 	end
 	if basketCount(session) >= basketSize(player, session) then

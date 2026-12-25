@@ -43,18 +43,17 @@ Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Pois
 
 ## Roles
 
-| Role    | Earned by                       | Levels up with           |
-| ------- | ------------------------------- | ------------------------ |
-| Witch   | Brewing your first potion       | Potions brewed           |
-| Forager | Eating your first valuable find | Valuable mushrooms eaten |
+| Role    | Levels up with                       | Perk for each level              |
+| ------- | ------------------------------------ | -------------------------------- |
+| Witch   | Potions brewed as a witch            | Brewed potions last 10% longer   |
+| Forager | Valuable mushrooms eaten as a forager | Senses mushrooms 10% farther     |
 
-- The first role you earn is active right away. Once you have both, you can switch at any time and lose nothing.
-- Both counts keep growing, whichever role is active.
+- A new player chooses a role before anything else.
+- Both roles can eat, sell and brew. Only the work of the active role counts toward a level.
+- Reaching level 5 in either role unlocks switching for good. After a switch there is a 10-minute wait.
+- **Each role has its own level and its own speed, jump and nose stats.** Switching back brings the old ones back. Coins, equipment, potions, the notebook, won rides and poison are shared.
 - There are 10 levels, at 1, 5, 12, 25, 45, 70, 100, 140, 190 and 250.
 - Mistakes don't count: eating a poisonous mushroom or brewing plain soup adds nothing.
-- **Witch perk:** potions brewed as a witch last 10% longer for each level, up to 6 minutes at level 10. The time is set when the potion is brewed and stays with it when it's given away.
-- **Forager perk:** foragers sense mushrooms 10% farther for each level, up to twice as far at level 10.
-- Only the active role's perk works.
 - The active role and its level show above the player's head, such as "Witch 3".
 
 ## Rides
@@ -77,7 +76,7 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 ## Holiday portals
 
 - On the days in `src/shared/Holidays.luau`, a portal opens 10 minutes after the server starts, then every 30 minutes.
-- Everyone hears that something strange has opened, but not where. It looks like dull old stones behind a tree, with no light.
+- Everyone hears that something strange has opened, but not where. It never glows, and it looks like something ordinary: a tree with a small door that matches the trees around it, an old well, a hollow log, a burrow, or a crack in a cave wall.
 - One player can step through. They get 10 minutes alone in one of three worlds, with about 20 mushrooms growing and 12 more basket slots.
 - Portals nobody finds stay, up to 10 at once. They disappear when the holiday ends.
 

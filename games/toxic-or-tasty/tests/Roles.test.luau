@@ -1,11 +1,11 @@
 local Roles = require("../src/shared/Roles")
 
-assert(Roles.next("none", "brewed") == "witch", "brewing makes a witch")
-assert(Roles.next("none", "ate") == "forager", "eating makes a forager")
+assert(Roles.next("none", "choseWitch") == "witch", "can choose witch")
+assert(Roles.next("none", "choseForager") == "forager", "can choose forager")
 assert(Roles.next("witch", "switched") == "forager", "a witch can switch")
 assert(Roles.next("forager", "switched") == "witch", "a forager can switch")
 assert(Roles.next("none", "switched") == nil, "nothing to switch from")
-assert(Roles.next("witch", "ate") == nil, "eating doesn't change a witch")
+assert(Roles.next("witch", "choseForager") == nil, "can't choose again")
 
 assert(Roles.level(0) == 0, "no level yet")
 assert(Roles.level(1) == 1, "level 1 at the first one")

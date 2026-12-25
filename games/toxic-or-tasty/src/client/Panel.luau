@@ -13,6 +13,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
+local Roles = require(ReplicatedStorage.Shared.Roles)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
@@ -33,9 +34,10 @@ local TITLES = {
 	signs = "Warning signs",
 	shop = "Shop",
 	rides = "Rides",
+	choose = "Choose your role",
 }
 
-export type Page = "closed" | "basket" | "potions" | "stall" | "notebook" | "signs" | "shop" | "rides"
+export type Page = "closed" | "basket" | "potions" | "stall" | "notebook" | "signs" | "shop" | "rides" | "choose"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
 local Panel = {}
@@ -45,6 +47,7 @@ local page: Page = "closed"
 local frame: Frame
 local title: TextLabel
 local content: ScrollingFrame
+local closeButton: TextButton
 local latest: any
 local latestResults: { Result } = {}
 local stall: any = { sellerId = 0, sellerName = "", potions = {} }
@@ -424,6 +427,37 @@ local function drawRides(state: any)
 	end
 end
 
+local CHOICES = {
+	{
+		id = "witch",
+		name = "Witch",
+		about = "Levels up by brewing poisonous mushrooms. Your potions last longer, and at level 10 you fly a broom.",
+	},
+	{
+		id = "forager",
+		name = "Forager",
+		about = "Levels up by eating valuable mushrooms. You smell mushrooms farther away, and at level 10 you ride a boar.",
+	},
+}
+
+local function drawChoices()
+	for order, choice in CHOICES do
+		local card = row(order)
+		Ui.text(card, choice.name, { LayoutOrder = 1, TextSize = 20, Font = Ui.TITLE })
+		Ui.text(card, choice.about, { LayoutOrder = 2 })
+		local button = Ui.button(card, `Be a {choice.name}`, Ui.AMBER, function()
+			Act:FireServer("chooseRole", choice.id)
+		end)
+		button.LayoutOrder = 3
+	end
+	Ui.text(
+		content,
+		`Both roles can eat, sell and brew. Reach level {Roles.SWITCH_LEVEL} to unlock the other role. `
+			.. "Each role keeps its own level and stats, so you never lose them.",
+		{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
+	)
+end
+
 local function drawShop(state: any)
 	for order, itemId in ITEMS do
 		local item, level = Equipment[itemId], state.levels[itemId]
@@ -487,11 +521,11 @@ function Panel.setUp(gui: ScreenGui)
 	Ui.corner(frame, 12)
 	Ui.pad(frame, 14, 12)
 	title = Ui.text(frame, "", { Font = Ui.TITLE, TextSize = 24, Size = UDim2.new(1, -90, 0, 36) })
-	local close = Ui.button(frame, "Close", Ui.CREAM, function()
+	closeButton = Ui.button(frame, "Close", Ui.CREAM, function()
 		Panel.show("closed")
 	end)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
+	closeButton.AnchorPoint = Vector2.new(1, 0)
+	closeButton.Position = UDim2.fromScale(1, 0)
 	content = Ui.make("ScrollingFrame", frame, {
 		Name = "Content",
 		Position = UDim2.fromOffset(0, 46),
@@ -519,6 +553,8 @@ local function contents(state: any, friend: Player?): any
 		return { state.notebook, sheet }
 	elseif page == "signs" then
 		return { latestResults, math.ceil(state.secondsToChange / 60) }
+	elseif page == "choose" then
+		return {}
 	elseif page == "rides" then
 		return { state.rides, state.rolls, state.riding, state.mayBuyRolls }
 	end
@@ -527,6 +563,13 @@ end
 
 function Panel.draw(state: any, results: { Result })
 	latest, latestResults = state, results
+	-- A new player has to choose before anything else opens.
+	if state and state.role == "none" then
+		page = "choose"
+	elseif page == "choose" then
+		page = "closed"
+	end
+	closeButton.Visible = page ~= "choose"
 	frame.Visible = page ~= "closed" and state ~= nil
 	if not frame.Visible then
 		drawn = ""
@@ -556,6 +599,8 @@ function Panel.draw(state: any, results: { Result })
 		drawSigns(state, results)
 	elseif page == "rides" then
 		drawRides(state)
+	elseif page == "choose" then
+		drawChoices()
 	else
 		drawShop(state)
 	end

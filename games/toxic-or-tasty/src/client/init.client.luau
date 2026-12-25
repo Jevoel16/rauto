@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
+local Roles = require(ReplicatedStorage.Shared.Roles)
 
 local Flight = require(script.Flight)
 local Panel = require(script.Panel)
@@ -124,6 +125,18 @@ local function clock(seconds: number): string
 	return `{seconds // 60}:{string.format("%02d", seconds % 60)}`
 end
 
+local function drawSwitch()
+	local wait = math.ceil(state.switchAt - Workspace:GetServerTimeNow())
+	if not state.canSwitch then
+		switch.Text = `Switch at level {Roles.SWITCH_LEVEL}`
+	elseif wait > 0 then
+		switch.Text = `Switch in {clock(wait)}`
+	else
+		switch.Text = `Switch to {if state.role == "witch" then "Forager" else "Witch"}`
+	end
+	switch.BackgroundColor3 = if state.canSwitch and wait <= 0 then Ui.CREAM else Ui.MUTED
+end
+
 local function draw()
 	coins.Text = `{state.coins} coins`
 	stats.Text = `Speed {state.stats.speed}   Jump {state.stats.jump}   Nose {state.stats.nose}`
@@ -142,7 +155,8 @@ local function draw()
 	if state.tripSeconds then
 		trip.Text = `Strange place: {clock(state.tripSeconds)} left`
 	end
-	switch.Visible = state.counts.witch > 0 and state.counts.forager > 0
+	switch.Visible = state.role ~= "none"
+	drawSwitch()
 	buttons.basket.Text = `Basket {#state.basket}/{state.basketSize}`
 	buttons.potions.Text = `Potions {#state.potions}`
 	buttons.rides.Text = if state.riding == "walking" then "Rides" else "Get off"
@@ -236,6 +250,9 @@ end
 while true do
 	task.wait(0.2)
 	Panel.refresh()
+	if state then
+		drawSwitch()
+	end
 	local character = player.Character
 	local nearest, best = nil, if state then state.senseRange else 0
 	if character then

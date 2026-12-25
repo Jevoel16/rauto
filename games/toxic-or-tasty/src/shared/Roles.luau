@@ -1,13 +1,17 @@
 export type Role = "none" | "witch" | "forager"
-export type Event = "brewed" | "ate" | "switched"
+export type Event = "choseWitch" | "choseForager" | "switched"
 
 local Roles = {}
+
+-- Reaching this level in either role unlocks switching for good.
+Roles.SWITCH_LEVEL = 5
+Roles.SWITCH_WAIT = 600
 
 -- How many potions brewed or mushrooms eaten each level needs.
 Roles.LEVELS = { 1, 5, 12, 25, 45, 70, 100, 140, 190, 250 }
 
 local transitions: { [Role]: { [Event]: Role } } = {
-	none = { brewed = "witch", ate = "forager" },
+	none = { choseWitch = "witch", choseForager = "forager" },
 	witch = { switched = "forager" },
 	forager = { switched = "witch" },
 }

@@ -17,18 +17,19 @@ local function mushroom(poisonous: boolean, rarity: number): any
 	return { status = "held", kind = SPEEDY, rarity = rarity, looks = {}, warnings = {}, poisonous = poisonous }
 end
 
-local new = Profile.new()
+local new = assert(Profile.chooseRole(Profile.new(), "forager"), "chooses a role")
+local newWitch = assert(Profile.chooseRole(Profile.new(), "witch"), "chooses the other role")
 
 local fed = Profile.eat(new, mushroom(false, 3))
-assert(fed.points.speed == 4 and new.points.speed == 0, "a valuable one adds points to a copy")
+assert(fed.points.forager.speed == 4 and new.points.forager.speed == 0, "a valuable one adds points to a copy")
 local full = new
 for _ = 1, 10 do
 	full = Profile.eat(full, mushroom(false, 6))
 end
-assert(full.points.speed == Profile.MAX_POINTS, "points stop at the maximum")
+assert(full.points.forager.speed == Profile.MAX_POINTS, "points stop at the maximum")
 
 local sick = Profile.eat(fed, mushroom(true, 3))
-assert(sick.points.speed == 4, "poison keeps permanent points")
+assert(sick.points.forager.speed == 4, "poison keeps permanent points")
 assert(Profile.stat(sick, "speed") == -16, "poison lowers the stat")
 assert(Profile.stat(sick, "jump") == -20, "poison lowers every stat")
 
@@ -44,7 +45,7 @@ assert(own and boost, "drinks a potion")
 assert(own.health.status == "poisoned" and #own.potions == 0, "your own potion doesn't cure you")
 assert(Profile.stat(own, BREW_STAT, boost) == 0, "your own potion still boosts")
 
-local helper = Profile.brew(new, mushroom(true, 3), FRIEND, "a")
+local helper = Profile.brew(newWitch, mushroom(true, 3), FRIEND, "a")
 local gave, got = Profile.give(helper, sick, "a")
 assert(gave and got and #gave.potions == 0 and #got.potions == 1, "gives the potion away")
 local cured = Profile.drink(got, "a", ME)
@@ -52,7 +53,7 @@ assert(cured and cured.health.status == "healthy", "a friend's potion cures")
 assert(Profile.drink(new, "a", ME) == nil, "can't drink a potion you don't have")
 assert(Profile.give(new, sick, "a") == nil, "can't give a potion you don't have")
 
-local stocked = new
+local stocked = newWitch
 for _ = 1, Profile.MAX_POTIONS do
 	stocked = Profile.brew(stocked, mushroom(true, 1), ME, "a")
 end
@@ -69,19 +70,30 @@ assert(Profile.buy(rich, "crown") == nil, "rejects an unknown item")
 rich.coins, rich.levels = 1e6, { basket = 3, boots = 0, lens = 0 }
 assert(Profile.buy(rich, "basket") == nil, "stops at the last level")
 
-assert(new.role == "none" and Profile.roleLevel(new) == 0, "starts without a role")
-assert(Profile.switchRole(new) == nil, "can't switch without a role")
-assert(fed.role == "forager" and Profile.roleLevel(fed) == 1, "eating makes a forager")
+local blank = Profile.new()
+assert(blank.role == "none" and Profile.roleLevel(blank) == 0, "starts without a role")
+assert(not pcall(Profile.eat, blank, mushroom(false, 1)), "can't eat before choosing")
+assert(Profile.chooseRole(blank, "wizard") == nil, "rejects an unknown role")
+assert(Profile.chooseRole(new, "witch") == nil, "can't choose twice")
+assert(fed.counts.forager == 1 and Profile.roleLevel(fed) == 1, "eating levels a forager")
 assert(sick.counts.forager == 1, "a poisonous one doesn't count")
-assert(helper.role == "witch" and helper.counts.witch == 1, "brewing makes a witch")
-assert(Profile.brew(new, mushroom(false, 1), ME, "a").role == "none", "plain soup doesn't make a witch")
-assert(Profile.switchRole(fed) == nil, "can't switch to a role that isn't earned")
-
-assert(brewer.role == "forager" and brewer.counts.witch == 1, "a second role doesn't replace the first")
-local witch = assert(Profile.switchRole(brewer), "switches once both are earned")
-assert(witch.role == "witch" and witch.counts.forager == 1, "switching keeps the progress")
-assert((Profile.switchRole(witch) :: any).role == "forager", "switches back")
+assert(helper.counts.witch == 1, "brewing levels a witch")
+assert(brewer.counts.witch == 0 and #brewer.potions == 1, "a forager can brew, but it doesn't level the witch")
+assert(Profile.eat(newWitch, mushroom(false, 1)).counts.forager == 0, "a witch can eat without levelling the forager")
 assert(stocked.counts.witch == 10 and Profile.roleLevel(stocked) == 2, "levels up from 5 potions")
+
+assert(Profile.switchRole(fed, 1e9) == nil, "can't switch before level 5")
+local ready = table.clone(fed)
+ready.counts = { witch = 0, forager = 45 }
+local witch = assert(Profile.switchRole(ready, 10_000), "switches at level 5")
+assert(witch.role == "witch" and Profile.stat(witch, "speed") == 0, "a new role starts with its own stats")
+assert(Profile.roleLevel(witch) == 0, "a new role starts at level 0")
+assert(Profile.switchRole(witch, 10_599) == nil, "has to wait 10 minutes")
+local back = assert(Profile.switchRole(witch, 10_600), "switches back after the wait")
+assert(back.role == "forager" and Profile.stat(back, "speed") == 4, "the old stats come back")
+assert(Profile.roleLevel(back) == 5, "the old level comes back")
+local sickReady = Profile.eat(ready, mushroom(true, 1))
+assert((Profile.switchRole(sickReady, 10_000) :: any).health.status == "poisoned", "switching doesn't cure poison")
 
 assert(helper.potions[1].seconds == 198, "a level 1 witch brews 10% longer potions")
 assert(brewer.potions[1].seconds == 180, "a forager brews normal potions")
@@ -93,7 +105,7 @@ assert(Profile.brew(master, mushroom(true, 1), ME, "a").potions[1].seconds == 36
 
 assert(Profile.senseRange(new) == 40, "senses 40 studs at the start")
 assert(math.abs(Profile.senseRange(fed) - 44) < 1e-6, "a level 1 forager senses 10% farther")
-assert(Profile.senseRange(witch) == 20, "the forager perk is off while a witch")
+assert(Profile.senseRange(witch) == 40, "the forager perk is off while a witch")
 local nose: any = { stat = "nose", strength = 10, secondsLeft = 180 }
 assert(Profile.senseRange(new, nose) == 50, "a nose potion adds range")
 local poisoned = Profile.eat(new, mushroom(true, 6))
@@ -105,7 +117,7 @@ assert(Profile.walkSpeed(full) == 28, "full speed points add 12")
 
 assert(Profile.read(nil).coins == 0, "a new player starts fresh")
 local loaded: any = Profile.read(brewer)
-assert(loaded.health.strength == 20 and loaded.counts.witch == 1, "keeps poison and progress")
+assert(loaded.health.strength == 20 and loaded.counts.forager == 1, "keeps poison and progress")
 assert(#loaded.potions == 1 and loaded.potions[1].brewer == ME, "keeps potions and who brewed them")
 for key, bad in { coins = -1, role = "wizard", points = {} } :: any do
 	local broken: any = table.clone(new)

@@ -6,9 +6,8 @@ local Holidays = require(ReplicatedStorage.Shared.Holidays)
 local Portal = require(ReplicatedStorage.Shared.Portal)
 
 local Field = require(script.Parent.Field)
+local PortalModel = require(script.Parent.PortalModel)
 
-local STONE = Color3.fromRGB(94, 98, 92)
-local DARK = Color3.fromRGB(30, 32, 38)
 local ENTER_DISTANCE = 14
 
 type Entry = {
@@ -30,28 +29,6 @@ local opensAt = 0
 local onOpened: () -> ()
 local onEntered: (Player) -> boolean
 local onReturned: (Player) -> ()
-
--- Dull stone with no light or sparkle, so nobody spots it from far away.
-local function build(spot: BasePart): Model
-	local model = Instance.new("Model")
-	model.Name = "OldStones"
-	local function stone(size: Vector3, place: CFrame, color: Color3): Part
-		local part = Instance.new("Part")
-		part.Anchored = true
-		part.CanCollide = false
-		part.Material = Enum.Material.Slate
-		part.Color = color
-		part.Size = size
-		part.CFrame = spot.CFrame * place
-		part.Parent = model
-		return part
-	end
-	stone(Vector3.new(1, 5, 1), CFrame.new(-1.8, 2.3, 0) * CFrame.Angles(0, 0, 0.08), STONE)
-	stone(Vector3.new(1, 5, 1), CFrame.new(1.8, 2.3, 0) * CFrame.Angles(0, 0, -0.06), STONE)
-	stone(Vector3.new(4.8, 0.9, 1.1), CFrame.new(0, 5, 0) * CFrame.Angles(0, 0, 0.04), STONE)
-	model.PrimaryPart = stone(Vector3.new(2.7, 4.6, 0.3), CFrame.new(0, 2.4, 0), DARK)
-	return model
-end
 
 local function hiddenCount(): number
 	local count = 0
@@ -154,7 +131,7 @@ function Portals.place(player: Player)
 	end
 end
 
-function Portals.open()
+function Portals.open(wanted: PortalModel.Disguise?)
 	if hiddenCount() >= Portal.MOST_HIDDEN then
 		return
 	end
@@ -168,18 +145,16 @@ function Portals.open()
 		return
 	end
 	local spot = free[random:NextInteger(1, #free)]
-	local entry: Entry = { status = "hidden", spot = spot, model = build(spot), trip = nil }
+	local outdoors = PortalModel.OUTDOORS
+	local disguise = if spot:GetAttribute("Place") == "cave"
+		then "crack"
+		else wanted or outdoors[random:NextInteger(1, #outdoors)]
+	local model, prompt = PortalModel.build(disguise, spot.CFrame)
+	local entry: Entry = { status = "hidden", spot = spot, model = model, trip = nil }
 	open[spot] = entry
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Step through"
-	prompt.ObjectText = "Old stones"
-	prompt.HoldDuration = 0.6
-	prompt.MaxActivationDistance = 8
-	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)
 		enter(player, entry)
 	end)
-	prompt.Parent = entry.model.PrimaryPart
 	entry.model.Parent = Workspace
 	onOpened()
 end

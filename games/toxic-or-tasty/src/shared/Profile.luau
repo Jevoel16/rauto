@@ -22,14 +22,18 @@ export type Potion = {
 export type Boost = { stat: Mushroom.Stat, strength: number, secondsLeft: number }
 -- Whether the player has seen what a kind does.
 export type Entry = { eaten: boolean, brewed: boolean }
+export type Points = { [Mushroom.Stat]: number }
 export type Profile = {
 	coins: number,
-	points: { [Mushroom.Stat]: number },
+	-- Each role has its own stats, so switching back brings the old ones back.
+	points: { witch: Points, forager: Points },
 	levels: { [string]: number },
 	potions: { Potion },
 	health: Health.Health,
 	role: Roles.Role,
-	-- Potions brewed and valuable mushrooms eaten.
+	-- When the role last changed, from os.time().
+	switchedAt: number,
+	-- Potions brewed as a witch and valuable mushrooms eaten as a forager.
 	counts: { witch: number, forager: number },
 	-- Every kind picked so far, by its number as text.
 	notebook: { [string]: Entry },
@@ -59,11 +63,15 @@ Profile.MOST_RECEIPTS = 100
 function Profile.new(): Profile
 	return {
 		coins = 0,
-		points = { speed = 0, jump = 0, nose = 0 },
+		points = {
+			witch = { speed = 0, jump = 0, nose = 0 },
+			forager = { speed = 0, jump = 0, nose = 0 },
+		},
 		levels = { basket = 0, boots = 0, lens = 0 },
 		potions = {},
 		health = Health.healthy(),
 		role = "none",
+		switchedAt = 0,
 		counts = { witch = 0, forager = 0 },
 		notebook = {},
 		rides = { broom = 0, boar = 0 },
@@ -80,26 +88,44 @@ local function with(profile: Profile, changes: { [string]: any }): Profile
 	return copy
 end
 
-local function practise(profile: Profile, event: Roles.Event): Profile
-	local counts = table.clone(profile.counts)
-	if event == "brewed" then
-		counts.witch += 1
-	else
-		counts.forager += 1
+-- Only the work of the player's own role counts toward its level.
+local function practise(profile: Profile, role: Roles.Role): Profile
+	if profile.role ~= role then
+		return profile
 	end
+	local counts = table.clone(profile.counts)
+	counts[role] += 1
 	local rolls = profile.rolls
 	if (counts.witch + counts.forager) % Profile.FREE_ROLL_EVERY == 0 then
 		rolls = { free = rolls.free + 1, paid = rolls.paid }
 	end
-	return with(profile, { counts = counts, rolls = rolls, role = Roles.next(profile.role, event) or profile.role })
+	return with(profile, { counts = counts, rolls = rolls })
 end
 
-function Profile.switchRole(profile: Profile): Profile?
+function Profile.chooseRole(profile: Profile, choice: string): Profile?
+	local event: Roles.Event? = if choice == "witch"
+		then "choseWitch"
+		elseif choice == "forager" then "choseForager"
+		else nil
+	local role = event and Roles.next(profile.role, event)
+	return if role then with(profile, { role = role }) else nil
+end
+
+function Profile.canEverSwitch(profile: Profile): boolean
+	local best = math.max(Roles.level(profile.counts.witch), Roles.level(profile.counts.forager))
+	return best >= Roles.SWITCH_LEVEL
+end
+
+function Profile.switchWait(profile: Profile, now: number): number
+	return math.max(0, profile.switchedAt + Roles.SWITCH_WAIT - now)
+end
+
+function Profile.switchRole(profile: Profile, now: number): Profile?
 	local role = Roles.next(profile.role, "switched")
-	if not role or profile.counts[role] == 0 then
+	if not role or not Profile.canEverSwitch(profile) or Profile.switchWait(profile, now) > 0 then
 		return nil
 	end
-	return with(profile, { role = role })
+	return with(profile, { role = role, switchedAt = now })
 end
 
 function Profile.roleLevel(profile: Profile): number
@@ -133,10 +159,13 @@ function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom): Profile
 	if mushroom.poisonous then
 		return with(profile, { health = Health.poison(profile.health, rarity.poison) })
 	end
+	assert(profile.role ~= "none", "choose a role before eating")
 	local points = table.clone(profile.points)
+	local mine = table.clone(points[profile.role])
+	points[profile.role] = mine
 	local stat = Kinds[mushroom.kind].eatStat
-	points[stat] = math.min(points[stat] + rarity.points, Profile.MAX_POINTS)
-	return learn(practise(with(profile, { points = points }), "ate"), mushroom.kind, "eaten")
+	mine[stat] = math.min(mine[stat] + rarity.points, Profile.MAX_POINTS)
+	return learn(practise(with(profile, { points = points }), "forager"), mushroom.kind, "eaten")
 end
 
 function Profile.sell(profile: Profile, mushroom: Mushroom.Mushroom): Profile
@@ -156,7 +185,7 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 	if not mushroom.poisonous then
 		return profile
 	end
-	local brewed = practise(profile, "brewed")
+	local brewed = practise(profile, "witch")
 	local potions = table.clone(profile.potions)
 	table.insert(potions, {
 		id = id,
@@ -323,7 +352,7 @@ end
 
 -- Can go below 0 while poisoned, so a beginner feels it too.
 function Profile.stat(profile: Profile, stat: Mushroom.Stat, boost: Boost?): number
-	local value = profile.points[stat]
+	local value = if profile.role == "none" then 0 else profile.points[profile.role][stat]
 	if boost and boost.stat == stat then
 		value += boost.strength
 	end
@@ -367,7 +396,8 @@ function Profile.read(raw: any): Profile
 	end
 	profile.coins = number(raw.coins, Profile.MAX_COINS)
 	for _, name in Mushroom.STATS do
-		profile.points[name] = number(raw.points[name], Profile.MAX_POINTS)
+		profile.points.witch[name] = number(raw.points.witch[name], Profile.MAX_POINTS)
+		profile.points.forager[name] = number(raw.points.forager[name], Profile.MAX_POINTS)
 	end
 	for itemId, item in Equipment do
 		profile.levels[itemId] = number(raw.levels[itemId] or 0, #item.levels)
@@ -394,6 +424,7 @@ function Profile.read(raw: any): Profile
 	end
 	assert(raw.role == "none" or raw.role == "witch" or raw.role == "forager", "save has an unknown role")
 	profile.role = raw.role
+	profile.switchedAt = number(raw.switchedAt, math.huge)
 	profile.counts.witch = number(raw.counts.witch, math.huge)
 	profile.counts.forager = number(raw.counts.forager, math.huge)
 	for key, entry in raw.notebook do
