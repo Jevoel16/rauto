@@ -159,19 +159,20 @@ function Portals.open(wanted: PortalModel.Disguise?)
 	onOpened()
 end
 
-local function finish(entry: Entry)
+local function finish(entry: Entry, isDead: boolean?)
 	local trip = entry.trip :: Trip
 	closeWorld(trip)
 	send(entry, "finished")
-	if trip.player.Parent then
+	if trip.player.Parent and not isDead then
 		onReturned(trip.player)
 	end
 end
 
-function Portals.leave(player: Player)
+-- A dead player respawns in camp on their own, so they aren't moved or told about it.
+function Portals.leave(player: Player, isDead: boolean?)
 	for _, entry in table.clone(open) do
 		if entry.trip and entry.trip.player == player then
-			finish(entry)
+			finish(entry, isDead)
 		end
 	end
 end

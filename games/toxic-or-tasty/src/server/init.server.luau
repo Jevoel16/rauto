@@ -275,7 +275,9 @@ local function killSoon(player: Player)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	task.delay(1.2, function()
 		if humanoid then
+			-- Ends a portal trip too, so everyone wakes up in the middle of camp.
 			humanoid.Health = 0
+			Portals.leave(player, true)
 		end
 	end)
 end
