@@ -118,6 +118,8 @@ A cozy storybook: soft rounded shapes, warm afternoon light, waving grass.
 
 They are listed in `src/client/Sounds.luau`: Roblox's own tick sound played as short tunes, and clips from Pro Sound Effects, the library Roblox gives creators for free. Other uploads are avoided because they may belong to someone else.
 
+`audio/jingle.py` makes `a-or-b-jingle.mp3` (22 seconds, with voices) and `quiz-loop.mp3` (16 seconds, music only). The words and the tune are original, so no permission is needed. Change them at the top of the file and run it again.
+
 ## Selling potions
 
 - Set a price in coins on any potion you carry, from 1 to 100,000.
@@ -166,7 +168,9 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [x] Storybook models, terrain, light and animations
 - [ ] Turn on "Allow Mesh / Image APIs" after publishing
 - [ ] Try it on a cheap phone: the new look is heavier
-- [ ] A daily mushroom quiz for everyone, and an original "A or B" jingle
+- [ ] A daily mushroom quiz for everyone
+- [x] An original "A or B" jingle and a loop for the quiz, in `audio/`
+- [ ] Upload both to Roblox and put their IDs in `src/client/Sounds.luau`
 - [ ] Listen to every sound and adjust the volumes
 - [ ] Night and weather that change the puzzle, and a creature that steals from baskets
 
