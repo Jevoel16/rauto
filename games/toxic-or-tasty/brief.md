@@ -138,7 +138,7 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 - Every day at 12:00 UTC (8 PM in Manila, 7 or 8 AM in New York), on every server at once. The doors open 5 minutes before, with a message then and one minute before the start.
 - Anyone can join with the Quiz item, also after it started. Questions they missed count as wrong. Players can hide the quiz and come back.
 - 20 questions, 15 seconds each, with four answers. A question closes early once everyone has answered. Then the right answer and a fun fact show for 5 seconds.
-- **Most right answers wins** 500 coins and a free spin on the ride wheel. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win. Nobody wins with 0 right.
+- **Most right answers wins** 500 coins and a free spin on the ride wheel, with at least 10 of the 20 right. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win.
 - Everyone else gets 10 coins for each right answer. Never Robux.
 - One prize per player per UTC day, saved in the profile, so changing servers can't pay twice. Winners are per server. Leaving before the end gives nothing.
 - 8 questions are about photos and 12 are text. Each day takes the next ones in the bank, so none comes back the next day. Until a photo has an ID, its question describes the mushroom instead.

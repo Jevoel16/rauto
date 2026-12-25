@@ -45,6 +45,8 @@ Quiz.PHOTO_QUESTIONS = 8
 Quiz.TEXT_QUESTIONS = 12
 Quiz.QUESTIONS = Quiz.PHOTO_QUESTIONS + Quiz.TEXT_QUESTIONS
 Quiz.COINS_EACH = 10
+-- Without this, someone alone on a server wins with one right answer.
+Quiz.LEAST_TO_WIN = 10
 Quiz.TOP_PRIZE = { coins = 500, rolls = 1 }
 
 function Quiz.next(status: Status, event: Event): Status?
@@ -141,7 +143,7 @@ function Quiz.answer(show: Show, userId: number, number: any, choice: any): bool
 	return true
 end
 
--- Best first. Equal scores share a place, and everyone in first place wins.
+-- Best first. Equal scores share a place. Everyone in first place wins, if they got enough right.
 function Quiz.rank(entrants: Entrants): { Placing }
 	local placings: { Placing } = {}
 	for userId, entrant in entrants do
@@ -159,7 +161,7 @@ function Quiz.rank(entrants: Entrants): { Placing }
 	for index, placing in placings do
 		local above = placings[index - 1]
 		placing.place = if above and above.correct == placing.correct then above.place else index
-		placing.isWinner = placing.place == 1 and placing.correct > 0
+		placing.isWinner = placing.place == 1 and placing.correct >= Quiz.LEAST_TO_WIN
 	end
 	return placings
 end

@@ -54,7 +54,7 @@
 **Problem:** many servers run the quiz at the same moment.
 **Options:** one winner across all servers with MemoryStore, or winners on each server.
 **Choice:** each server has its own. Players see the people they beat, and nothing can fail between servers.
-**Trade-off:** a player alone on a server wins with one right answer.
+**Trade-off:** a player alone on a server has nobody to beat, so winning also needs 10 of 20 right.
 
 ## Toxic or Tasty: panel textures painted in code
 
