@@ -216,3 +216,13 @@ assert(Profile.learnStep(beginner, "skipped").coins == 0, "skipping pays nothing
 assert(Profile.read(started).tutorial == "read", "keeps the tutorial step")
 assert((Profile.eat(beginner, mushroom(true, 6)).health :: any).strength == 10, "a beginner's first poison is mild")
 assert((Profile.eat(new, mushroom(true, 6)).health :: any).strength == 50, "later poison is not")
+
+local NOON = 20_000 * 86_400 + 12 * 3_600
+local winner = assert(Profile.claimQuiz(new, { coins = 500, rolls = 1 }, NOON), "pays the quiz prize")
+assert(winner.coins == new.coins + 500 and winner.rolls.free == new.rolls.free + 1, "coins and a free roll")
+assert(Profile.claimQuiz(winner, { coins = 500, rolls = 1 }, NOON + 600) == nil, "once a day")
+assert(Profile.claimQuiz(winner, { coins = 30, rolls = 0 }, NOON + 86_400), "again tomorrow")
+assert(Profile.read(winner).quizDay == 20_000, "the day is saved")
+local old: any = table.clone(winner)
+old.quizDay = nil
+assert(Profile.read(old).quizDay == 0, "reads a save from before the quiz")

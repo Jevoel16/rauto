@@ -6,6 +6,10 @@ local TICK = "rbxasset://sounds/volume_slider.ogg"
 type Sound = { asset: string, volume: number, notes: { number } }
 
 -- The numbered ones are from Pro Sound Effects, free for Roblox games.
+-- Made for this game with audio/jingle.py. 0 until uploaded, which keeps them silent.
+local QUIZ_JINGLE = 0
+local QUIZ_LOOP = 0
+
 local SOUNDS: { [string]: Sound } = {
 	click = { asset = TICK, volume = 0.3, notes = { 1.4 } },
 	good = { asset = TICK, volume = 0.6, notes = { 1, 1.26, 1.5 } },
@@ -19,13 +23,18 @@ local SOUNDS: { [string]: Sound } = {
 	drink = { asset = "rbxassetid://9117645587", volume = 0.7, notes = { 1.1 } },
 	brew = { asset = "rbxassetid://9120311134", volume = 0.8, notes = { 0.9 } },
 	coins = { asset = "rbxassetid://9113760542", volume = 0.6, notes = { 1.5, 1.8 } },
+	quizJingle = { asset = `rbxassetid://{QUIZ_JINGLE}`, volume = 0.6, notes = { 1 } },
 }
 local BIRDS = "rbxassetid://9112802617"
 local NOTE_GAP = 0.11
+local SILENT = "rbxassetid://0"
+-- Longer than the longest sound, the 22-second jingle.
+local MOST_SECONDS = 30
 
 local Sounds = {}
 
 local output: AudioDeviceOutput
+local quizLoop: AudioPlayer? = nil
 
 local function newPlayer(asset: string, volume: number): AudioPlayer
 	local player = Instance.new("AudioPlayer")
@@ -41,7 +50,7 @@ end
 
 function Sounds.play(name: string)
 	local sound = SOUNDS[name]
-	if not sound then
+	if not sound or sound.asset == SILENT then
 		return
 	end
 	for index, speed in sound.notes do
@@ -53,8 +62,18 @@ function Sounds.play(name: string)
 			end)
 			player:Play()
 			-- In case the file never loads and Ended never fires.
-			task.delay(10, player.Destroy, player)
+			task.delay(MOST_SECONDS, player.Destroy, player)
 		end)
+	end
+end
+
+function Sounds.playQuizMusic(isOn: boolean)
+	if quizLoop and quizLoop.IsPlaying ~= isOn then
+		if isOn then
+			quizLoop:Play()
+		else
+			quizLoop:Stop()
+		end
 	end
 end
 
@@ -64,6 +83,10 @@ function Sounds.setUp()
 	local birds = newPlayer(BIRDS, 0.18)
 	birds.Looping = true
 	birds:Play()
+	if QUIZ_LOOP ~= 0 then
+		quizLoop = newPlayer(`rbxassetid://{QUIZ_LOOP}`, 0.35)
+		quizLoop.Looping = true
+	end
 end
 
 return Sounds

@@ -98,3 +98,19 @@ Owner: `games/toxic-or-tasty/src/shared/Tutorial.luau`. Saved with the player.
 | any      | `skipped` | `done`     |
 
 Any other pair is rejected, and nothing leaves `done`. A player can only send `opened` and `skipped`; the server sends the rest.
+
+## Toxic or Tasty: daily quiz
+
+Owner: `games/toxic-or-tasty/src/shared/Quiz.luau`. Each server runs one, in `src/server/Quizzes.luau`.
+
+| State       | Event        | Next state  |
+| ----------- | ------------ | ----------- |
+| `idle`      | `opened`     | `lobby`     |
+| `lobby`     | `nobodyCame` | `idle`      |
+| `lobby`     | `started`    | `asking`    |
+| `asking`    | `closed`     | `revealing` |
+| `revealing` | `asked`      | `asking`    |
+| `revealing` | `finished`   | `results`   |
+| `results`   | `cleared`    | `idle`      |
+
+Any other pair is rejected. Answers only count in `asking`, one for each player and question. The right answer is sent to players only in `revealing`.

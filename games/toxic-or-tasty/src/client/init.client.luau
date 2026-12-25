@@ -14,6 +14,7 @@ local Motion = require(script.Motion)
 local Panel = require(script.Panel)
 local Poses = require(script.Poses)
 local PullBar = require(script.PullBar)
+local QuizPanel = require(script.QuizPanel)
 local Sounds = require(script.Sounds)
 local Ui = require(script.Ui)
 
@@ -21,12 +22,19 @@ local Remotes = ReplicatedStorage.Remotes
 local MOST_RESULTS = 12
 local WHERE = { ground = "in", tree = "up in a tree at", cave = "underground in" }
 local ROLE_NAMES = { none = "No role yet", witch = "Witch", forager = "Forager" }
+local QUIZ_NEWS = {
+	opened = "The mushroom quiz starts soon. Press Quiz to join.",
+	reminder = "One minute until the mushroom quiz. Press Quiz to join.",
+	started = "The mushroom quiz has started. You can still join.",
+}
 local STATION_PAGES = { Merchant = "basket", Cauldron = "basket", Shop = "shop" }
 
 local player = Players.LocalPlayer
 local state: any = nil
 local results: { Panel.Result } = {}
 local clues: { [string]: boolean } = {}
+
+Ui.setUp()
 
 -- Above Roblox's touch controls, so the thumbstick can't take taps meant for a panel.
 local gui = Ui.make(
@@ -41,11 +49,11 @@ local card = Ui.make("Frame", gui, {
 	Position = UDim2.new(1, -136, 0, 8),
 	Size = UDim2.fromOffset(190, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundColor3 = Ui.MOSS,
-	BackgroundTransparency = 0.12,
+	BackgroundColor3 = Ui.WOOD,
 })
 Ui.corner(card, 10)
 Ui.pad(card, 12, 8)
+Ui.skin(card, "board", 3)
 Ui.list(card, 2)
 local coins = Ui.text(card, "Loading", { Name = "Coins", LayoutOrder = 1, Font = Ui.TITLE, TextSize = 20 })
 local stats = Ui.text(card, "", { Name = "Numbers", LayoutOrder = 2, TextSize = 14 })
@@ -60,6 +68,16 @@ switch.Name = "Switch"
 switch.LayoutOrder = 7
 switch.TextSize = 14
 switch.Visible = false
+-- In this card because a sixth menu button would touch the jump button on a phone.
+local quizButton = Ui.button(card, "Quiz", Ui.CREAM, function()
+	if state and state.role ~= "none" then
+		QuizPanel.toggle()
+	end
+end)
+quizButton.Name = "quiz"
+quizButton.LayoutOrder = 8
+quizButton.AutomaticSize = Enum.AutomaticSize.None
+quizButton.Size = UDim2.new(1, 0, 0, 35)
 
 local menu = Ui.make("Frame", gui, {
 	Name = "Menu",
@@ -77,6 +95,7 @@ for order, page in { "basket", "potions", "notebook", "signs", "rides" } do
 			Remotes.Act:FireServer("ride")
 			return
 		end
+		QuizPanel.hide()
 		Panel.toggle(page :: any)
 	end)
 	button.Name = page
@@ -116,11 +135,12 @@ local toast = line("Toast", 1, 18)
 toast.Font = Ui.TITLE
 local message = line("Message", 2, 18)
 for _, label in { toast, message } do
-	label.BackgroundColor3 = Ui.MOSS
-	label.BackgroundTransparency = 0.08
+	label.BackgroundColor3 = Ui.WOOD
+	label.BackgroundTransparency = 0
 	label.TextStrokeTransparency = 1
 	Ui.corner(label, 10)
 	Ui.pad(label, 14, 8)
+	Ui.skin(label, "plank", 2)
 end
 local sense = line("Sense", 3, 16)
 sense.Visible = true
@@ -133,6 +153,9 @@ Motion.setUp()
 Ui.onClick = function()
 	Sounds.play("click")
 end
+QuizPanel.setUp(gui, function()
+	Panel.show("closed")
+end)
 PullBar.setUp(gui)
 Guide.setUp(gui, function()
 	Remotes.Act:FireServer("tutorial", "skipped")
@@ -218,7 +241,7 @@ end)
 Remotes.Notice.OnClientEvent:Connect(function(notice)
 	if notice.kind == "grown" then
 		-- On a phone the announcement would cover the open panel.
-		if Panel.isOpen() then
+		if Panel.isOpen() or QuizPanel.isOpen() then
 			return
 		end
 		Sounds.play(if notice.rarity >= 4 then "rare" else "announce")
@@ -241,12 +264,24 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 	elseif notice.kind == "portal" then
 		Sounds.play("rare")
 		showFor(toast, "Something strange has opened, somewhere in the forest.", Ui.CREAM, 10)
+	elseif notice.kind == "quiz" then
+		QuizPanel.update(notice.view)
+		Sounds.playQuizMusic(QuizPanel.isPlaying())
+		if notice.news == "opened" then
+			Sounds.play("quizJingle")
+		end
+		if QUIZ_NEWS[notice.news] and not notice.view.joined then
+			Sounds.play("announce")
+			showFor(toast, QUIZ_NEWS[notice.news], Ui.AMBER, 10)
+		end
 	elseif notice.kind == "pull" then
+		QuizPanel.hide()
 		Panel.show("closed")
 		PullBar.start(notice.pull, function(seconds)
 			Remotes.Act:FireServer("pull", seconds)
 		end)
 	elseif notice.kind == "stall" then
+		QuizPanel.hide()
 		Panel.openStall(notice)
 	else
 		if notice.kind == "clue" then
@@ -269,6 +304,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local station = prompt:FindFirstAncestorOfClass("Model")
 	local page = station and STATION_PAGES[station.Name]
 	if page then
+		QuizPanel.hide()
 		Panel.show(page :: any)
 	end
 end)
@@ -296,6 +332,9 @@ end
 while true do
 	task.wait(0.2)
 	Panel.refresh()
+	QuizPanel.refresh()
+	quizButton.Text = QuizPanel.label()
+	quizButton.BackgroundColor3 = if QuizPanel.isOn() then Ui.AMBER else Ui.CREAM
 	if state then
 		drawSwitch()
 	end

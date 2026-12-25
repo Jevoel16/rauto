@@ -3,6 +3,7 @@ local Health = require("./Health")
 local Kinds = require("./Kinds")
 local Mushroom = require("./Mushroom")
 local Products = require("./Products")
+local Quiz = require("./Quiz")
 local Rarities = require("./Rarities")
 local Rides = require("./Rides")
 local Roles = require("./Roles")
@@ -44,6 +45,8 @@ export type Profile = {
 	-- Robux purchases already granted, so none is granted twice.
 	receipts: { string },
 	tutorial: Tutorial.Step,
+	-- The UTC day of the last quiz prize, from Quiz.day().
+	quizDay: number,
 }
 
 local Profile = {}
@@ -80,6 +83,7 @@ function Profile.new(): Profile
 		rolls = { free = 0, paid = 0 },
 		receipts = {},
 		tutorial = "find",
+		quizDay = 0,
 	}
 end
 
@@ -314,6 +318,19 @@ function Profile.grant(profile: Profile, product: string, receipt: string, mayRo
 	return with(profile, { potions = potions, receipts = receipts })
 end
 
+-- One quiz prize a day, so changing servers can't pay twice. Returns nil when today's was already given.
+function Profile.claimQuiz(profile: Profile, prize: Quiz.Prize, now: number): Profile?
+	local today = Quiz.day(now)
+	if profile.quizDay >= today then
+		return nil
+	end
+	return with(profile, {
+		coins = math.min(profile.coins + prize.coins, Profile.MAX_COINS),
+		rolls = { free = profile.rolls.free + prize.rolls, paid = profile.rolls.paid },
+		quizDay = today,
+	})
+end
+
 -- Uses a free roll first. Players who may not buy random items can only use free ones.
 function Profile.roll(
 	profile: Profile,
@@ -455,6 +472,8 @@ function Profile.read(raw: any): Profile
 	profile.rolls.paid = number(raw.rolls.paid, math.huge)
 	assert(table.find({ "find", "read", "decide", "done" }, raw.tutorial), "save has an unknown tutorial step")
 	profile.tutorial = raw.tutorial
+	-- Saves from before the quiz don't have it.
+	profile.quizDay = number(raw.quizDay or 0, math.huge)
 	for _, receipt in raw.receipts do
 		assert(type(receipt) == "string", "save has a bad receipt")
 		table.insert(profile.receipts, receipt)

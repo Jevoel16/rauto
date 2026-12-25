@@ -93,6 +93,18 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 - One player can step through. They get 10 minutes alone in one of three worlds, with about 20 mushrooms growing and 12 more basket slots.
 - Portals nobody finds stay, up to 10 at once. They disappear when the holiday ends.
 
+## Daily mushroom quiz
+
+- Every day at 12:00 UTC (8 PM in Manila, 7 or 8 AM in New York), on every server at once. The doors open 5 minutes before, with a message then and one minute before the start.
+- Anyone can join with the Quiz button, also after it started. Questions they missed count as wrong. Players can hide the quiz and come back.
+- 20 questions, 15 seconds each, with four answers. A question closes early once everyone has answered. Then the right answer and a fun fact show for 5 seconds.
+- **Most right answers wins** 500 coins and a free ride roll. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win. Nobody wins with 0 right.
+- Everyone else gets 10 coins for each right answer. Never Robux.
+- One prize per player per UTC day, saved in the profile, so changing servers can't pay twice. Winners are per server. Leaving before the end gives nothing.
+- 8 questions are about photos and 12 are text. Each day takes the next ones in the bank, so none comes back the next day. Until a photo has an ID, its question describes the mushroom instead.
+- The questions are in `src/server/QuizBank.luau` and their sources in `docs/quiz-sources.md`.
+- To try it in Studio, run this in the client's command bar while playing: `game.ReplicatedStorage.Remotes.Act:FireServer("testQuiz")`. It opens the doors for 15 seconds.
+
 ## Poison and potions
 
 - Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one. A second poisoning keeps the worse of the two.
@@ -108,6 +120,8 @@ A cozy storybook: soft rounded shapes, warm afternoon light, waving grass.
 - When a server starts, it builds each design once and sends it to every player. Nothing is uploaded.
 - `src/server/Scenery.luau` then dresses the simple map: real terrain with low hills, water, new trees, lanterns. The map in Studio still looks simple, because this happens when the game runs.
 - **Published games need "Allow Mesh / Image APIs"** in Experience Settings, under Security. Without it the game still works, with the old simple shapes.
+
+- **Panels, buttons and messages match the camp:** plank boards, mossy cards, wood-grain buttons and a small mushroom on the corner. `src/shared/Paint.luau` paints them from numbers and `Ui.skin` lays them on. They need the same setting as the models. Without it they are plain colours.
 
 ## Animations
 
@@ -129,7 +143,7 @@ They are listed in `src/client/Sounds.luau`: Roblox's own tick sound played as s
 
 ## Safe for Roblox's rules
 
-Roblox bans recreational drugs and showing people intoxicated. So: made-up mushrooms only, no real species. Poison means slow, low jumps and a green "Poisoned" tag. No wobbling screen, bright swirling colours or dizziness, and never the words "shroom", "trip" or "high". Potions are fantasy drinks, never alcohol or medicine.
+Roblox bans recreational drugs and showing people intoxicated. So: only made-up mushrooms grow in the game. The quiz is the one place with real species. It asks about names, looks, habitats and fun facts, never whether one can be eaten, and always shows "Never pick or eat a wild mushroom". Species linked to drugs, such as the fly agaric, are left out. Poison means slow, low jumps and a green "Poisoned" tag. No wobbling screen, bright swirling colours or dizziness, and never the words "shroom", "trip" or "high". Potions are fantasy drinks, never alcohol or medicine.
 
 ## Map
 
@@ -168,7 +182,10 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [x] Storybook models, terrain, light and animations
 - [ ] Turn on "Allow Mesh / Image APIs" after publishing
 - [ ] Try it on a cheap phone: the new look is heavier
-- [ ] A daily mushroom quiz for everyone
+- [x] A daily mushroom quiz for everyone
+- [ ] Quiz photos: download, upload with plain names such as `quiz-01`, and put the IDs in `src/server/QuizBank.luau`
+- [ ] Playtest the quiz with two or more players: ties, second place and someone leaving
+- [x] Wood and moss textures for panels and buttons
 - [x] An original "A or B" jingle and a loop for the quiz, in `audio/`
 - [ ] Upload both to Roblox and put their IDs in `src/client/Sounds.luau`
 - [ ] Listen to every sound and adjust the volumes

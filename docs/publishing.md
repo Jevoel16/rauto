@@ -9,7 +9,7 @@ I publish by hand. Claude never does.
 1. Check that the account may publish on the [eligibility page](https://create.roblox.com/settings/eligibility/public-publish).
 2. Open `build/<game>.rbxl` in Studio, then **File > Publish to Roblox**. The first time, create a new experience. After that, choose the same one.
 3. Fill in the content and maturity questionnaire on the Creator Dashboard. A game can't go public without it.
-4. For Toxic or Tasty, open **Experience Settings > Security** and turn on **Allow Mesh / Image APIs**. Without it, players see simple block shapes.
+4. For Toxic or Tasty, open **Experience Settings > Security** and turn on **Allow Mesh / Image APIs**. Without it, players see simple block shapes and plain panels.
 5. Add the icon, thumbnails and description, then set the game to public.
 6. Write the place ID in the game's `brief.md`.
 

@@ -41,3 +41,24 @@
 **Options:** Roblox's model generator, free store models, uploaded meshes, or meshes built while the game runs.
 **Choice:** build them on the server with `EditableMesh` and share them as datamodel content. The shapes are plain numbers, so git shows every change and Lune can test them.
 **Trade-off:** a published game needs "Allow Mesh / Image APIs" turned on, and the finished look only shows while playing. If building fails, the simple parts stay.
+
+## Toxic or Tasty: quiz questions stay on the server
+
+**Problem:** everything in `src/shared` is copied to players' devices, where a cheater could read the quiz answers.
+**Options:** keep the bank in `src/shared` with the other rules, or in `src/server`.
+**Choice:** the rules are shared, the bank is on the server. A player gets one question at a time, and its answer only after it closes. The bank has no Roblox services in it, so Lune can still test it.
+**Trade-off:** the repo is public, so someone could look the answers up there. The prize is small and paid once a day, so that is acceptable.
+
+## Toxic or Tasty: quiz winners per server
+
+**Problem:** many servers run the quiz at the same moment.
+**Options:** one winner across all servers with MemoryStore, or winners on each server.
+**Choice:** each server has its own. Players see the people they beat, and nothing can fail between servers.
+**Trade-off:** a player alone on a server wins with one right answer.
+
+## Toxic or Tasty: panel textures painted in code
+
+**Problem:** panels and buttons were flat colours that didn't match the wooden camp.
+**Options:** upload texture images, or paint them on the player's device with `EditableImage`.
+**Choice:** paint them. It works like the models: numbers in git, tests in Lune, nothing to upload.
+**Trade-off:** it needs the same "Allow Mesh / Image APIs" setting. The texture lies over button text, so it has to stay faint, and a test checks that.

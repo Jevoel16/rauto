@@ -14,6 +14,7 @@ local Profile = require(ReplicatedStorage.Shared.Profile)
 local Portal = require(ReplicatedStorage.Shared.Portal)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Pull = require(ReplicatedStorage.Shared.Pull)
+local Quiz = require(ReplicatedStorage.Shared.Quiz)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Riding = require(ReplicatedStorage.Shared.Riding)
@@ -28,6 +29,7 @@ local Body = require(script.Body)
 local Field = require(script.Field)
 local MeshMaker = require(script.MeshMaker)
 local Portals = require(script.Portals)
+local Quizzes = require(script.Quizzes)
 local Receipts = require(script.Receipts)
 local Saves = require(script.Saves)
 local Scenery = require(script.Scenery)
@@ -466,6 +468,21 @@ function actions.testPortal(_, _, disguise)
 	end
 end
 
+function actions.quizJoin(player)
+	Quizzes.join(player)
+end
+
+function actions.quizAnswer(player, _, number, choice)
+	Quizzes.answer(player, number, choice)
+end
+
+-- Lets me try the quiz in Studio without waiting for the daily one.
+function actions.testQuiz()
+	if RunService:IsStudio() then
+		Quizzes.openTest()
+	end
+end
+
 function actions.chooseRole(player, session, choice)
 	local profile = Profile.chooseRole(session.profile, choice)
 	if profile then
@@ -658,6 +675,7 @@ local function onJoin(player: Player)
 	coins.Name = "Coins"
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
+	Quizzes.send(player)
 	if session.profile.tutorial == "find" and session.profile.role ~= "none" then
 		Field.growNear(Workspace.Map.Camp.Spawn.Position)
 	end
@@ -673,6 +691,7 @@ local function onLeave(player: Player)
 	send(session, "left")
 	sessions[player] = nil
 	Portals.leave(player)
+	Quizzes.leave(player)
 	if pulls[player] then
 		pulls[player].grip.release()
 		pulls[player] = nil
@@ -708,6 +727,28 @@ end, function(player)
 		end
 		publish(player, session)
 	end
+end)
+
+Quizzes.setUp(function(player, placing)
+	local session = playing(player)
+	if not session then
+		return
+	end
+	local prize = Quiz.prize(placing)
+	local profile = Profile.claimQuiz(session.profile, prize, os.time())
+	if not profile then
+		say(player, "You already had today's quiz prize. This one was for fun.", "plain")
+		return
+	end
+	session.profile = profile
+	if placing.isWinner then
+		Body.pose(player, "cheer")
+		say(player, `You won the quiz! +{prize.coins} coins and a free ride roll.`, "good", "coins")
+	elseif prize.coins > 0 then
+		say(player, `{placing.correct} right: +{prize.coins} coins.`, "good", "coins")
+	end
+	publish(player, session)
+	task.spawn(Saves.autosave, player.UserId, profile)
 end)
 
 Receipts.setUp(function(userId)
@@ -770,6 +811,7 @@ while true do
 	end
 	Field.tick()
 	Portals.tick()
+	Quizzes.tick()
 	for player, held in table.clone(pulls) do
 		if os.clock() - held.startedAt > Pull.LIMIT + Pull.LAG then
 			pulls[player] = nil
