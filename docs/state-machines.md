@@ -15,9 +15,9 @@ Owner: `games/lantern-hill/src/shared/Session.luau`. The server keeps one sessio
 
 Any other pair is rejected. A full server also sends `loadFailed`, because the player never gets a plot.
 
-## Toxic or Tasty: mushroom
+## Don't Eat That!: mushroom
 
-Owner: `games/toxic-or-tasty/src/shared/Mushroom.luau`
+Owner: `games/dont-eat-that/src/shared/Mushroom.luau`
 
 | State     | Event      | Next state |
 | --------- | ---------- | ---------- |
@@ -28,9 +28,9 @@ Owner: `games/toxic-or-tasty/src/shared/Mushroom.luau`
 
 `used` covers eating, selling and brewing. Any other pair is rejected, so two players can't pick the same mushroom and nobody can use one twice.
 
-## Toxic or Tasty: health
+## Don't Eat That!: health
 
-Owner: `games/toxic-or-tasty/src/shared/Health.luau`. Strength and time left exist only while poisoned.
+Owner: `games/dont-eat-that/src/shared/Health.luau`. Strength and time left exist only while poisoned.
 
 | State      | Event    | Next state                                                    |
 | ---------- | -------- | ------------------------------------------------------------- |
