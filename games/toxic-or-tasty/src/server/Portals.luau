@@ -140,8 +140,17 @@ end
 -- Moves someone on a trip to its start, also after they respawn.
 function Portals.place(player: Player)
 	local trip = Portals.tripOf(player)
-	if trip and player.Character then
-		player.Character:PivotTo(trip.world:GetPivot() + Vector3.new(0, 5, 0))
+	if not trip then
+		return
+	end
+	local start = trip.world:GetPivot()
+	-- The world is far away, so its ground has to load before anyone stands on it.
+	pcall(function()
+		player:RequestStreamAroundAsync(start.Position, 5)
+	end)
+	-- The player can leave or die while it loads.
+	if player.Character and Portals.tripOf(player) == trip then
+		player.Character:PivotTo(start + Vector3.new(0, 5, 0))
 	end
 end
 

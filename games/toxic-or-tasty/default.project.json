@@ -80,7 +80,9 @@
     },
     "Workspace": {
       "$properties": {
-        "StreamingEnabled": false
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 192,
+        "StreamingTargetRadius": 512
       },
       "Map": {
         "$path": "map.rbxm"

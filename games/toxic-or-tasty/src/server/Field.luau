@@ -8,9 +8,10 @@ local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 
-local MOST = 12
-local GROW_EVERY = 15
-local WITHER_AFTER = 150
+local MOST = 30
+local GROW_EVERY = 10
+-- Long enough to cross the whole forest on foot.
+local WITHER_AFTER = 300
 local PICK_DISTANCE = 16
 local CHANGE_WARNINGS_AFTER = 900
 local WORLD_MOST = 20
@@ -28,7 +29,7 @@ local folder = Instance.new("Folder")
 local growAt, changeAt, worldGrowAt = 0, 0, 0
 local openWorlds: { { BasePart } } = {}
 
-local onGrown: (rarity: number, zone: string) -> ()
+local onGrown: (rarity: number, zone: string, place: string) -> ()
 local onPicked: (Player, Mushroom.Mushroom) -> boolean
 local onChanged: () -> ()
 
@@ -101,6 +102,8 @@ local function growAtSpot(spot: BasePart)
 		light.Parent = model.PrimaryPart
 	end
 
+	-- Always sent to every player, so a good nose works past the streaming distance.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	growing[spot] = entry
 	model.Parent = folder
 end
@@ -109,7 +112,8 @@ local function grow()
 	local spot, zone = freeSpot()
 	if spot then
 		growAtSpot(spot)
-		onGrown(growing[spot].mushroom.rarity, zone)
+		-- Set in the map: "tree", "cave" or nothing for open ground.
+		onGrown(growing[spot].mushroom.rarity, zone, spot:GetAttribute("Place") or "ground")
 	end
 end
 

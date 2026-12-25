@@ -468,8 +468,8 @@ local function onPicked(player: Player, mushroom: Mushroom.Mushroom): boolean
 	return true
 end
 
-local function onGrown(rarity: number, zone: string)
-	Remotes.Notice:FireAllClients({ kind = "grown", rarity = rarity, zone = zone })
+local function onGrown(rarity: number, zone: string, place: string)
+	Remotes.Notice:FireAllClients({ kind = "grown", rarity = rarity, zone = zone, place = place })
 end
 
 local function onChanged()
@@ -589,6 +589,9 @@ end, function(player)
 	local session = playing(player)
 	if session then
 		say(player, "The stones let you go. You're back in the forest.", "plain")
+		pcall(function()
+			player:RequestStreamAroundAsync(Workspace.Map.Camp.Spawn.Position, 5)
+		end)
 		if player.Character then
 			player.Character:PivotTo(Workspace.Map.Camp.Spawn.CFrame + Vector3.new(0, 5, 0))
 		end

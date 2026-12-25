@@ -12,6 +12,7 @@ local Ui = require(script.Ui)
 
 local Remotes = ReplicatedStorage.Remotes
 local MOST_RESULTS = 12
+local WHERE = { ground = "in", tree = "up in a tree at", cave = "underground in" }
 local ROLE_NAMES = { none = "No role yet", witch = "Witch", forager = "Forager" }
 local STATION_PAGES = { Merchant = "basket", Cauldron = "basket", Shop = "shop" }
 
@@ -177,7 +178,12 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		end
 		local name = Rarities[notice.rarity].name
 		local article = if string.match(name, "^[EU]") then "An" else "A"
-		showFor(toast, `{article} {name} mushroom grew in {notice.zone}`, Colors.rarities[notice.rarity], 7)
+		showFor(
+			toast,
+			`{article} {name} mushroom grew {WHERE[notice.place]} {notice.zone}`,
+			Colors.rarities[notice.rarity],
+			7
+		)
 	elseif notice.kind == "changed" then
 		results = {}
 		showFor(toast, "The warning signs have changed. What you already picked keeps its old signs.", Ui.TOXIC, 10)

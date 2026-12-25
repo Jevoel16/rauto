@@ -101,17 +101,27 @@ Roblox bans recreational drugs and showing people intoxicated. So: made-up mushr
 
 ## Map
 
+The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on foot and 30 to 50 seconds on a ride.
+
+- **Near camp:** Mossy Hollow, Old Mill, Foggy Marsh, Pine Ridge, Stone Arch. New players find mushrooms here within seconds.
+- **Farther out:** Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
+- **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones need a better tier.
+- **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp.
+- Up to 30 mushrooms grow at once, a new one every 10 seconds. Each stays for 5 minutes.
+
 Everything goes in `Workspace.Map`:
 
 ```
-Camp/        Spawn, Merchant, Cauldron, Shop
-Ground/  Landmarks/  Trees/  Undergrowth/
-Zones/       MossyHollow, OldMill, FoggyMarsh, PineRidge, StoneArch
+Camp/          Spawn, Merchant, Cauldron, Shop, Leaderboards
+Ground/  Landmarks/  Trees/  FarTrees/  Undergrowth/  FarUndergrowth/
+PortalSpots/   small parts where a portal can open
+Worlds/        the three portal worlds, copied for each trip
+Zones/
   <Zone>/
-    Spots/   at least 8 small parts, where a mushroom can grow
+    Spots/     small parts where a mushroom can grow
 ```
 
-An announcement names the rarity and the zone, never the exact spot.
+A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An announcement names the rarity, the zone and whether to look up or down, never the exact spot. The map streams in around each player, so phones don't load all of it.
 
 ## To do
 
