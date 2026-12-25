@@ -72,11 +72,24 @@ Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Pois
 ## Rides
 
 - A level 10 Witch gets a Plain Broom that flies, with a capped speed and height. A level 10 Forager gets a Plain Truffle Boar: faster, on the ground, and it smells mushrooms farther away.
-- Better tiers come from the Ride Wheel in the middle of camp: Sturdy 50%, Swift 30%, Grand 14%, Royal 5%, Starlit 1%. Won rides work in any role.
-- Winning a tier you already have, or a lower one, gives coins instead, so a spin is never worth nothing.
-- You can only spin at the wheel, one player at a time, and everyone nearby sees it turn. Each slice is as wide as its odds. The prize is saved before the wheel turns, so leaving halfway loses nothing.
+- Better rides come from the Ride Wheel in the middle of camp. A spin wins a chest, and the chest opens with one ride. Won rides work in any role.
+
+| Chest   | Chance  | Rides inside | Extra stats while riding                    | Coins for a repeat |
+| ------- | ------- | ------------ | ------------------------------------------- | ------------------ |
+| Wooden  | 60%     | 4            | none                                        | 100                |
+| Mossy   | 25%     | 5            | none                                        | 250                |
+| Silver  | 10.9%   | 6            | +1 basket                                   | 800                |
+| Golden  | 3.5%    | 7            | +2 basket, +10% coins                       | 3,000              |
+| Crystal | 0.55%   | 8            | +3 basket, +20% coins, 15% weaker poison    | 15,000             |
+| Starlit | 0.0499% | 9            | +4 basket, +30% coins, 30% weaker poison    | 100,000            |
+| Mythic  | 0.0001% | 10           | +5 basket, +40% coins, 45% weaker poison    | 1,000,000          |
+
+- Every ride also has a rarity and its own chance inside its chest. Speed, and height or smell, grow with each chest.
+- A ride that isn't won yet shows only its silhouette, rarity and exact chance. Its name and colours appear when it is won.
+- **Spinning** works like opening a case: a strip of chests slides past a marker, then a strip of the rides inside. The passing cards are drawn with the real odds, so the strip never fakes a near miss.
+- You can only spin at the wheel. Everyone can spin at once, and the wheel in camp shows the first player's spin. The prize is saved before anything moves, so leaving halfway loses nothing.
 - A spin costs Robux, or is free for every 25 potions brewed and good mushrooms eaten.
-- Speeds, heights and odds are in `src/shared/Rides.luau`. A test checks that the real odds match the ones on screen.
+- Chests, names, colours and odds are in `src/shared/Chests.luau`, stats in `src/shared/Rides.luau`, and shapes in `src/shared/RideParts.luau`. A test checks that the real odds match the ones on screen.
 - **Rules from Roblox:** the odds are shown above the buy button. Players in countries that ban paid random items can't buy spins, but still get free ones.
 
 ## Market potions
@@ -152,7 +165,7 @@ The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on
 
 - **Near camp:** Thimble Dell, Old Mill, Foggy Marsh, Owl Hill, Stone Arch. New players find mushrooms here within seconds.
 - **Farther out:** Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
-- **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones need a better tier.
+- **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones need a broom from a chest.
 - **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp.
 - Up to 30 mushrooms grow at once, a new one every 10 seconds. Each stays for 5 minutes.
 
@@ -177,7 +190,7 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [x] Playtest alone, on a computer and a phone screen
 - [ ] Playtest with two players: giving, selling and the potion cure
 - [ ] Playtest saving, which needs a published place
-- [x] Leaderboards, market potions, rides, the Ride Wheel and holiday portals
+- [x] Leaderboards, market potions, rides, the Ride Wheel with chests, and holiday portals
 - [ ] Playtest real purchases, which need a published place and product IDs
 - [x] Sounds, the careful pull and the guide for new players
 - [x] Storybook models, terrain, light and animations

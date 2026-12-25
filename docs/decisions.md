@@ -62,3 +62,10 @@
 **Options:** upload texture images, or paint them on the player's device with `EditableImage`.
 **Choice:** paint them. It works like the models: numbers in git, tests in Lune, nothing to upload.
 **Trade-off:** it needs the same "Allow Mesh / Image APIs" setting. The texture lies over button text, so it has to stay faint, and a test checks that.
+
+## Toxic or Tasty: rides that stay a mystery
+
+**Problem:** the rides in a chest should be a surprise, but Roblox wants every outcome and its odds shown before a paid spin.
+**Options:** show names and pictures, or show each ride as a silhouette with its rarity and exact chance.
+**Choice:** the silhouette. Every ride is listed with its real chance, down to 0.000002%, and nothing is rounded.
+**Trade-off:** Roblox's page on paid random items doesn't mention unnamed prizes. Check it again before turning on paid spins. Showing the names is a small change in `Panel.luau`.
