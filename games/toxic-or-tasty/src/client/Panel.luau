@@ -13,18 +13,17 @@ local Passes = require(ReplicatedStorage.Shared.Passes)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
-local RideParts = require(ReplicatedStorage.Shared.RideParts)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
+local Chest = require(script.Parent.Chest)
+local Pictures = require(script.Parent.Pictures)
 local Ui = require(script.Parent.Ui)
-local Wheel = require(script.Parent.Wheel)
 
 local Act = ReplicatedStorage.Remotes.Act
 local PER_SHEET = 12
-local SHADOW = Color3.fromRGB(164, 176, 140)
 local RIDE_COUNT = 0
 for _, chest in Chests do
 	RIDE_COUNT += #chest.rides
@@ -452,24 +451,7 @@ local function addRideCard(parent: Frame, order: number, chest: number, look: Ch
 		BackgroundTransparency = 1,
 	})
 	Ui.list(card, 2)
-	local view = Ui.make("ViewportFrame", card, {
-		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 84),
-		BackgroundColor3 = if isWon then Ui.MOSS else SHADOW,
-		Ambient = Color3.fromRGB(170, 170, 170),
-		LightColor = Color3.fromRGB(255, 246, 226),
-		LightDirection = Vector3.new(-1, -1.5, -1),
-	})
-	Ui.corner(view, 6)
-	local model = RideParts.build(Rides.find(look.name) :: Rides.Ride)
-	if not isWon then
-		Wheel.hide(model)
-	end
-	model.Parent = view
-	view.CurrentCamera = Ui.make("Camera", view, {
-		FieldOfView = 30,
-		CFrame = CFrame.lookAt(Vector3.new(-15, 3.5, -10), Vector3.new(0, -1, 0.4)),
-	})
+	Pictures.ride(card, Rides.find(look.name) :: Rides.Ride, isWon, 84)
 	Ui.text(card, Rarities[look.rarity].name, {
 		LayoutOrder = 2,
 		TextSize = 14,
@@ -481,54 +463,100 @@ local function addRideCard(parent: Frame, order: number, chest: number, look: Ch
 	end
 end
 
+local function look(chest: number)
+	openChest = chest
+	content.CanvasPosition = Vector2.zero
+	Panel.draw(latest, latestResults)
+end
+
+-- A chest to tap, with its chance under it.
+local function addChestTile(parent: Frame, index: number, won: number)
+	local chest = Chests[index]
+	local tile = Ui.make("TextButton", parent, {
+		Name = chest.name,
+		LayoutOrder = index,
+		Size = UDim2.fromOffset(94, 122),
+		BackgroundColor3 = Ui.WOOD,
+		AutoButtonColor = true,
+		Text = "",
+	})
+	Ui.corner(tile, 8)
+	Ui.make("UIStroke", tile, {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Chest.color(index),
+		Thickness = 2,
+	})
+	Pictures.chest(tile, index, 62)
+	for line, text in { chest.name, Rides.chestChance(index), `{won} of {#chest.rides}` } do
+		Ui.text(tile, text, {
+			Position = UDim2.fromOffset(0, 46 + line * 18),
+			Size = UDim2.new(1, 0, 0, 18),
+			TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextColor3 = if line == 1 then Chest.color(index) elseif line == 2 then Ui.CREAM else Ui.MUTED,
+		})
+	end
+	tile.Activated:Connect(function()
+		Ui.onClick()
+		look(index)
+	end)
+end
+
+local function drawChest(state: any)
+	local chest = Chests[openChest]
+	local card = row(1)
+	local back = Ui.button(card, "Back to the chests", Ui.CREAM, function()
+		look(0)
+	end)
+	back.LayoutOrder = 1
+	Ui.text(card, `{chest.name} Chest   {Rides.chestChance(openChest)}`, {
+		LayoutOrder = 2,
+		TextSize = 20,
+		TextColor3 = Chest.color(openChest),
+	})
+	Ui.text(
+		card,
+		`One ride comes out. The chance under each is for one spin. A repeat gives {chest.coins} coins instead.`,
+		{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
+	)
+	local grid = strip(card, 4)
+	for order, ride in chest.rides do
+		addRideCard(grid, order, openChest, ride, table.find(state.rides, ride.name) ~= nil)
+	end
+end
+
 local function drawWheel(state: any)
+	if openChest > 0 then
+		drawChest(state)
+		return
+	end
 	local total = countSpins(state)
 	local spins = row(1)
-	Ui.text(spins, `Spins: {total}`, { LayoutOrder = 1, TextSize = 18 })
-	Ui.text(
-		spins,
-		`Win a chest, and it opens with one ride inside. You get a free spin for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten.`,
-		{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
-	)
-	local spin = Ui.button(spins, "Spin", if total > 0 then Ui.AMBER else Ui.MUTED, function()
+	local spin = Ui.button(spins, `Spin  ({total} left)`, if total > 0 then Ui.AMBER else Ui.MUTED, function()
 		Act:FireServer("roll")
 	end)
-	spin.LayoutOrder = 3
+	spin.LayoutOrder = 1
 
 	-- Above the buy button: Roblox requires the odds to be seen before paying.
+	local chests = row(2)
+	Ui.text(chests, "Tap a chest to see its rides and odds", { LayoutOrder = 1 })
+	local grid = strip(chests, 2)
 	for index, chest in Chests do
-		local card = row(index + 1)
 		local won = 0
-		for _, look in chest.rides do
-			if table.find(state.rides, look.name) then
+		for _, ride in chest.rides do
+			if table.find(state.rides, ride.name) then
 				won += 1
 			end
 		end
-		Ui.text(card, `{chest.name} Chest   {Rides.chestChance(index)}`, {
-			LayoutOrder = 1,
-			TextSize = 18,
-			TextColor3 = Color3.fromRGB(table.unpack(chest.color)),
-		})
-		Ui.text(card, `{won} of {#chest.rides} rides won. A repeat gives {chest.coins} coins.`, {
-			LayoutOrder = 2,
-			TextColor3 = Ui.MUTED,
-		})
-		local isOpen = openChest == index
-		local button = Ui.button(card, if isOpen then "Hide rides" else "See rides and odds", Ui.CREAM, function()
-			openChest = if isOpen then 0 else index
-			Panel.draw(latest, latestResults)
-		end)
-		button.LayoutOrder = 3
-		if isOpen then
-			Ui.text(card, "The chance of each ride from one spin:", { LayoutOrder = 4, TextSize = 14 })
-			local grid = strip(card, 5)
-			for order, look in chest.rides do
-				addRideCard(grid, order, index, look, table.find(state.rides, look.name) ~= nil)
-			end
-		end
+		addChestTile(grid, index, won)
 	end
+	Ui.text(
+		chests,
+		`You get a free spin for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten.`,
+		{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
+	)
 	if state.mayBuyRolls and isSold("rideRoll") then
-		addPurchase(row(#Chests + 2), 1, "rideRoll")
+		addPurchase(row(3), 1, "rideRoll")
 	end
 end
 
@@ -726,6 +754,7 @@ function Panel.show(newPage: Page)
 		Ui.pop(frame, 0.92)
 	end
 	page = newPage
+	openChest = 0
 	if newPage == "basket" and latest and latest.tutorial == "read" and #latest.basket > 0 then
 		Act:FireServer("tutorial", "opened")
 	end

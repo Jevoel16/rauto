@@ -8,7 +8,7 @@ local GLOW_CHEST = 6
 
 local RideModel = {}
 
--- A joint each player's screen can swing, for legs that run.
+-- A joint each player's screen can move, so legs run and wings flap.
 local function addSwing(part: BasePart, root: BasePart)
 	local swing = Instance.new("Weld")
 	swing.Name = "Swing"
@@ -37,14 +37,7 @@ function RideModel.add(character: Model, ride: Rides.Ride)
 		local part = child :: BasePart
 		part.CFrame = root.CFrame * part.CFrame
 		part.Massless = true
-		if part.Name == "Leg" then
-			addSwing(part, root)
-		else
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = root
-			weld.Part1 = part
-			weld.Parent = part
-		end
+		addSwing(part, root)
 		part.Anchored = false
 	end
 	local middle = model:FindFirstChild("Brush") or model:FindFirstChild("Body")

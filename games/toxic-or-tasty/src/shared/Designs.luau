@@ -259,6 +259,40 @@ local function bristles(): Shapes.Mesh
 	end)
 end
 
+-- A soft body along Z, through a list of { z, height, half width, half height } from back to front.
+-- It comes out 1 stud big on every side, so its size is set where it is used.
+local function loft(keys: { { number } }, sides: number, paint: Paint): Shapes.Mesh
+	local steps = (#keys - 1) * 3
+	local mesh = Shapes.surface(steps, sides, function(ring, angle)
+		local spot = ring * (#keys - 1)
+		local index = math.min(math.floor(spot), #keys - 2)
+		local t = spot - index
+		local before, from = keys[math.max(index, 1)], keys[index + 1]
+		local to, after = keys[index + 2], keys[math.min(index + 3, #keys)]
+		local now = {}
+		for part = 1, 4 do
+			-- A curve through every key, instead of straight lines between them.
+			local a, b, c, d = before[part], from[part], to[part], after[part]
+			now[part] = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+		end
+		return math.cos(angle) * math.max(now[3], 0.01), now[1], math.sin(angle) * math.max(now[4], 0.01) - now[2]
+	end, paint)
+	mesh = Shapes.move(mesh, { 0, 0, 0 }, math.pi / 2)
+	local middle, size = Shapes.bounds(mesh)
+	for _, point in mesh.points do
+		for axis = 1, 3 do
+			point[axis] = (point[axis] - middle[axis]) / size[axis]
+		end
+	end
+	return mesh
+end
+
+-- Dark along the back and lighter below, with a few streaks like brushed fur.
+local function fur(y: number, _: number, angle: number): Shapes.Color
+	local streak = math.sin(angle * 11 + y * 5) * 0.12
+	return Shapes.mix(SHADE, WHITE, 0.62 + math.sin(angle) * 0.42 + streak)
+end
+
 -- The face of the prize wheel. Every slice is exactly as wide as its odds.
 local function wheelFace(): Shapes.Mesh
 	local slices = {}
@@ -495,6 +529,50 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 			{ -0.3, -0.08, 0, 0.21, 0.2, 33 },
 			{ 0.05, -0.1, 0.22, 0.22, 0.18, 34 },
 		})
+	end,
+	boarBody = function()
+		return loft({
+			{ 2.35, 0.2, 0.01, 0.01 },
+			{ 2.2, 0.18, 0.55, 0.6 },
+			{ 1.6, 0.1, 1.06, 1.1 },
+			{ 0.6, -0.05, 1.2, 1.18 },
+			{ -0.5, 0.08, 1.3, 1.36 },
+			{ -1.4, 0.3, 1.2, 1.4 },
+			{ -2.1, 0.24, 0.9, 1.1 },
+			{ -2.65, 0.12, 0.5, 0.7 },
+			{ -2.75, 0.12, 0.01, 0.01 },
+		}, 18, fur)
+	end,
+	boarHead = function()
+		return loft({
+			{ 0.95, 0.1, 0.01, 0.01 },
+			{ 0.8, 0.1, 0.72, 0.75 },
+			{ 0.2, 0.1, 1, 0.96 },
+			{ -0.4, 0, 0.86, 0.8 },
+			{ -0.95, -0.16, 0.56, 0.54 },
+			{ -1.5, -0.24, 0.45, 0.41 },
+			{ -1.66, -0.24, 0.42, 0.38 },
+			{ -1.7, -0.24, 0.01, 0.01 },
+		}, 16, fur)
+	end,
+	boarLeg = function()
+		return Shapes.tube(
+			{
+				{ 0, 0.5, 0, 0.02 },
+				{ 0, 0.46, 0, 0.36 },
+				{ 0, 0.25, 0.04, 0.46 },
+				{ 0, 0.02, 0.08, 0.32 },
+				{ 0, -0.2, 0, 0.23 },
+				{ 0, -0.31, -0.02, 0.25 },
+				{ 0, -0.32, -0.04, 0.3 },
+				{ 0, -0.5, -0.08, 0.34 },
+				{ 0, -0.5, -0.08, 0.02 },
+			},
+			12,
+			function(y)
+				return if y < -0.31 then { 0.24, 0.19, 0.18 } else Shapes.mix(SHADE, WHITE, y + 0.6)
+			end
+		)
 	end,
 	star = star,
 	ring = hoop,

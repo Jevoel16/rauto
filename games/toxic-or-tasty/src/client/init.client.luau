@@ -10,6 +10,7 @@ local Rides = require(ReplicatedStorage.Shared.Rides)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 
 local Flight = require(script.Flight)
+local CaseStrip = require(script.CaseStrip)
 local Guide = require(script.Guide)
 local Motion = require(script.Motion)
 local Panel = require(script.Panel)
@@ -148,6 +149,7 @@ local sense = line("Sense", 3, 16)
 sense.Visible = true
 
 Panel.setUp(gui)
+CaseStrip.setUp(gui)
 Flight.setUp()
 Sounds.setUp()
 Poses.setUp()
@@ -284,14 +286,16 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		end)
 	elseif notice.kind == "spin" then
 		if notice.userId == player.UserId then
-			-- Out of the way, so the wheel can be seen.
 			Panel.show("closed")
 		end
 		local ride = Rides.find(notice.ride)
 		if ride then
 			local isMine = notice.userId == player.UserId
 			local isKnown = isMine or (state ~= nil and table.find(state.rides, ride.name) ~= nil)
-			Wheel.spin(notice.landing, ride.chest, ride, isKnown)
+			if isMine then
+				task.spawn(CaseStrip.play, ride, if state then state.rides else {})
+			end
+			task.spawn(Wheel.spin, notice.landing, ride, isKnown)
 		end
 	elseif notice.kind == "stall" then
 		QuizPanel.hide()

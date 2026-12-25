@@ -54,6 +54,8 @@ type PlayerSession = {
 	ride: Rides.Ride?,
 	rollPolicy: Receipts.RollPolicy,
 	lastAction: number,
+	-- One case at a time.
+	spinsAgainAt: number,
 	-- The notebook the client already has. It is big, so it is only sent when it changes.
 	sentNotebook: { [string]: Profile.Entry }?,
 }
@@ -447,16 +449,12 @@ function actions.ride(player, session, name)
 	end
 end
 
--- When the wheel is free again. Only one player can spin at a time.
-local wheelFreeAt = 0
-
 function actions.roll(player, session): boolean?
 	if not near(player, "Wheel") then
 		say(player, "Go to the wheel in the middle of camp to spin.", "plain")
 		return nil
 	end
-	if os.clock() < wheelFreeAt then
-		say(player, "Someone is spinning. Wait for the chest to close.", "plain")
+	if os.clock() < session.spinsAgainAt then
 		return nil
 	end
 	local profile, ride, isNew = Profile.roll(session.profile, session.rollPolicy == "allowed", roll)
@@ -468,7 +466,7 @@ function actions.roll(player, session): boolean?
 	session.profile = profile
 	task.spawn(Saves.autosave, player.UserId, profile)
 	local opensIn = Rides.SPIN_SECONDS + Rides.OPEN_SECONDS
-	wheelFreeAt = os.clock() + opensIn + 2.5
+	session.spinsAgainAt = os.clock() + opensIn + 1
 	Remotes.Notice:FireAllClients({
 		kind = "spin",
 		userId = player.UserId,
@@ -690,6 +688,7 @@ local function onJoin(player: Player)
 		riding = "walking",
 		rollPolicy = "unknown",
 		lastAction = 0,
+		spinsAgainAt = 0,
 		sentNotebook = nil,
 	}
 	sessions[player] = session

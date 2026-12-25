@@ -29,8 +29,9 @@ local Rides = {}
 Rides.LEVEL = 10
 Rides.KINDS = { "broom", "boar" } :: { Type }
 Rides.ROLES = { broom = "witch", boar = "forager" }
-Rides.SPIN_SECONDS = 4
-Rides.OPEN_SECONDS = 2
+-- The strip of chests, then the strip of rides.
+Rides.SPIN_SECONDS = 4.6
+Rides.OPEN_SECONDS = 4.4
 
 local function plain(name: string, kind: Type, speed: number, body: { number }): Ride
 	return {
