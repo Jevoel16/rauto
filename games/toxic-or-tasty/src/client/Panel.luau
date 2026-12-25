@@ -666,7 +666,7 @@ local function drawChoices()
 	Ui.text(
 		content,
 		`Both roles can eat, sell and brew. Reach level {Roles.SWITCH_LEVEL} to unlock the other role. `
-			.. "Each role keeps its own level and stats, so you never lose them.",
+			.. "Each role keeps its own level and stats while you play the other.",
 		{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
 	)
 end

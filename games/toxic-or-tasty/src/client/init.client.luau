@@ -153,7 +153,13 @@ local function chooseItem(id: string)
 end
 Hotbar.setUp(gui, chooseItem)
 for _, name in { "Panel", "Quiz", "CaseStrip" } do
-	gui[name]:GetPropertyChangedSignal("Visible"):Connect(holdOpenItem)
+	gui[name]:GetPropertyChangedSignal("Visible"):Connect(function()
+		-- An announcement from before would cover the page that just opened.
+		if gui[name].Visible then
+			toast.Visible = false
+		end
+		holdOpenItem()
+	end)
 end
 
 -- E also picks, spins and buys, so it only opens the stats when there is nothing to use nearby.
