@@ -135,9 +135,15 @@ local function holdOpenItem()
 	Panel.fit(isSmall)
 	Guide.cover(isCovered)
 	local side = MapPanel.fit(isSmall)
-	MapPanel.showMini(state ~= nil and state.role ~= "none" and not CaseStrip.isOpen() and not isCovered)
+	-- Portal worlds aren't on the map.
+	local isAway = state ~= nil and state.tripSeconds ~= nil
+	MapPanel.showMini(state ~= nil and state.role ~= "none" and not isAway and not CaseStrip.isOpen() and not isCovered)
 	-- Under the small map, or beside it on a phone, where the right thumb needs the space below.
-	card.Position = if isSmall then UDim2.new(1, -side - 20, 0, 8) else UDim2.new(1, -12, 0, side + 16)
+	if isAway then
+		card.Position = UDim2.new(1, -12, 0, 8)
+	else
+		card.Position = if isSmall then UDim2.new(1, -side - 20, 0, 8) else UDim2.new(1, -12, 0, side + 16)
+	end
 	if isCovered then
 		toast.Visible = false
 	end

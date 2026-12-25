@@ -55,13 +55,13 @@ local up: InputAction
 local down: InputAction
 local pad: Frame
 
--- Two round buttons under the right thumb. The lower one covers Roblox's jump button.
+-- Two round buttons under the right thumb, small enough to stay clear of the map on a phone. The lower one covers Roblox's jump button.
 local function addPad(gui: ScreenGui)
 	pad = Ui.make("Frame", gui, {
 		Name = "FlyButtons",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -20, 1, -16),
-		Size = UDim2.fromOffset(84, 176),
+		Position = UDim2.new(1, -20, 1, -20),
+		Size = UDim2.fromOffset(78, 162),
 		BackgroundTransparency = 1,
 		Visible = false,
 		ZIndex = 3,
@@ -69,8 +69,8 @@ local function addPad(gui: ScreenGui)
 	for index, choice in { { name = "Up", action = up }, { name = "Down", action = down } } do
 		local button = Ui.make("TextButton", pad, {
 			Name = choice.name,
-			Position = UDim2.fromOffset(0, (index - 1) * 92),
-			Size = UDim2.fromOffset(84, 84),
+			Position = UDim2.fromOffset(0, (index - 1) * 84),
+			Size = UDim2.fromOffset(78, 78),
 			BackgroundColor3 = Ui.WOOD,
 			BackgroundTransparency = 0.15,
 			Font = Ui.BODY,
@@ -78,7 +78,7 @@ local function addPad(gui: ScreenGui)
 			TextColor3 = Ui.CREAM,
 			Text = choice.name,
 		})
-		Ui.corner(button, 42)
+		Ui.corner(button, 39)
 		Ui.make("UIStroke", button, {
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Color = Ui.AMBER,

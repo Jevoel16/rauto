@@ -264,7 +264,7 @@ end
 
 -- Sizes both maps for the screen. Returns how wide the small one is.
 function MapPanel.fit(isSmall: boolean): number
-	local side = if isSmall then 88 else 140
+	local side = if isSmall then 80 else 140
 	mini.Size = UDim2.fromOffset(side, side)
 	for _, label in miniLabels do
 		label.Visible = not isSmall
