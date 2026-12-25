@@ -9,6 +9,8 @@ local Field = require(script.Parent.Field)
 local PortalModel = require(script.Parent.PortalModel)
 
 local ENTER_DISTANCE = 14
+-- Left of the start and a little ahead, clear of the trees in every world.
+local WAY_BACK = CFrame.new(-9, 0, -3)
 
 type Entry = {
 	status: Portal.Status,
@@ -83,6 +85,30 @@ local function closeWorld(trip: Trip)
 	usedSlots[trip.slot] = nil
 end
 
+local function finish(entry: Entry, isDead: boolean?)
+	local trip = entry.trip :: Trip
+	send(entry, "finished")
+	-- Camp may have to load first. The main loop can't wait for that, and the player still needs a floor.
+	task.spawn(function()
+		if trip.player.Parent and not isDead then
+			onReturned(trip.player)
+		end
+		closeWorld(trip)
+	end)
+end
+
+-- An old well by the start, for players who are done before the time is up.
+local function addWayBack(entry: Entry, trip: Trip)
+	local well, prompt = PortalModel.build("well", trip.world:GetPivot() * WAY_BACK)
+	prompt.ActionText = "Go back to camp"
+	prompt.Triggered:Connect(function(player)
+		if player == trip.player and entry.status == "occupied" then
+			finish(entry)
+		end
+	end)
+	well.Parent = trip.world
+end
+
 local function enter(player: Player, entry: Entry)
 	local character = player.Character
 	if not character or Portals.tripOf(player) then
@@ -97,6 +123,7 @@ local function enter(player: Player, entry: Entry)
 	send(entry, "entered")
 	local trip = openWorld(player)
 	entry.trip = trip
+	addWayBack(entry, trip)
 	Portals.place(player)
 end
 
@@ -157,18 +184,6 @@ function Portals.open(wanted: PortalModel.Disguise?)
 	end)
 	entry.model.Parent = Workspace
 	onOpened()
-end
-
-local function finish(entry: Entry, isDead: boolean?)
-	local trip = entry.trip :: Trip
-	send(entry, "finished")
-	-- Camp may have to load first. The main loop can't wait for that, and the player still needs a floor.
-	task.spawn(function()
-		if trip.player.Parent and not isDead then
-			onReturned(trip.player)
-		end
-		closeWorld(trip)
-	end)
 end
 
 -- A dead player respawns in camp on their own, so they aren't moved or told about it.

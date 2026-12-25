@@ -130,7 +130,7 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 
 - On the days in `src/shared/Holidays.luau`, a portal opens 10 minutes after the server starts, then every 30 minutes.
 - Everyone hears that something strange has opened, but not where. It never glows, and it looks like something ordinary: a tree with a small door that matches the trees around it, an old well, a hollow log, a burrow, or a crack in a cave wall.
-- One player can step through. They get 10 minutes alone in one of three worlds, with about 20 mushrooms growing and 12 more basket slots.
+- One player can step through. They get 10 minutes alone in one of three worlds, with about 20 mushrooms growing and 12 more basket slots. An old well next to the start takes them back sooner.
 - Portals nobody finds stay, up to 10 at once. They disappear when the holiday ends.
 
 ## Daily mushroom quiz

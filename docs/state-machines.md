@@ -85,7 +85,7 @@ Owner: `games/toxic-or-tasty/src/shared/Portal.luau`. Each portal has its own st
 | `hidden`   | `faded`    | `closed`   |
 | `occupied` | `finished` | `closed`   |
 
-Any other pair is rejected, so a second player can't follow the first one in. `finished` is sent when the time is up or the player leaves the game.
+Any other pair is rejected, so a second player can't follow the first one in. `finished` is sent when the time is up, the player goes back through the well, poison kills them, or they leave the game.
 
 ## Toxic or Tasty: tutorial
 
