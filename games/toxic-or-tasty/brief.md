@@ -4,7 +4,7 @@
 - **Players do this over and over:** hear the announcement, find the mushroom, read its signs, then eat it, sell it or brew it.
 - **Reason to come back:** permanent stats, role levels, better equipment and potions other players want.
 - **First five minutes:** find a common mushroom near the camp, learn one warning sign, make the first choice, and buy a bigger basket.
-- **For sale:** the Big Basket pass (5 more slots for good, suggested 99 Robux), three market potions (+30 to one stat for 5 minutes, suggested 15 Robux each) and ride rolls (suggested 39 Robux each).
+- **For sale:** the Big Basket pass (5 more slots for good, suggested 99 Robux), three market potions (+30 to one stat for 5 minutes, suggested 15 Robux each) and ride wheel spins (suggested 39 Robux each).
 - **Leave out for now:** pets, weather, more maps, more passes.
 
 ## The choice
@@ -72,11 +72,12 @@ Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Pois
 ## Rides
 
 - A level 10 Witch gets a Plain Broom that flies, with a capped speed and height. A level 10 Forager gets a Plain Truffle Boar: faster, on the ground, and it smells mushrooms farther away.
-- Better tiers come from rolls: Sturdy 50%, Swift 30%, Grand 14%, Royal 5%, Starlit 1%. Won rides work in any role.
-- Rolling a tier you already have, or a lower one, gives coins instead, so a roll is never worth nothing.
-- A roll costs Robux, or is free for every 25 potions brewed and good mushrooms eaten.
+- Better tiers come from the Ride Wheel in the middle of camp: Sturdy 50%, Swift 30%, Grand 14%, Royal 5%, Starlit 1%. Won rides work in any role.
+- Winning a tier you already have, or a lower one, gives coins instead, so a spin is never worth nothing.
+- You can only spin at the wheel, one player at a time, and everyone nearby sees it turn. Each slice is as wide as its odds. The prize is saved before the wheel turns, so leaving halfway loses nothing.
+- A spin costs Robux, or is free for every 25 potions brewed and good mushrooms eaten.
 - Speeds, heights and odds are in `src/shared/Rides.luau`. A test checks that the real odds match the ones on screen.
-- **Rules from Roblox:** the odds are shown above the buy button. Players in countries that ban paid random items can't buy rolls, but still get free ones.
+- **Rules from Roblox:** the odds are shown above the buy button. Players in countries that ban paid random items can't buy spins, but still get free ones.
 
 ## Market potions
 
@@ -98,7 +99,7 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 - Every day at 12:00 UTC (8 PM in Manila, 7 or 8 AM in New York), on every server at once. The doors open 5 minutes before, with a message then and one minute before the start.
 - Anyone can join with the Quiz button, also after it started. Questions they missed count as wrong. Players can hide the quiz and come back.
 - 20 questions, 15 seconds each, with four answers. A question closes early once everyone has answered. Then the right answer and a fun fact show for 5 seconds.
-- **Most right answers wins** 500 coins and a free ride roll. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win. Nobody wins with 0 right.
+- **Most right answers wins** 500 coins and a free spin on the ride wheel. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win. Nobody wins with 0 right.
 - Everyone else gets 10 coins for each right answer. Never Robux.
 - One prize per player per UTC day, saved in the profile, so changing servers can't pay twice. Winners are per server. Leaving before the end gives nothing.
 - 8 questions are about photos and 12 are text. Each day takes the next ones in the bank, so none comes back the next day. Until a photo has an ID, its question describes the mushroom instead.
@@ -176,7 +177,7 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [x] Playtest alone, on a computer and a phone screen
 - [ ] Playtest with two players: giving, selling and the potion cure
 - [ ] Playtest saving, which needs a published place
-- [x] Leaderboards, market potions, rides, rolls and holiday portals
+- [x] Leaderboards, market potions, rides, the Ride Wheel and holiday portals
 - [ ] Playtest real purchases, which need a published place and product IDs
 - [x] Sounds, the careful pull and the guide for new players
 - [x] Storybook models, terrain, light and animations

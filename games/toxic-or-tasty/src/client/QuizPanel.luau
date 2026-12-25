@@ -51,7 +51,7 @@ local function drawPrizes(parent: Frame)
 	)
 	Ui.text(
 		parent,
-		`Most right answers: {Quiz.TOP_PRIZE.coins} coins and a free ride roll. Ties all win.\n`
+		`Most right answers: {Quiz.TOP_PRIZE.coins} coins and a free spin on the ride wheel. Ties all win.\n`
 			.. `Everyone else: {Quiz.COINS_EACH} coins for each right answer. One prize a day.`,
 		{ LayoutOrder = 2, TextSize = 18, TextColor3 = Ui.AMBER }
 	)

@@ -8,16 +8,6 @@ local HIDE = Color3.fromRGB(112, 78, 62)
 local SNOUT = Color3.fromRGB(214, 150, 138)
 local TUSK = Color3.fromRGB(244, 236, 216)
 
--- One colour for each tier in Rides.
-local TRIM = {
-	Color3.fromRGB(150, 130, 104),
-	Color3.fromRGB(122, 178, 96),
-	Color3.fromRGB(82, 142, 204),
-	Color3.fromRGB(168, 98, 196),
-	Color3.fromRGB(240, 164, 52),
-	Color3.fromRGB(150, 236, 250),
-}
-
 local RideModel = {}
 
 -- A joint each player's screen can swing, for legs that run.
@@ -91,6 +81,11 @@ function RideModel.remove(character: Model)
 	end
 end
 
+local function trimOf(tier: number): Color3
+	local color = Rides.TIERS[tier].color
+	return Color3.fromRGB(color[1], color[2], color[3])
+end
+
 function RideModel.add(character: Model, ride: Rides.Type, tier: number)
 	RideModel.remove(character)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -100,13 +95,13 @@ function RideModel.add(character: Model, ride: Rides.Type, tier: number)
 	local model = Instance.new("Model")
 	model.Name = "Ride"
 	if ride == "broom" then
-		addBroom(model, root, TRIM[tier])
+		addBroom(model, root, trimOf(tier))
 	else
-		addBoar(model, root, TRIM[tier])
+		addBoar(model, root, trimOf(tier))
 	end
 	if tier >= 5 then
 		local sparkle = Instance.new("ParticleEmitter")
-		sparkle.Color = ColorSequence.new(TRIM[tier])
+		sparkle.Color = ColorSequence.new(trimOf(tier))
 		sparkle.Size = NumberSequence.new(0.3, 0)
 		sparkle.Lifetime = NumberRange.new(0.6, 1.2)
 		sparkle.Rate = 14

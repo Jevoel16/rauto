@@ -1,3 +1,4 @@
+local Rides = require("./Rides")
 local Shapes = require("./Shapes")
 
 type Paint = (number, number, number) -> Shapes.Color
@@ -189,6 +190,40 @@ local function roof(): Shapes.Mesh
 	end)
 end
 
+-- The face of the prize wheel. Every slice is exactly as wide as its odds.
+local function wheelFace(): Shapes.Mesh
+	local slices = {}
+	local start = 0
+	for _, tier in Rides.TIERS do
+		if tier.odds > 0 then
+			local color = { tier.color[1] / 255, tier.color[2] / 255, tier.color[3] / 255 }
+			local steps = math.max(1, math.ceil(tier.odds / 3))
+			local slice: Shapes.Mesh = { points = { { 0, 0, 0.3 } }, colors = { color }, faces = {} }
+			for step = 0, steps do
+				-- Clockwise from the right, seen from the front.
+				local angle = (start + tier.odds * step / steps) / 100 * math.pi * 2
+				table.insert(slice.points, { math.cos(angle) * 4, -math.sin(angle) * 4, 0.3 })
+				table.insert(slice.colors, color)
+				if step > 0 then
+					table.insert(slice.faces, { 1, step + 2, step + 1 })
+				end
+			end
+			table.insert(slices, slice)
+			start += tier.odds
+		end
+	end
+	-- A round wooden back, tipped up to face the front.
+	local back = Shapes.lathe(
+		{ { 4, 0.2 }, { 4.05, 0.42 }, { 4.4, 0.42 }, { 4.5, 0.2 }, { 4.4, -0.3 }, { 0, -0.3 } },
+		40,
+		plain(BARK)
+	)
+	local hub = Shapes.lathe({ { 0, 0.75 }, { 0.4, 0.7 }, { 0.6, 0.5 }, { 0.62, 0.3 } }, 16, plain({ 0.95, 0.78, 0.4 }))
+	table.insert(slices, Shapes.move(back, { 0, 0, 0 }, math.pi / 2))
+	table.insert(slices, Shapes.move(hub, { 0, 0, 0 }, math.pi / 2))
+	return Shapes.join(slices)
+end
+
 -- Every design, built from the numbers above. Sizes are in studs, with the bottom at height 0.
 local Designs: { [string]: () -> Shapes.Mesh } = {
 	trunk = function()
@@ -299,6 +334,7 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 	barrel = barrel,
 	lantern = lantern,
 	roof = roof,
+	wheelFace = wheelFace,
 }
 
 return Designs

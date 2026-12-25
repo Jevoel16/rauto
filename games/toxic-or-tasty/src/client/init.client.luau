@@ -17,6 +17,7 @@ local PullBar = require(script.PullBar)
 local QuizPanel = require(script.QuizPanel)
 local Sounds = require(script.Sounds)
 local Ui = require(script.Ui)
+local Wheel = require(script.Wheel)
 
 local Remotes = ReplicatedStorage.Remotes
 local MOST_RESULTS = 12
@@ -27,7 +28,7 @@ local QUIZ_NEWS = {
 	reminder = "One minute until the mushroom quiz. Press Quiz to join.",
 	started = "The mushroom quiz has started. You can still join.",
 }
-local STATION_PAGES = { Merchant = "basket", Cauldron = "basket", Shop = "shop" }
+local STATION_PAGES = { Merchant = "basket", Cauldron = "basket", Shop = "shop", Wheel = "wheel" }
 
 local player = Players.LocalPlayer
 local state: any = nil
@@ -280,6 +281,12 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		PullBar.start(notice.pull, function(seconds)
 			Remotes.Act:FireServer("pull", seconds)
 		end)
+	elseif notice.kind == "spin" then
+		if notice.userId == player.UserId then
+			-- Out of the way, so the wheel can be seen.
+			Panel.show("closed")
+		end
+		Wheel.spin(notice.landing)
 	elseif notice.kind == "stall" then
 		QuizPanel.hide()
 		Panel.openStall(notice)

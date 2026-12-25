@@ -34,10 +34,21 @@ local TITLES = {
 	signs = "Warning signs",
 	shop = "Shop",
 	rides = "Rides",
+	wheel = "Ride Wheel",
 	choose = "Choose your role",
 }
 
-export type Page = "closed" | "basket" | "potions" | "stall" | "notebook" | "signs" | "shop" | "rides" | "choose"
+export type Page =
+	"closed"
+	| "basket"
+	| "potions"
+	| "stall"
+	| "notebook"
+	| "signs"
+	| "shop"
+	| "rides"
+	| "wheel"
+	| "choose"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
 local Panel = {}
@@ -397,6 +408,11 @@ local function describeTier(ride: Rides.Type, tier: Rides.Tier): string
 	return `speed {tier.boarSpeed}, smells {tier.boarSniff}x as far`
 end
 
+-- Paid spins only count for players who may use them.
+local function countSpins(state: any): number
+	return state.rolls.free + (if state.mayBuyRolls then state.rolls.paid else 0)
+end
+
 local function drawRides(state: any)
 	for order, ride in Rides.TYPES do
 		local tier = state.rides[ride]
@@ -407,7 +423,7 @@ local function drawRides(state: any)
 			Ui.text(card, name, { LayoutOrder = 1, TextSize = 18 })
 			Ui.text(
 				card,
-				`Reach {role} level {Rides.LEVEL}, or win one below.`,
+				`Reach {role} level {Rides.LEVEL}, or win one at the wheel.`,
 				{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
 			)
 		else
@@ -421,29 +437,35 @@ local function drawRides(state: any)
 		end
 	end
 
-	local total = state.rolls.free + (if state.mayBuyRolls then state.rolls.paid else 0)
-	local rolls = row(4)
-	Ui.text(rolls, `Rolls: {total}`, { LayoutOrder = 1, TextSize = 18 })
+	local wheel = row(3)
+	Ui.text(wheel, `Spins: {countSpins(state)}`, { LayoutOrder = 1, TextSize = 18 })
+	Ui.text(wheel, "Use them at the wheel in the middle of camp to win better rides.", {
+		LayoutOrder = 2,
+		TextColor3 = Ui.MUTED,
+	})
+end
+
+local function drawWheel(state: any)
+	local total = countSpins(state)
+	local rolls = row(1)
+	Ui.text(rolls, `Spins: {total}`, { LayoutOrder = 1, TextSize = 18 })
 	Ui.text(
 		rolls,
-		`You get a free roll for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten. Won rides work in any role.`,
+		`You get a free spin for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten. Won rides work in any role.`,
 		{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
 	)
 	local buttons = strip(rolls, 3)
 	for order, ride in Rides.TYPES do
 		local color = if total > 0 then Ui.AMBER else Ui.MUTED
-		local button = Ui.button(buttons, `Roll a {Rides.NAMES[ride]}`, color, function()
+		local button = Ui.button(buttons, `Spin for a {Rides.NAMES[ride]}`, color, function()
 			Act:FireServer("roll", ride)
 		end)
 		button.LayoutOrder = order
 	end
-	if state.mayBuyRolls and isSold("rideRoll") then
-		addPurchase(rolls, 4, "rideRoll")
-	end
 
 	-- Above the buy button: Roblox requires the odds to be seen before paying.
-	local odds = row(3)
-	Ui.text(odds, "Odds for every roll", { LayoutOrder = 1, TextSize = 18 })
+	local odds = row(2)
+	Ui.text(odds, "Odds for every spin", { LayoutOrder = 1, TextSize = 18 })
 	for index, tier in Rides.TIERS do
 		if tier.odds > 0 then
 			Ui.text(
@@ -453,6 +475,9 @@ local function drawRides(state: any)
 				{ LayoutOrder = index + 1, TextSize = 14 }
 			)
 		end
+	end
+	if state.mayBuyRolls and isSold("rideRoll") then
+		addPurchase(row(3), 1, "rideRoll")
 	end
 end
 
@@ -586,6 +611,8 @@ local function contents(state: any, friend: Player?): any
 		return { latestResults, clues, math.ceil(state.secondsToChange / 60) }
 	elseif page == "choose" then
 		return {}
+	elseif page == "wheel" then
+		return { state.rolls, state.mayBuyRolls }
 	elseif page == "rides" then
 		return { state.rides, state.rolls, state.riding, state.mayBuyRolls }
 	end
@@ -630,6 +657,8 @@ function Panel.draw(state: any, results: { Result })
 		drawSigns(state, results)
 	elseif page == "rides" then
 		drawRides(state)
+	elseif page == "wheel" then
+		drawWheel(state)
 	elseif page == "choose" then
 		drawChoices()
 	else

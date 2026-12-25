@@ -22,7 +22,7 @@ Publish the game first. Then, on the [Creator Dashboard](https://create.roblox.c
 1. Create each pass or developer product and set its price.
 2. Copy its ID into the game's `Passes.luau` or `Products.luau`, then build and publish again.
 3. Buy one of each yourself to check that it arrives.
-4. For paid random items, such as Toxic or Tasty's ride rolls, say so in the maturity questionnaire. Keep the product **unlisted**, so it is only sold in the game, next to its odds. Roblox's rules: [paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items).
+4. For paid random items, such as Toxic or Tasty's ride wheel spins, say so in the maturity questionnaire. Keep the product **unlisted**, so it is only sold in the game, next to its odds. Roblox's rules: [paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items).
 
 Roblox doesn't refund a purchase the game fails to grant, so test every product after each change to the purchase code.
 

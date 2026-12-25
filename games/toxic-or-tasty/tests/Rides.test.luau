@@ -22,3 +22,17 @@ end
 for index, tier in Rides.TIERS do
 	assert((seen[index] or 0) == tier.odds, `{tier.name} has the odds it shows`)
 end
+
+-- The wheel always stops on the slice of the tier that was won.
+local edge = 0
+for index, tier in Rides.TIERS do
+	if tier.odds > 0 then
+		for _, value in { 1, 50, 100 } do
+			local landing = Rides.landing(index, function()
+				return value
+			end)
+			assert(landing * 100 > edge and landing * 100 < edge + tier.odds, `{tier.name} stops on its own slice`)
+		end
+	end
+	edge += tier.odds
+end

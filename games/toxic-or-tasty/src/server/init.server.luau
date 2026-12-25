@@ -33,6 +33,7 @@ local Quizzes = require(script.Quizzes)
 local Receipts = require(script.Receipts)
 local Saves = require(script.Saves)
 local Scenery = require(script.Scenery)
+local WheelStand = require(script.WheelStand)
 
 local Remotes = ReplicatedStorage.Remotes
 
@@ -236,7 +237,12 @@ local function finishTutorial(player: Player, session: PlayerSession)
 	end
 end
 
-local actions: { [string]: (Player, PlayerSession, any, any) -> () } = {}
+local function roll(most: number): number
+	return random:NextInteger(1, most)
+end
+
+-- An action returns true when it sends the new state itself, later.
+local actions: { [string]: (Player, PlayerSession, any, any) -> boolean? } = {}
 
 function actions.eat(player, session, id)
 	local mushroom = takeFromBasket(session, id, "used")
@@ -424,32 +430,53 @@ function actions.ride(player, session, ride)
 	end
 	if Profile.rideTier(session.profile, ride) == 0 then
 		local role = if ride == "broom" then "Witch" else "Forager"
-		say(player, `Reach {role} level {Rides.LEVEL} or win one in a roll.`, "plain")
+		say(player, `Reach {role} level {Rides.LEVEL} or win one at the wheel in camp.`, "plain")
 		return
 	end
 	session.riding = Riding.next(session.riding, event) or session.riding
 end
 
-function actions.roll(player, session, ride)
+-- When the wheel stops turning. Only one player can spin at a time.
+local wheelStopsAt = 0
+
+function actions.roll(player, session, ride): boolean?
 	if type(ride) ~= "string" or not MOUNT[ride] then
-		return
+		return nil
 	end
-	local profile, tier, isNew = Profile.roll(session.profile, ride, session.rollPolicy == "allowed", function(most)
-		return random:NextInteger(1, most)
-	end)
+	if not near(player, "Wheel") then
+		say(player, "Go to the wheel in the middle of camp to spin.", "plain")
+		return nil
+	end
+	if os.clock() < wheelStopsAt then
+		say(player, "Someone is spinning. Wait for the wheel to stop.", "plain")
+		return nil
+	end
+	local profile, tier, isNew = Profile.roll(session.profile, ride, session.rollPolicy == "allowed", roll)
 	if not profile or not tier then
-		say(player, "You don't have a roll to use.", "plain")
-		return
+		say(player, "You don't have a spin to use.", "plain")
+		return nil
 	end
+	-- Settled and saved before the wheel turns, so leaving halfway loses nothing.
 	session.profile = profile
-	local name = `{Rides.TIERS[tier].name} {Rides.NAMES[ride]}`
-	Body.pose(player, if isNew then "cheer" else "none")
-	if isNew then
-		say(player, `You got a {name}!`, "good")
-	else
-		say(player, `You already have a {name} or better, so you got {Rides.TIERS[tier].coins} coins.`, "plain")
-	end
 	task.spawn(Saves.autosave, player.UserId, profile)
+	wheelStopsAt = os.clock() + Rides.SPIN_SECONDS + 1
+	Remotes.Notice:FireAllClients({ kind = "spin", userId = player.UserId, landing = Rides.landing(tier, roll) })
+	task.delay(Rides.SPIN_SECONDS + 0.2, function()
+		if playing(player) ~= session then
+			return
+		end
+		local name = `{Rides.TIERS[tier].name} {Rides.NAMES[ride]}`
+		if isNew then
+			Body.pose(player, "cheer")
+			say(player, `You got a {name}!`, "good")
+		else
+			local coins = Rides.TIERS[tier].coins
+			say(player, `You already have a {name} or better, so you got {coins} coins.`, "plain", "coins")
+		end
+		publish(player, session)
+	end)
+	-- The prize shows when the wheel stops, not before.
+	return true
 end
 
 -- Lets me try purchases in Studio before the products exist.
@@ -518,13 +545,11 @@ Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
 		return
 	end
 	session.lastAction = os.clock()
-	action(player, session, first, second)
-	publish(player, session)
+	local isLater = action(player, session, first, second)
+	if not isLater then
+		publish(player, session)
+	end
 end)
-
-local function roll(most: number): number
-	return random:NextInteger(1, most)
-end
 
 local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	local session = playing(player)
@@ -709,6 +734,7 @@ local isDressed, problem = pcall(Scenery.setUp, hasMeshes)
 if not isDressed then
 	warn(`The scenery is unfinished: {problem}`)
 end
+WheelStand.build()
 Field.setUp(onGrown, onGrabbed, onChanged)
 
 Portals.setUp(function()
@@ -743,7 +769,7 @@ Quizzes.setUp(function(player, placing)
 	session.profile = profile
 	if placing.isWinner then
 		Body.pose(player, "cheer")
-		say(player, `You won the quiz! +{prize.coins} coins and a free ride roll.`, "good", "coins")
+		say(player, `You won the quiz! +{prize.coins} coins and a free spin on the ride wheel.`, "good", "coins")
 	elseif prize.coins > 0 then
 		say(player, `{placing.correct} right: +{prize.coins} coins.`, "good", "coins")
 	end
@@ -759,7 +785,7 @@ end, function(userId, product)
 	local session = player and playing(player)
 	if player and session then
 		local text = if product == "rideRoll"
-			then "Thanks! Your roll is ready in Rides."
+			then "Thanks! Your spin is ready at the wheel in camp."
 			else "Thanks! Your potion is ready."
 		say(player, text, "good")
 		publish(player, session)
