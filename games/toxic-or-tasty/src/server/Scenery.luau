@@ -374,11 +374,144 @@ local function light(parent: Instance, brightness: number, range: number)
 	glow.Parent = parent
 end
 
+local SIGN_WOOD = rgb(122, 86, 60)
+local DARK_WOOD = rgb(74, 52, 40)
+local MOSS = rgb(122, 168, 90)
+
+-- A soft board in the place of a flat one. The words stay on the hidden part.
+local function dressBoard(sign: BasePart, color: Color3)
+	hide(sign)
+	-- Just thinner than the part, so the words sit in front of the wood.
+	local size = Vector3.new(sign.Size.X + 0.3, sign.Size.Y + 0.3, sign.Size.Z * 0.85)
+	add(sign.Parent :: Instance, "signBoard", sign.CFrame, size, color)
+end
+
+local function dressPost(post: BasePart)
+	hide(post)
+	local width = math.max(post.Size.X, post.Size.Z) * 1.7
+	add(post.Parent :: Instance, "log", post.CFrame, Vector3.new(width, post.Size.Y + 0.2, width), nil)
+end
+
+local function dressSigns()
+	for _, part in map:GetDescendants() do
+		if part:IsA("BasePart") and part.Name == "Sign" then
+			dressBoard(part, SIGN_WOOD)
+			for _, post in (part.Parent :: Instance):GetChildren() do
+				if not post:IsA("BasePart") or post.Transparency > 0 then
+					continue
+				end
+				if post.Name == "Post" then
+					dressPost(post)
+				elseif post.Name == "SignPost" and (post.Position - part.Position).Magnitude < 9 then
+					-- Ends just under the words instead of running through them.
+					local bottom = post.Position.Y - post.Size.Y / 2
+					local height = part.Position.Y - part.Size.Y / 2 + 0.2 - bottom
+					post.Size = Vector3.new(post.Size.X, height, post.Size.Z)
+					post.Position = Vector3.new(post.Position.X, bottom + height / 2, post.Position.Z)
+					dressPost(post)
+				end
+			end
+		end
+	end
+end
+
+local function dressGoods(stall: Instance)
+	for _, part in stall:GetChildren() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		-- The top of the counter is 3.2 high.
+		local on = CFrame.new(part.Position.X, 3.15, part.Position.Z) * part.CFrame.Rotation
+		if part.Name == "Goods" then
+			local size = Vector3.one * part.Size.X * 0.42
+			add(stall, "stem", on, size, rgb(246, 236, 212))
+			add(stall, "capRound", on, size, part.Color)
+		elseif part.Name == "Basket" then
+			local upright = CFrame.new(on.Position)
+			add(stall, "basketBowl", upright * CFrame.new(0, 0.6, 0), Vector3.new(1.8, 1.1, 1.8), rgb(206, 158, 96))
+			add(
+				stall,
+				"ring",
+				upright * CFrame.new(0, 1.1, 0) * CFrame.Angles(math.pi / 2, 0, 0),
+				Vector3.new(1.6, 1.2, 1.6),
+				rgb(206, 158, 96)
+			)
+		elseif part.Name == "Boot" then
+			add(stall, "boot", on * CFrame.Angles(0, math.pi, 0), Vector3.one * 0.95, rgb(168, 104, 66))
+		elseif part.Name == "Lens" then
+			local stand = CFrame.new(on.Position) * CFrame.Angles(0, math.rad(95), 0)
+			add(
+				stall,
+				"ring",
+				stand * CFrame.new(0, 1.3, 0) * CFrame.Angles(math.pi / 2, 0, 0),
+				Vector3.new(1.5, 1.6, 1.5),
+				rgb(240, 190, 84)
+			)
+			local glass =
+				add(stall, "ball", stand * CFrame.new(0, 1.3, 0), Vector3.new(1.25, 1.25, 0.14), rgb(188, 232, 244))
+			glass.Transparency = 0.45
+			add(stall, "rod", stand * CFrame.new(0, 0.3, 0), Vector3.new(0.24, 0.8, 0.24), SIGN_WOOD)
+		else
+			continue
+		end
+		part:Destroy()
+	end
+end
+
+local function dressLeaderboards(boards: Instance)
+	for _, part in boards:GetChildren() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		if part.Name == "Post" then
+			dressPost(part)
+		elseif part.Name == "Roof" then
+			hide(part)
+			-- Rows of soft shingles, each a little out of line.
+			for step = 0, 8 do
+				local at = part.CFrame
+					* CFrame.new(-12 + step * 3, 0, 0)
+					* CFrame.Angles(math.pi / 2, 0, random:NextNumber(-0.05, 0.05))
+				local red = rgb(196, 88, 72):Lerp(rgb(166, 70, 60), random:NextNumber())
+				add(boards, "signBoard", at, Vector3.new(3.15, 3, 0.5), red)
+			end
+		else
+			dressBoard(part, DARK_WOOD)
+		end
+	end
+	for _, x in { -11, 3.5, 10 } do
+		add(boards, "puff", CFrame.new(x, 12.9, 32), Vector3.new(3, 0.9, 2.4), MOSS)
+	end
+end
+
+-- The boards new players land on.
+local function dressSpawn(spawn: BasePart)
+	hide(spawn)
+	for step = 0, 5 do
+		local at = spawn.CFrame
+			* CFrame.new(-4.2 + step * 1.68, -0.02, 0)
+			* CFrame.Angles(math.pi / 2, 0, random:NextNumber(-0.02, 0.02))
+		local color = rgb(168, 124, 86):Lerp(rgb(140, 100, 70), random:NextNumber())
+		add(
+			spawn.Parent :: Instance,
+			"signBoard",
+			at,
+			Vector3.new(1.62, 10 + random:NextNumber(-0.3, 0.5), 0.45),
+			color
+		)
+	end
+end
+
 local function dressCamp()
 	local camp = map.Camp
+	dressSpawn(camp.Spawn)
+	dressLeaderboards(camp.Leaderboards)
 	for name, design in { Merchant = "awningRed", Shop = "awningBlue" } do
 		local stall = camp[name]
 		local base = stall.Counter.CFrame * CFrame.new(0, -1.5, 0)
+		hide(stall.Counter)
+		add(stall, "counter", base, Vector3.one, nil)
+		dressGoods(stall)
 		for _, part in stall:GetChildren() do
 			if part.Name == "Awning" then
 				part:Destroy()
@@ -398,7 +531,11 @@ local function dressCamp()
 		for _, x in { -4.6, 4.6 } do
 			local lamp = add(stall, "lantern", base * CFrame.new(x, 5.4, -2.3), Vector3.one * 0.9, nil)
 			light(lamp, 0.5, 11)
+			add(stall, "bush", base * CFrame.new(x * 1.05, 0, -1.6), Vector3.one * 0.55, MOSS)
 		end
+		-- A crossbeam that carries the sign.
+		local beam = base * CFrame.new(0, 8.5, -2) * CFrame.Angles(0, 0, math.pi / 2)
+		add(stall, "log", beam, Vector3.new(0.55, 10.5, 0.55), nil)
 	end
 	local cauldron = camp.Cauldron
 	local pot = cauldron.Pot
@@ -406,6 +543,19 @@ local function dressCamp()
 	cauldron.Rim:Destroy()
 	add(cauldron, "cauldron", CFrame.new(flat(pot.Position) + Vector3.new(0, 0.6, 0)), Vector3.one, nil)
 	cauldron.Brew.CFrame = CFrame.new(flat(pot.Position) + Vector3.new(0, 6, 0)) * cauldron.Brew.CFrame.Rotation
+	for _, part in cauldron:GetChildren() do
+		if part.Name == "Log" then
+			hide(part)
+			local at = part.CFrame * CFrame.Angles(0, 0, math.pi / 2)
+			add(cauldron, "log", at, Vector3.new(1.1, 4.4, 1.1), nil)
+		end
+	end
+	for step = 1, 5 do
+		local turn = CFrame.new(flat(pot.Position)) * CFrame.Angles(0, step / 5 * math.pi * 2, 0)
+		local color = if step % 2 == 0 then rgb(255, 190, 92) else rgb(255, 138, 66)
+		local fire = add(cauldron, "flame", turn * CFrame.new(1.5, 1, 0), Vector3.new(1.3, 1.9, 1.3), color)
+		fire.Material = Enum.Material.Neon
+	end
 	-- Steam and bubbles, so the cauldron looks like it's cooking.
 	local steam = Instance.new("ParticleEmitter")
 	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
@@ -432,10 +582,312 @@ local function dressCamp()
 		post.Size = Vector3.new(0.45, 7, 0.45)
 		post.Position = place + Vector3.new(0, 3.5, 0)
 		post.Color = rgb(96, 70, 52)
-		post.Material = Enum.Material.Wood
 		post.Parent = camp
+		dressPost(post)
 		local lamp = add(camp, "lantern", CFrame.new(place + Vector3.new(0, 6.9, 0)), Vector3.one * 1.1, nil)
 		light(lamp, 0.45, 14)
+	end
+end
+
+local LAMP_DIM = 0.3
+
+type Cave = { model: any, middle: Vector3, isCellar: boolean, keep: { Vector3 } }
+
+-- How far a place may be from the wall before the rock starts. Never closer than what players need.
+local function isFree(cave: Cave, place: Vector3, room: number): boolean
+	for _, spot in cave.keep do
+		if (flat(place) - flat(spot)).Magnitude < room then
+			return false
+		end
+	end
+	return true
+end
+
+-- The height of the ramp under a place, or nil next to it.
+local function rampAt(cave: Cave, place: Vector3): number?
+	local ramp = cave.model.Ramp.Position
+	if math.abs(place.Z - ramp.Z) > 10 then
+		return nil
+	end
+	local along = (place.X - ramp.X)
+	if math.abs(along) > 46 then
+		return nil
+	end
+	return ramp.Y - along * 0.532
+end
+
+-- Turns the square room into a real cave: lumpy walls that lean into the ceiling, and rock under the ramp.
+local function carveCave(cave: Cave)
+	local wall = if cave.isCellar then Enum.Material.Ground else Enum.Material.Slate
+	local patch = if cave.isCellar then Enum.Material.LeafyGrass else Enum.Material.Concrete
+	local middle = cave.middle
+	terrain:FillBlock(CFrame.new(middle.X, -50, middle.Z), Vector3.new(124, 8, 124), wall)
+	editGround(Vector3.new(middle.X, -24, middle.Z), Vector3.new(124, 48, 124), function(cell, old, amount)
+		local x, z = cell.X - middle.X, cell.Z - middle.Z
+		local lump = math.noise(cell.X / 17, cell.Y / 13, cell.Z / 17)
+		if cell.Y < -44 then
+			-- Patches of another floor, with soft edges.
+			local isPatch = amount > 0 and math.noise(cell.X / 21, 7, cell.Z / 21) > 0.12
+			return if isPatch then patch else old, amount
+		end
+		local ramp = rampAt(cave, cell)
+		if ramp then
+			-- The ramp itself is rock, solid all the way down, with nothing above it.
+			local under = math.clamp((ramp + 1 - cell.Y) / 4, 0, 1)
+			return if under > 0 then wall else old, under
+		end
+		if cell.Y > -8 then
+			return old, amount
+		end
+		if cell.Y < -26 and not isFree(cave, cell, 8.5) then
+			return old, amount
+		end
+		local toWall = 61 - math.max(math.abs(x), math.abs(z))
+		-- Corners fill up, so the room is no longer square.
+		local corner = math.max(0, math.abs(x) + math.abs(z) - 88) * 0.8
+		local lean = math.max(0, (cell.Y + 30) / 20) ^ 2 * 13
+		local thick = 5 + lump * 7 + corner + lean
+		local roof = 5 + math.noise(cell.X / 14, 3, cell.Z / 14) * 9
+		local solid = math.max((thick - toWall) / 4, (roof - (-8 - cell.Y)) / 4)
+		local filled = math.clamp(solid, 0, 1)
+		return if filled > 0 then wall else old, math.max(filled, amount)
+	end)
+	cave.model.Floor:Destroy()
+	hide(cave.model.Ramp)
+end
+
+local function hang(cave: Cave, tooth: BasePart, tint: Color3)
+	local top = CFrame.new(tooth.Position.X, -8, tooth.Position.Z) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
+	local length, width = tooth.Size.X + 5, tooth.Size.Y
+	if rampAt(cave, tooth.Position) == nil then
+		if cave.isCellar then
+			-- Thin roots that come through the roof.
+			local at = top * CFrame.new(0, -length / 2, 0)
+			add(cave.model, "hangingRoot", at, Vector3.new(width * 1.6, length * 1.2, width * 1.6), tint)
+		else
+			local mesh = add(cave.model, "stalactite", top, Vector3.new(width * 1.7, length * 1.15, width * 1.7), tint)
+			mesh.Material = Enum.Material.Slate
+		end
+	end
+	tooth:Destroy()
+end
+
+local function dressCrystals(cave: Cave)
+	local colors = { rgb(126, 214, 244), rgb(176, 150, 250), rgb(244, 156, 222) }
+	for index, part in cave.model:GetChildren() do
+		if part.Name == "Crystal" then
+			local width = part.Size.X * random:NextNumber(1.5, 2.3)
+			local size = Vector3.new(width, part.Size.Y * 1.15, width)
+			local crystal = add(cave.model, "crystal", part.CFrame, size, colors[index % 3 + 1])
+			-- A few glow by themselves, the rest catch the light on their sides.
+			crystal.Material = if index % 4 == 0 then Enum.Material.Neon else Enum.Material.Glass
+			crystal.CanCollide = true
+			part:Destroy()
+		elseif part.Name == "Lamp" then
+			hide(part)
+		end
+	end
+	-- Stone teeth that grow up from the floor, away from where mushrooms grow.
+	for _ = 1, 60 do
+		local x, z = random:NextNumber(-46, 46), random:NextNumber(-46, 46)
+		local place = cave.middle + Vector3.new(x, -44.4, z)
+		if isFree(cave, place, 9) and rampAt(cave, place) == nil then
+			local height = random:NextNumber(2.5, 8)
+			local at = CFrame.new(place) * CFrame.Angles(math.pi, random:NextNumber(0, 6), 0)
+			local mesh =
+				add(cave.model, "stalactite", at, Vector3.new(height * 0.7, height, height * 0.7), rgb(150, 144, 184))
+			mesh.Material = Enum.Material.Slate
+			table.insert(cave.keep, place)
+		end
+	end
+end
+
+-- Barrels, jars and lanterns, as if someone stores their mushrooms here.
+local function dressCellar(cave: Cave)
+	local count = 0
+	for _, part in cave.model:GetChildren() do
+		local floor = CFrame.new(part:GetPivot().Position.X, -44, part:GetPivot().Position.Z)
+			* CFrame.Angles(0, random:NextNumber(0, 6), 0)
+		if part.Name == "Crystal" then
+			count += 1
+			if count % 3 == 0 then
+				add(cave.model, "barrel", floor, Vector3.one * random:NextNumber(1.2, 1.6), nil).CanCollide = true
+			elseif count % 3 == 1 then
+				local jar = add(
+					cave.model,
+					"bottle",
+					floor * CFrame.new(1.4, 1, 0),
+					Vector3.new(1.5, 2, 1.5),
+					pick({ rgb(236, 176, 88), rgb(150, 206, 118), rgb(222, 112, 92) })
+				)
+				jar.Material = Enum.Material.Glass
+			else
+				add(
+					cave.model,
+					"rock",
+					floor * CFrame.new(-1.5, 0.4, 1),
+					Vector3.one * random:NextNumber(0.9, 1.6),
+					rgb(176, 146, 116)
+				)
+			end
+			part:Destroy()
+		elseif part.Name == "Lamp" then
+			hide(part)
+			add(cave.model, "log", floor * CFrame.new(0, 2.7, 0), Vector3.new(0.6, 5.8, 0.6), nil)
+			add(cave.model, "lantern", floor * CFrame.new(0, 5.5, 0), Vector3.one * 1.3, nil)
+		elseif part.Name == "Root" then
+			hide(part)
+			local at = CFrame.new(part.Position) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
+			add(cave.model, "twistedRoot", at, Vector3.new(part.Size.Y * 3.4, part.Size.X + 5, part.Size.Y * 3.4), nil)
+		end
+	end
+end
+
+-- An entrance like an old mine: piled stones, a beam across and two lanterns.
+local function buildGate(cave: Cave, parts: { BasePart })
+	local stone = if cave.isCellar then rgb(188, 168, 142) else rgb(158, 152, 188)
+	for _, part in parts do
+		if part.Size.Z > part.Size.Y then
+			local beam = part.CFrame * CFrame.Angles(math.pi / 2, 0, 0)
+			add(cave.model, "log", beam, Vector3.new(3, part.Size.Z + 3, 3), nil)
+			for _, side in { -1, 1 } do
+				local under = CFrame.new(part.Position) * CFrame.new(0, -4.4, side * 6)
+				light(add(cave.model, "lantern", under, Vector3.one * 1.5, nil), 0.6, 18)
+				add(
+					cave.model,
+					"puff",
+					CFrame.new(part.Position) * CFrame.new(0, 1.3, side * 8),
+					Vector3.new(3.4, 1.3, 7),
+					MOSS
+				)
+			end
+			if not cave.isCellar then
+				for step = -1, 1 do
+					local up = CFrame.new(part.Position)
+						* CFrame.new(0, 2.6 - math.abs(step), step * 1.7)
+						* CFrame.Angles(step * 0.4, 0, 0)
+					add(cave.model, "crystal", up, Vector3.new(1.8, 5 - math.abs(step) * 1.6, 1.8), rgb(126, 214, 244)).Material =
+						Enum.Material.Neon
+				end
+			end
+		else
+			local bottom = part.Position.Y - part.Size.Y / 2
+			for step = 0, 5 do
+				local size = 3.1 - step * 0.17
+				local at = CFrame.new(part.Position.X, bottom + 0.6 + step * 2.7, part.Position.Z)
+					* CFrame.Angles(random:NextNumber(-0.2, 0.2), random:NextNumber(0, 6), 0)
+				add(
+					cave.model,
+					"rock",
+					at,
+					Vector3.new(size, 2.6, size),
+					stone:Lerp(rgb(120, 116, 120), random:NextNumber(0, 0.4))
+				).Material =
+					Enum.Material.Slate
+			end
+			add(
+				cave.model,
+				"bush",
+				CFrame.new(part.Position.X + 2, 0, part.Position.Z),
+				Vector3.one * 1.3,
+				pick(BUSHES)
+			)
+		end
+		hide(part)
+	end
+end
+
+local function addDust(cave: Cave, color: Color3)
+	local air = Instance.new("Part")
+	air.Name = "Dust"
+	air.Anchored = true
+	air.CanCollide = false
+	air.CanTouch = false
+	air.CanQuery = false
+	air.Transparency = 1
+	air.Size = Vector3.new(100, 20, 100)
+	air.Position = cave.middle + Vector3.new(0, -32, 0)
+	local dust = Instance.new("ParticleEmitter")
+	dust.Color = ColorSequence.new(color)
+	dust.LightEmission = 0.8
+	dust.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.22),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	dust.Lifetime = NumberRange.new(5, 9)
+	dust.Speed = NumberRange.new(0.3, 0.9)
+	dust.SpreadAngle = Vector2.new(180, 180)
+	dust.Rate = 16
+	dust.Parent = air
+	air.Parent = cave.model
+end
+
+local function dressCaves()
+	terrain:SetMaterialColor(Enum.Material.Slate, rgb(128, 122, 164))
+	terrain:SetMaterialColor(Enum.Material.Concrete, rgb(98, 92, 146))
+	for _, model in map.Landmarks:GetChildren() do
+		if model.Name ~= "Cave" then
+			continue
+		end
+		local middle = flat(model.Floor.Position)
+		local cave: Cave = { model = model, middle = middle, isCellar = middle.X < 0, keep = {} }
+		for _, folder in { map.Zones, map.PortalSpots } do
+			for _, spot in folder:GetDescendants() do
+				if
+					spot:IsA("BasePart")
+					and spot:GetAttribute("Place") == "cave"
+					and (spot.Position - middle).Magnitude < 130
+				then
+					table.insert(cave.keep, spot.Position)
+				end
+			end
+		end
+		for _, part in model:GetChildren() do
+			if part.Name == "Lamp" then
+				table.insert(cave.keep, part.Position)
+			end
+		end
+		carveCave(cave)
+		local gate: { BasePart } = {}
+		local tint = if cave.isCellar then rgb(255, 236, 214) else rgb(158, 150, 196)
+		for _, part in model:GetChildren() do
+			if part.Name == "Tooth" then
+				hang(cave, part, tint)
+			elseif part.Name == "Gate" then
+				table.insert(gate, part)
+			elseif part.Name == "Wall" or part.Name == "Ceiling" then
+				-- Flat, but only a little of them shows.
+				part.Material = if cave.isCellar then Enum.Material.Ground else Enum.Material.Slate
+				part.Color = if cave.isCellar then rgb(150, 126, 100) else rgb(98, 118, 140)
+			elseif part.Name == "Kerb" then
+				part.Color = if cave.isCellar then rgb(150, 116, 88) else rgb(134, 130, 160)
+				-- Loose stones hide the straight edge.
+				local isLong = part.Size.X > part.Size.Z
+				local length = math.max(part.Size.X, part.Size.Z)
+				for step = 0, math.floor(length / 3.4) do
+					local along = -length / 2 + step * 3.4
+					local offset = if isLong then Vector3.new(along, 5.4, 0) else Vector3.new(0, 5.4, along)
+					local at = CFrame.new(part.Position + offset) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
+					add(model, "rock", at, Vector3.one * random:NextNumber(1.2, 2.8), part.Color).Material =
+						Enum.Material.Slate
+				end
+			end
+		end
+		buildGate(cave, gate)
+		-- The lamps were set for dark walls.
+		for _, lamp in model:GetDescendants() do
+			if lamp:IsA("PointLight") and lamp.Parent and lamp.Parent.Name == "Lamp" then
+				lamp.Brightness *= LAMP_DIM
+				lamp.Shadows = false
+			end
+		end
+		if cave.isCellar then
+			dressCellar(cave)
+		else
+			dressCrystals(cave)
+		end
+		addDust(cave, if cave.isCellar then rgb(255, 206, 130) else rgb(170, 220, 255))
 	end
 end
 
@@ -467,6 +919,8 @@ function Scenery.setUp(hasMeshes: boolean)
 	dressUndergrowth(map.FarUndergrowth)
 	dressLandmarks()
 	dressCamp()
+	dressSigns()
+	dressCaves()
 	dressWorlds()
 end
 

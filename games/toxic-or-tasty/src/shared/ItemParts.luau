@@ -67,6 +67,15 @@ function shapes.quiz(add)
 	add("star", CFrame.new(0, 1.15, 0), Vector3.new(1.4, 1.4, 1.2), GOLD)
 end
 
+-- A coin purse.
+function shapes.stats(add)
+	add("ball", CFrame.new(0, -0.25, 0), Vector3.new(1.35, 1.2, 1.1), LEATHER)
+	add("bristles", CFrame.new(0, 0.5, 0) * turn(180, 0, 0), Vector3.new(0.85, 0.6, 0.75), LEATHER)
+	add("ring", CFrame.new(0, 0.28, 0), Vector3.new(0.62, 1, 0.56), GOLD)
+	add("rod", CFrame.new(0, -0.25, 0.55) * turn(90, 0, 0), Vector3.new(0.62, 0.12, 0.62), GOLD)
+	add("star", CFrame.new(0, -0.25, 0.62), Vector3.new(0.4, 0.4, 0.4), CREAM)
+end
+
 local ItemParts = {}
 
 function ItemParts.build(id: string): Model

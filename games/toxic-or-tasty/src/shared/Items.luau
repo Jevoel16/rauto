@@ -8,6 +8,7 @@ local Items: { Item } = {
 	{ id = "signs", name = "Signs" },
 	{ id = "rides", name = "Rides" },
 	{ id = "quiz", name = "Quiz" },
+	{ id = "stats", name = "Stats" },
 }
 
 return Items

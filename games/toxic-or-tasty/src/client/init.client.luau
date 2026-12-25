@@ -1,7 +1,6 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -9,7 +8,6 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
-local Roles = require(ReplicatedStorage.Shared.Roles)
 
 local Flight = require(script.Flight)
 local CaseStrip = require(script.CaseStrip)
@@ -27,7 +25,6 @@ local Wheel = require(script.Wheel)
 local Remotes = ReplicatedStorage.Remotes
 local MOST_RESULTS = 12
 local WHERE = { ground = "in", tree = "up in a tree at", cave = "underground in" }
-local ROLE_NAMES = { none = "No role yet", witch = "Witch", forager = "Forager" }
 local QUIZ_NEWS = {
 	opened = "The mushroom quiz starts soon. Choose Quiz to join.",
 	reminder = "One minute until the mushroom quiz. Choose Quiz to join.",
@@ -39,7 +36,6 @@ local player = Players.LocalPlayer
 local state: any = nil
 local results: { Panel.Result } = {}
 local clues: { [string]: boolean } = {}
-local drawStats: () -> ()
 
 Ui.setUp()
 
@@ -50,34 +46,23 @@ local gui = Ui.make(
 	{ Name = "Foraging", ResetOnSpawn = false, DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }
 )
 
--- Coins and warnings always show. Stats and the role open with E, or with a tap.
+-- Only for things that can't wait: poison, a running potion and the time left in a portal.
 local card = Ui.make("Frame", gui, {
-	Name = "Stats",
+	Name = "Warnings",
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -12, 0, 8),
 	Size = UDim2.fromOffset(190, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = Ui.WOOD,
-	Active = true,
+	Visible = false,
 })
 Ui.corner(card, 10)
 Ui.pad(card, 12, 8)
 Ui.skin(card, "board", 3)
 Ui.list(card, 3)
-local coins = Ui.text(card, "Loading", { Name = "Coins", LayoutOrder = 1, Font = Ui.TITLE, TextSize = 20 })
-local health = Ui.text(card, "", { Name = "Health", LayoutOrder = 2, TextSize = 14, TextColor3 = Ui.TOXIC })
-local boost = Ui.text(card, "", { Name = "Boost", LayoutOrder = 3, TextSize = 14, TextColor3 = Ui.AMBER })
-local trip = Ui.text(card, "", { Name = "Trip", LayoutOrder = 4, TextSize = 14, TextColor3 = Ui.AMBER })
-local hint = Ui.text(card, "", { Name = "Hint", LayoutOrder = 5, TextSize = 13, TextColor3 = Ui.MUTED })
-local stats = Ui.text(card, "", { Name = "Numbers", LayoutOrder = 6, TextSize = 15, Visible = false })
-local role = Ui.text(card, "", { Name = "Role", LayoutOrder = 7, TextSize = 15, Visible = false })
-local switch = Ui.button(card, "Switch role", Ui.CREAM, function()
-	Remotes.Act:FireServer("switchRole")
-end)
-switch.Name = "Switch"
-switch.LayoutOrder = 8
-switch.TextSize = 14
-switch.Visible = false
+local health = Ui.text(card, "", { Name = "Health", LayoutOrder = 1, TextSize = 14, TextColor3 = Ui.TOXIC })
+local boost = Ui.text(card, "", { Name = "Boost", LayoutOrder = 2, TextSize = 14, TextColor3 = Ui.AMBER })
+local trip = Ui.text(card, "", { Name = "Trip", LayoutOrder = 3, TextSize = 14, TextColor3 = Ui.AMBER })
 
 -- Announcements and messages stack up from the bottom, clear of the chat and the thumbstick.
 local stack = Ui.make("Frame", gui, {
@@ -150,7 +135,7 @@ local function holdOpenItem()
 	stack.Position = UDim2.new(0.5, 0, 1, if CaseStrip.isOpen() then -24 else -82)
 end
 
-Hotbar.setUp(gui, function(id)
+local function chooseItem(id: string)
 	if not state or state.role == "none" then
 		return
 	end
@@ -164,25 +149,12 @@ Hotbar.setUp(gui, function(id)
 		Panel.toggle(id :: any)
 	end
 	holdOpenItem()
-end)
+end
+Hotbar.setUp(gui, chooseItem)
 for _, name in { "Panel", "Quiz", "CaseStrip" } do
 	gui[name]:GetPropertyChangedSignal("Visible"):Connect(holdOpenItem)
 end
 
-local areStatsOpen = false
-local function toggleStats()
-	areStatsOpen = not areStatsOpen
-	Ui.onClick()
-	Ui.pop(card, 0.95)
-	if state then
-		drawStats()
-	end
-end
-card.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		toggleStats()
-	end
-end)
 -- E also picks, spins and buys, so it only opens the stats when there is nothing to use nearby.
 local prompts = 0
 ProximityPromptService.PromptShown:Connect(function()
@@ -197,7 +169,7 @@ Ui.make("InputBinding", statsAction, { KeyCode = Enum.KeyCode.E })
 Ui.make("InputBinding", statsAction, { KeyCode = Enum.KeyCode.ButtonY })
 statsAction.Pressed:Connect(function()
 	if prompts == 0 and not UserInputService:GetFocusedTextBox() then
-		toggleStats()
+		chooseItem("stats")
 	end
 end)
 Guide.setUp(gui, function()
@@ -208,40 +180,7 @@ local function clock(seconds: number): string
 	return `{seconds // 60}:{string.format("%02d", seconds % 60)}`
 end
 
--- Coins count up or down instead of jumping.
-local purse = Instance.new("NumberValue")
-purse.Changed:Connect(function(value)
-	coins.Text = `{math.round(value)} coins`
-end)
-local function countTo(amount: number)
-	if purse.Value == amount then
-		coins.Text = `{amount} coins`
-		return
-	end
-	TweenService:Create(purse, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Value = amount }):Play()
-end
-
-local function drawSwitch()
-	local wait = math.ceil(state.switchAt - Workspace:GetServerTimeNow())
-	if wait > 0 then
-		switch.Text = `Switch in {clock(wait)}`
-	else
-		switch.Text = `Switch to {if state.role == "witch" then "Forager" else "Witch"}`
-	end
-	switch.BackgroundColor3 = if wait <= 0 then Ui.CREAM else Ui.MUTED
-end
-
-function drawStats()
-	stats.Text = `Speed {state.stats.speed}\nJump {state.stats.jump}\nNose {state.stats.nose}`
-	stats.Visible, role.Visible = areStatsOpen, areStatsOpen
-	switch.Visible = areStatsOpen and state.role ~= "none" and state.canSwitch
-	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local how = if isTouch then "Tap" else "Press E"
-	hint.Text = if areStatsOpen then `{how} to close` else `{how} for your stats`
-end
-
 local function draw()
-	countTo(state.coins)
 	local poisoned = state.health.status == "poisoned"
 	health.Visible = poisoned
 	if poisoned then
@@ -251,20 +190,19 @@ local function draw()
 	if state.boost then
 		boost.Text = `Potion: +{state.boost.strength} {state.boost.stat}, {clock(state.boost.secondsLeft)}`
 	end
-	local level = if state.role == "none" then "" else ` {state.roleLevel}`
-	local locked = if state.role ~= "none" and not state.canSwitch then ` (switch at {Roles.SWITCH_LEVEL})` else ""
-	role.Text = `{ROLE_NAMES[state.role]}{level}{locked}`
 	trip.Visible = state.tripSeconds ~= nil
 	if state.tripSeconds then
 		trip.Text = `Strange place: {clock(state.tripSeconds)} left`
 	end
-	drawStats()
-	drawSwitch()
+	card.Visible = health.Visible or boost.Visible or trip.Visible
 	Hotbar.label("basket", "Basket", `{#state.basket}/{state.basketSize}`)
 	Hotbar.label("potions", "Potions", if #state.potions > 0 then tostring(#state.potions) else "")
 	Hotbar.label("rides", if state.riding == "walking" then "Rides" else "Get off", "")
 	Panel.draw(state, results)
-	Guide.show(if state.role == "none" then "done" else state.tutorial, card.AbsoluteSize.Y + 16)
+	Guide.show(
+		if state.role == "none" then "done" else state.tutorial,
+		if card.Visible then card.AbsoluteSize.Y + 16 else 8
+	)
 end
 
 local shown: { [TextLabel]: number } = {}
@@ -400,9 +338,6 @@ while true do
 	Hotbar.label("quiz", QuizPanel.label(), "")
 	Hotbar.glow("quiz", QuizPanel.isOn())
 	holdOpenItem()
-	if state then
-		drawSwitch()
-	end
 	local character = player.Character
 	local nearest, best = nil, if state then state.senseRange else 0
 	if character then

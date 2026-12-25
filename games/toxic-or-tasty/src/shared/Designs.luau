@@ -191,8 +191,8 @@ local function roof(): Shapes.Mesh
 end
 
 -- A soft box with rounded corners. The outline is { scale, height } from the top down.
-local function box(outline: { { number } }, width: number, depth: number, paint: Paint): Shapes.Mesh
-	return Shapes.surface(#outline - 1, 28, function(ring, angle)
+local function box(outline: { { number } }, width: number, depth: number, paint: Paint, sides: number?): Shapes.Mesh
+	return Shapes.surface(#outline - 1, sides or 28, function(ring, angle)
 		local step = outline[math.round(ring * (#outline - 1)) + 1]
 		local x, z = math.cos(angle), math.sin(angle)
 		-- A power below 1 pushes a circle out toward the corners.
@@ -291,6 +291,90 @@ end
 local function fur(y: number, _: number, angle: number): Shapes.Color
 	local streak = math.sin(angle * 11 + y * 5) * 0.12
 	return Shapes.mix(SHADE, WHITE, 0.62 + math.sin(angle) * 0.42 + streak)
+end
+
+-- One soft wooden board, standing up with its bottom at height 0.
+local function board(width: number, height: number, depth: number, at: Shapes.Point, shade: number): Shapes.Mesh
+	local soft = math.min(0.12, height / 3)
+	local outline = { { 0, height }, { 0.94, height }, { 1, height - soft }, { 1, soft }, { 0.94, 0 }, { 0, 0 } }
+	local color = Shapes.mix(BARK_DARK, { 0.68, 0.49, 0.33 }, shade)
+	return Shapes.move(box(outline, width, depth, plain(color), 12), at)
+end
+
+-- A market counter: uneven boards with a thick top.
+local function counter(): Shapes.Mesh
+	local parts = { board(9.6, 0.45, 3, { 0, 2.75, 0 }, 1) }
+	for step = 0, 6 do
+		local shade = 0.62 + (step * 3 % 4) * 0.09
+		table.insert(parts, board(1.24, 2.75 - (step * 5 % 3) * 0.05, 0.3, { -3.84 + step * 1.28, 0, 1.05 }, shade))
+		table.insert(parts, board(1.24, 2.75, 0.3, { -3.84 + step * 1.28, 0, -1.05 }, shade - 0.1))
+	end
+	for _, x in { -4.35, 4.35 } do
+		table.insert(parts, board(0.35, 2.75, 2.3, { x, 0, 0 }, 0.6))
+	end
+	return Shapes.join(parts)
+end
+
+local function boot(): Shapes.Mesh
+	local leg = Shapes.tube(
+		{
+			{ 0, 1.5, -0.1, 0.02 },
+			{ 0, 1.5, -0.1, 0.4 },
+			{ 0, 1.32, -0.1, 0.42 },
+			{ 0, 0.8, -0.1, 0.33 },
+			{ 0, 0.3, -0.05, 0.38 },
+			{ 0, 0.1, 0, 0.36 },
+		},
+		12,
+		function(y)
+			return if y > 1.3 then WHITE else { 0.8, 0.76, 0.72 }
+		end
+	)
+	local foot =
+		Shapes.move(Shapes.blob({ 0.4, 0.34, 0.68 }, 3, 0, 7, 12, plain({ 0.8, 0.76, 0.72 })), { 0, 0.3, 0.32 })
+	local sole = Shapes.move(
+		box({ { 0, 0.14 }, { 1, 0.12 }, { 1, 0 }, { 0, 0 } }, 0.86, 1.4, plain({ 0.35, 0.28, 0.25 }), 14),
+		{ 0, 0, 0.22 }
+	)
+	return Shapes.join({ leg, foot, sole })
+end
+
+-- A stone tooth that hangs down from 0 to -1, with rings where water ran.
+local function stalactite(): Shapes.Mesh
+	return Shapes.surface(9, 11, function(ring, angle)
+		local bump = 1 + Shapes.bumps(4, angle, ring * 5) * 0.12 + math.sin(ring * 22) * 0.05
+		local radius = 0.5 * (1 - ring) ^ 1.35 * bump
+		return math.cos(angle) * radius, -ring, math.sin(angle) * radius
+	end, function(y)
+		return Shapes.mix(WHITE, SHADE, y + 1)
+	end)
+end
+
+-- Roots that twist around each other, 1 high. A pillar spreads into the floor, the others hang free.
+local function roots(strands: number, isPillar: boolean): Shapes.Mesh
+	local parts = {}
+	for strand = 1, strands do
+		local path = {}
+		-- Hanging roots end at different heights.
+		local length = if isPillar then 1 else 1 - (strand * 3 % strands) / strands * 0.55
+		for step = 0, 12 do
+			local down = step / 12
+			local turn = strand / strands * math.pi * 2 + down * 5.5
+			local atTop, atBottom = math.max(0, 0.3 - down) / 0.3, math.max(0, down - 0.7) / 0.3
+			local spread = 0.13 + 0.3 * atTop ^ 2 + (if isPillar then 0.34 * atBottom ^ 2 else 0.12 * down)
+			local thick = 0.085
+				* (1 - 0.6 * (if isPillar then atTop else 0))
+				* (1 - 0.85 * (if isPillar then atBottom * 0.7 else down))
+			table.insert(path, { math.cos(turn) * spread, 0.5 - down * length, math.sin(turn) * spread, thick })
+		end
+		table.insert(
+			parts,
+			Shapes.tube(path, 6, function(y, _, angle)
+				return Shapes.mix(BARK_DARK, BARK, 0.55 + math.sin(angle * 2 + y * 24) * 0.35)
+			end)
+		)
+	end
+	return Shapes.join(parts)
 end
 
 -- The face of the prize wheel. Every slice is exactly as wide as its odds.
@@ -573,6 +657,15 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 				return if y < -0.31 then { 0.24, 0.19, 0.18 } else Shapes.mix(SHADE, WHITE, y + 0.6)
 			end
 		)
+	end,
+	counter = counter,
+	boot = boot,
+	stalactite = stalactite,
+	twistedRoot = function()
+		return roots(6, true)
+	end,
+	hangingRoot = function()
+		return roots(5, false)
 	end,
 	basketBowl = function()
 		return Shapes.lathe(

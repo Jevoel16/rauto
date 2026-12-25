@@ -16,6 +16,7 @@ local KEYS = {
 	Enum.KeyCode.Four,
 	Enum.KeyCode.Five,
 	Enum.KeyCode.Six,
+	Enum.KeyCode.Seven,
 }
 local SLOT = Vector2.new(60, 64)
 

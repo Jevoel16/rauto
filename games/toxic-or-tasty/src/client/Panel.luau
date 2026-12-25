@@ -3,6 +3,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Chests = require(ReplicatedStorage.Shared.Chests)
 local Colors = require(ReplicatedStorage.Shared.Colors)
@@ -29,6 +30,8 @@ for _, chest in Chests do
 	RIDE_COUNT += #chest.rides
 end
 local ITEMS = { "basket", "boots", "lens" }
+-- Where a player spends or earns, so the coins show at the top.
+local COIN_PAGES = { basket = true, shop = true, stall = true, potions = true }
 local ABOUT = {
 	basket = "Carry more mushrooms.",
 	boots = "Walk faster.",
@@ -43,6 +46,7 @@ local TITLES = {
 	rides = "Rides",
 	wheel = "Ride Wheel",
 	choose = "Choose your role",
+	stats = "Your stats",
 }
 
 export type Page =
@@ -56,6 +60,7 @@ export type Page =
 	| "rides"
 	| "wheel"
 	| "choose"
+	| "stats"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
 local Panel = {}
@@ -66,6 +71,7 @@ local frame: Frame
 local title: TextLabel
 local content: ScrollingFrame
 local closeButton: TextButton
+local purse: TextLabel
 local latest: any
 local latestResults: { Result } = {}
 local stall: any = { sellerId = 0, sellerName = "", potions = {} }
@@ -584,6 +590,44 @@ local function drawWheel(state: any)
 	end
 end
 
+local STAT_ABOUT = { speed = "Walking speed", jump = "Jumping height", nose = "How far you smell mushrooms" }
+
+local function clockText(seconds: number): string
+	return `{seconds // 60}:{string.format("%02d", seconds % 60)}`
+end
+
+local function switchWait(state: any): number
+	return math.max(0, math.ceil(state.switchAt - Workspace:GetServerTimeNow()))
+end
+
+local function drawStats(state: any)
+	local numbers = row(1)
+	Ui.text(numbers, `{state.coins} coins`, { LayoutOrder = 1, Font = Ui.TITLE, TextSize = 22, TextColor3 = Ui.AMBER })
+	for order, stat in { "speed", "jump", "nose" } do
+		local name = string.upper(string.sub(stat, 1, 1)) .. string.sub(stat, 2)
+		Ui.text(numbers, `{name}: {state.stats[stat]}`, { LayoutOrder = order * 2, TextSize = 18 })
+		Ui.text(numbers, STAT_ABOUT[stat], { LayoutOrder = order * 2 + 1, TextSize = 14, TextColor3 = Ui.MUTED })
+	end
+
+	local role = row(2)
+	local name = if state.role == "witch" then "Witch" else "Forager"
+	local other = if state.role == "witch" then "Forager" else "Witch"
+	Ui.text(role, `{name}, level {state.roleLevel}`, { LayoutOrder = 1, TextSize = 18 })
+	if not state.canSwitch then
+		Ui.text(role, `Reach level {Roles.SWITCH_LEVEL} to unlock the {other} too.`, {
+			LayoutOrder = 2,
+			TextColor3 = Ui.MUTED,
+		})
+		return
+	end
+	local wait = switchWait(state)
+	local label = if wait > 0 then `Switch in {clockText(wait)}` else `Switch to {other}`
+	local button = Ui.button(role, label, if wait > 0 then Ui.MUTED else Ui.CREAM, function()
+		Act:FireServer("switchRole")
+	end)
+	button.LayoutOrder = 2
+end
+
 local CHOICES = {
 	{
 		id = "witch",
@@ -680,6 +724,14 @@ function Panel.setUp(gui: ScreenGui)
 	Ui.skin(frame, "board", 3)
 	Ui.sprig(frame)
 	title = Ui.text(frame, "", { Font = Ui.TITLE, TextSize = 24, Size = UDim2.new(1, -90, 0, 36) })
+	purse = Ui.text(frame, "", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -88, 0, 0),
+		Size = UDim2.new(0.5, 0, 0, 40),
+		TextSize = 16,
+		TextColor3 = Ui.AMBER,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
 	closeButton = Ui.button(frame, "Close", Ui.CREAM, function()
 		Panel.show("closed")
 	end)
@@ -714,6 +766,8 @@ local function contents(state: any, friend: Player?): any
 		return { latestResults, clues, math.ceil(state.secondsToChange / 60) }
 	elseif page == "choose" then
 		return {}
+	elseif page == "stats" then
+		return { state.coins, state.stats, state.role, state.roleLevel, state.canSwitch, switchWait(state) }
 	elseif page == "wheel" then
 		return { state.rolls, state.mayBuyRolls, state.rides, openChest }
 	elseif page == "rides" then
@@ -732,6 +786,8 @@ function Panel.draw(state: any, results: { Result })
 	end
 	closeButton.Visible = page ~= "choose"
 	frame.Visible = page ~= "closed" and state ~= nil
+	purse.Visible = COIN_PAGES[page] == true
+	purse.Text = if state then `{state.coins} coins` else ""
 	if not frame.Visible then
 		drawn = ""
 		return
@@ -762,6 +818,8 @@ function Panel.draw(state: any, results: { Result })
 		drawRides(state)
 	elseif page == "wheel" then
 		drawWheel(state)
+	elseif page == "stats" then
+		drawStats(state)
 	elseif page == "choose" then
 		drawChoices()
 	else
@@ -815,7 +873,7 @@ function Panel.refresh()
 		then
 			Panel.show("closed")
 		end
-	elseif page == "potions" then
+	elseif page == "potions" or page == "stats" then
 		Panel.draw(latest, latestResults)
 	end
 end

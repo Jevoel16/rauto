@@ -71,17 +71,17 @@ Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Pois
 
 ## Controls and items
 
-Basket, Potions, Notebook, Signs, Rides and Quiz are items in a bar at the bottom. Choosing one puts it in the hand, where others can see it, and opens its page. Closing the page puts it away.
+Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at the bottom. Choosing one puts it in the hand, where others can see it, and opens its page. Closing the page puts it away.
 
 | Action            | Keyboard                        | Phone                  | Controller            |
 | ----------------- | ------------------------------- | ---------------------- | --------------------- |
-| Choose an item    | 1 to 6, or click it             | Tap it                 | not yet               |
-| Open your stats   | E, when nothing nearby needs it | Tap your coins         | Y                     |
+| Choose an item    | 1 to 7, or click it             | Tap it                 | not yet               |
+| Open your stats   | E, when nothing nearby needs it | Tap Stats              | Y                     |
 | Pick, spin, buy   | E                               | Tap the prompt         | X                     |
 | Steer a ride      | WASD                            | Thumbstick             | Left stick            |
 | Broom up and down | Space and Left Shift            | Up and Down buttons    | A and B               |
 
-- Coins and warnings (poison, potion time, time left in a portal) always show. Speed, jump, nose and the role are in the stats.
+- Coins, speed, jump, nose and the role are in Stats. Only poison, potion time and the time left in a portal show on their own.
 - A broom stops a little above the ground, hills included. The rider holds the front end of the handle while it moves.
 - Roblox's mouse lock also uses Left Shift, so it is turned off in `default.project.json`.
 - `src/client/Riders.luau` moves a ride and its rider with the same numbers, so they can't drift apart.
@@ -183,7 +183,7 @@ The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on
 - **Near camp:** Thimble Dell, Old Mill, Foggy Marsh, Owl Hill, Stone Arch. New players find mushrooms here within seconds.
 - **Farther out:** Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
 - **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones need a broom from a chest.
-- **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp.
+- **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp. `src/server/Scenery.luau` carves their walls from terrain when the game starts, and leaves room around every mushroom and portal spot. Crystal Caves has glowing crystals and stone teeth; Root Cellar has twisted roots, barrels, jars and lanterns.
 - Up to 30 mushrooms grow at once, a new one every 10 seconds. Each stays for 5 minutes.
 
 Everything goes in `Workspace.Map`:
