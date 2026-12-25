@@ -168,7 +168,7 @@ local function drawBasket(state: any)
 	if #state.basket == 0 then
 		Ui.text(content, "Nothing here yet. Listen for an announcement, then hold E or tap a mushroom to pick it.")
 	end
-	local canBrew = Stations.isNear(player, "Cauldron")
+	local canBrew, canSell = Stations.isNear(player, "Cauldron"), Stations.isNear(player, "Merchant")
 	-- Smaller on a phone, so the signs and the buttons fit without scrolling.
 	local picture = if isSmall then 48 else 84
 	for order, mushroom in state.basket do
@@ -201,6 +201,8 @@ local function drawBasket(state: any)
 			local label = choice[1]
 			if choice[2] == "brew" and not canBrew then
 				label, color = "Brew at the cauldron", Ui.MUTED
+			elseif choice[2] == "sell" and not canSell then
+				label, color = "Sell at the merchant", Ui.MUTED
 			end
 			local button = Ui.button(buttons, label, color, function()
 				Act:FireServer(choice[2], mushroom.id)
@@ -757,7 +759,7 @@ function Panel.setUp(gui: ScreenGui)
 		ZIndex = 4,
 		Visible = false,
 	})
-	limit = Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(460, 396) })
+	limit = Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(520, 396) })
 	Ui.corner(frame, 12)
 	Ui.pad(frame, 14, 12)
 	Ui.skin(frame, "board", 3)
@@ -799,7 +801,7 @@ function Panel.fit(small: boolean)
 	isSmall = small
 	frame.Position = UDim2.fromScale(0.5, if small then 0.5 else 0.45)
 	frame.Size = if small then UDim2.fromScale(0.94, 0.94) else UDim2.fromScale(0.9, 0.8)
-	limit.MaxSize = Vector2.new(if small then 620 else 460, 396)
+	limit.MaxSize = Vector2.new(if small then 620 else 520, 396)
 	Panel.draw(latest, latestResults)
 end
 
@@ -813,6 +815,7 @@ local function contents(state: any, friend: Player?): any
 			state.tutorial,
 			state.health.status,
 			Stations.isNear(player, "Cauldron"),
+			Stations.isNear(player, "Merchant"),
 		}
 	elseif page == "potions" then
 		return { state.potions, if friend then friend.UserId else 0, state.boost ~= nil, replacing or "" }
