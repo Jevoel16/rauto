@@ -69,3 +69,10 @@
 **Options:** show names and pictures, or show each ride as a silhouette with its rarity and exact chance.
 **Choice:** the silhouette. Every ride is listed with its real chance, down to 0.000002%, and nothing is rounded.
 **Trade-off:** Roblox's page on paid random items doesn't mention unnamed prizes. Check it again before turning on paid spins. Showing the names is a small change in `Panel.luau`.
+
+## Toxic or Tasty: one server at a time per save
+
+**Problem:** a player who changes servers quickly could load an old save, and either server could then overwrite the newer one.
+**Options:** a library such as ProfileStore, or a small lock stored next to the progress.
+**Choice:** the lock, in `src/server/SaveLock.luau`. The new server waits up to 35 seconds for the last one to let go, and a save from a server without the lock is refused.
+**Trade-off:** after a server crash, a player waits up to 3 minutes before they can join again. Servers still running the version from before the lock ignore it, so restart all servers after publishing this one.

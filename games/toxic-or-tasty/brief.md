@@ -151,6 +151,7 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 - **A second poisonous mushroom while poisoned kills you.** You wake up healthy in the middle of camp, which also ends a portal trip, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Only the active role loses. Good mushrooms raise the stats again.
 - The basket warns about it in red. In the tutorial it can't happen: the worse of the two poisons stays instead.
 - A potion raises one stat for 3 minutes, or longer when a witch brewed it. Anyone can drink it.
+- Only one potion runs at a time. Drinking another ends it early, so the button asks for a second press first.
 - A potion also weakens poison, **only when another player brewed it**.
 - Poison wears off by itself after 10 minutes of playing. Without this, someone alone on a server would stay poisoned.
 
@@ -218,7 +219,7 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [x] Server, screens, map and 200 mushroom models
 - [x] Playtest alone, on a computer and a phone screen
 - [ ] Playtest with two players: giving, selling and the potion cure
-- [ ] Playtest saving, which needs a published place
+- [ ] Playtest saving, which needs a published place: leave and rejoin another server right away, and check that nothing is lost
 - [x] Leaderboards, market potions, rides, the Ride Wheel with chests, and holiday portals
 - [ ] Playtest real purchases, which need a published place and product IDs
 - [x] Sounds, the careful pull and the guide for new players
