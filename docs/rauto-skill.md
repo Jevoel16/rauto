@@ -55,6 +55,7 @@ Lessons from building:
 - To test long timers, shorten them in the source for one build, then put them back before committing.
 - If Studio is in Play mode and you didn't start it, the user may be playing. Check before stopping it.
 - Creator Store audio from random users may be stolen. Use Roblox's own sounds or Pro Sound Effects, and tell the user you can't hear them.
+- `user_mouse_input` uses the game's own coordinates, not the screenshot's, which can be scaled. Click with `instance_path`, or read `AbsolutePosition` first.
 - The phone view resets when a place closes. Set it again before each phone check.
 - For better models without uploads, copy `Shapes.luau`, `Designs.luau` and `MeshMaker.luau` from `games/toxic-or-tasty`. Triangles go counterclockwise, and each mesh must be centred.
 - Terrain is drawn 2 studs above the top of a filled block. Water needs `WriteVoxelChannels`. Grass and water settings go in `default.project.json`, because scripts can't set `Decoration`.
