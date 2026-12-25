@@ -151,6 +151,15 @@ local function drawBasket(state: any)
 			{ TextColor3 = Ui.AMBER }
 		)
 	end
+	local isRisky = state.health.status == "poisoned" and state.tutorial == "done"
+	if isRisky then
+		Ui.text(
+			content,
+			"You're still poisoned. Another poisonous mushroom will kill you and take a tenth of your stats for good. "
+				.. "A potion from another player can cure you.",
+			{ TextColor3 = Ui.RED }
+		)
+	end
 	if #state.basket == 0 then
 		Ui.text(content, "Nothing here yet. Listen for an announcement, then hold E or tap a mushroom to pick it.")
 	end
@@ -166,6 +175,9 @@ local function drawBasket(state: any)
 		local buttons = strip(card, 4)
 		for index, choice in { { "Eat", "eat" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } } do
 			local color = if choice[2] == "drop" then Ui.MUTED else Ui.AMBER
+			if choice[2] == "eat" and isRisky then
+				color = Ui.RED
+			end
 			local button = Ui.button(buttons, choice[1], color, function()
 				Act:FireServer(choice[2], mushroom.id)
 			end)
@@ -755,7 +767,7 @@ end
 -- Everything a page shows. Redrawing only when it changes keeps scrolling and typing smooth.
 local function contents(state: any, friend: Player?): any
 	if page == "basket" then
-		return { state.basket, state.notebook, clues, state.tutorial }
+		return { state.basket, state.notebook, clues, state.tutorial, state.health.status }
 	elseif page == "potions" then
 		return { state.potions, if friend then friend.UserId else 0 }
 	elseif page == "stall" then

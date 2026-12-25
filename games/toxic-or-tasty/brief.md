@@ -138,7 +138,9 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 
 ## Poison and potions
 
-- Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one. A second poisoning keeps the worse of the two.
+- Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one.
+- **A second poisonous mushroom while poisoned kills you.** You come back healthy, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Only the active role loses. Good mushrooms raise the stats again.
+- The basket warns about it in red. In the tutorial it can't happen: the worse of the two poisons stays instead.
 - A potion raises one stat for 3 minutes, or longer when a witch brewed it. Anyone can drink it.
 - A potion also weakens poison, **only when another player brewed it**.
 - Poison wears off by itself after 10 minutes of playing. Without this, someone alone on a server would stay poisoned.

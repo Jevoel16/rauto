@@ -65,6 +65,8 @@ Profile.MARKET_SECONDS = 300
 -- What a paid roll becomes for a player whose country bans paid random items.
 Profile.COINS_FOR_ROLL = 1_500
 Profile.MOST_RECEIPTS = 100
+-- Dying from poison takes one part in this many of each stat.
+Profile.DEATH_PART = 10
 
 function Profile.new(): Profile
 	return {
@@ -168,9 +170,30 @@ function Profile.poisonFrom(profile: Profile, mushroom: Mushroom.Mushroom, ride:
 	return if profile.tutorial == "done" then strength else math.min(strength, Tutorial.MOST_POISON)
 end
 
-function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.Ride?): Profile
+-- Beginners are safe from it until they finish the tutorial.
+function Profile.wouldDie(profile: Profile, mushroom: Mushroom.Mushroom): boolean
+	return mushroom.poisonous and profile.health.status == "poisoned" and profile.tutorial == "done"
+end
+
+-- A tenth of every stat of the active role is gone for good, and at least 1 of what there is.
+local function die(profile: Profile): (Profile, Points)
+	assert(profile.role ~= "none", "choose a role before eating")
+	local points = table.clone(profile.points)
+	local left, lost = {}, {}
+	for stat, value in points[profile.role] do
+		lost[stat] = math.ceil(value / Profile.DEATH_PART)
+		left[stat] = value - lost[stat]
+	end
+	points[profile.role] = left
+	return with(profile, { points = points, health = Health.healthy() }), lost
+end
+
+-- Also returns the lost stats when it was deadly.
+function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.Ride?): (Profile, Points?)
 	local rarity = Rarities[mushroom.rarity]
-	if mushroom.poisonous then
+	if Profile.wouldDie(profile, mushroom) then
+		return die(profile)
+	elseif mushroom.poisonous then
 		return with(profile, { health = Health.poison(profile.health, Profile.poisonFrom(profile, mushroom, ride)) })
 	end
 	assert(profile.role ~= "none", "choose a role before eating")

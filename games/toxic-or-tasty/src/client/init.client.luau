@@ -136,7 +136,8 @@ local function holdOpenItem()
 end
 
 local function chooseItem(id: string)
-	if not state or state.role == "none" then
+	-- Both hands are busy while pulling a mushroom.
+	if not state or state.role == "none" or PullBar.isOn() then
 		return
 	end
 	if id == "quiz" then
@@ -184,7 +185,8 @@ local function draw()
 	local poisoned = state.health.status == "poisoned"
 	health.Visible = poisoned
 	if poisoned then
-		health.Text = `Poisoned: -{state.health.strength} all stats, {clock(state.health.secondsLeft)}`
+		health.Text =
+			`Poisoned: -{state.health.strength} all stats, {clock(state.health.secondsLeft)}\nAnother one is deadly.`
 	end
 	boost.Visible = state.boost ~= nil
 	if state.boost then

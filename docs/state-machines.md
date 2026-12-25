@@ -41,11 +41,13 @@ Owner: `games/toxic-or-tasty/src/shared/Health.luau`. Strength and time left exi
 | State      | Event    | Next state                                                    |
 | ---------- | -------- | ------------------------------------------------------------- |
 | `healthy`  | `poison` | `poisoned`                                                    |
-| `poisoned` | `poison` | `poisoned`, with the worse strength and a new timer           |
+| `poisoned` | `poison` | `healthy`, after dying and losing stats (`Profile.eat`)       |
 | `poisoned` | `cure`   | `healthy`, or `poisoned` and weaker if the potion is too weak |
 | `poisoned` | `tick`   | `healthy` once the time is up, otherwise `poisoned`           |
 
 `cure` and `tick` leave a healthy player healthy.
+
+In the tutorial a second `poison` never kills. The worse of the two strengths stays, with a new timer.
 
 ## Toxic or Tasty: role
 

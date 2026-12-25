@@ -241,3 +241,34 @@ assert(Profile.read(winner).quizDay == 20_000, "the day is saved")
 local old: any = table.clone(winner)
 old.quizDay = nil
 assert(Profile.read(old).quizDay == 0, "reads a save from before the quiz")
+
+-- A second poisonous mushroom while poisoned is deadly.
+local strong = table.clone(new)
+strong.tutorial = "done"
+strong.role = "forager"
+strong.points = { witch = { speed = 50, jump = 50, nose = 50 }, forager = { speed = 40, jump = 5, nose = 0 } }
+local once, nothing = Profile.eat(strong, mushroom(true, 2))
+assert(once.health.status == "poisoned" and nothing == nil, "the first one only poisons")
+assert(once.points.forager.speed == 40, "and takes nothing for good")
+assert(
+	Profile.wouldDie(once, mushroom(true, 1)) and not Profile.wouldDie(once, mushroom(false, 1)),
+	"only poison is deadly"
+)
+local dead, lost = Profile.eat(once, mushroom(true, 1))
+assert(lost and lost.speed == 4 and lost.jump == 1 and lost.nose == 0, "loses a tenth, at least 1 of what there is")
+assert(dead.points.forager.speed == 36 and dead.points.forager.jump == 4, "for good")
+assert(dead.points.witch.speed == 50, "the other role keeps its stats")
+assert(dead.health.status == "healthy", "and comes back without poison")
+assert(once.points.forager.speed == 40, "the old profile isn't changed")
+local fedAgain = dead
+for _ = 1, 40 do
+	fedAgain = Profile.eat(fedAgain, mushroom(false, 1))
+end
+local function sum(points: any): number
+	return points.speed + points.jump + points.nose
+end
+assert(sum(fedAgain.points.forager) == sum(dead.points.forager) + 40, "good mushrooms raise the stats again")
+local learner = table.clone(once)
+learner.tutorial = "decide"
+local spared, none = Profile.eat(learner, mushroom(true, 1))
+assert(spared.health.status == "poisoned" and none == nil, "a beginner in the tutorial survives")

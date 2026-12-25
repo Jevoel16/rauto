@@ -67,6 +67,10 @@ function PullBar.setUp(gui: ScreenGui)
 	end)
 end
 
+function PullBar.isOn(): boolean
+	return stop ~= nil
+end
+
 -- Runs the bar and calls back with the moment it was stopped.
 function PullBar.start(pull: Pull.Pull, onStop: (seconds: number) -> ())
 	if stop then

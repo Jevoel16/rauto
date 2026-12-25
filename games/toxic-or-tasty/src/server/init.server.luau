@@ -256,6 +256,30 @@ end
 -- An action returns true when it sends the new state itself, later.
 local actions: { [string]: (Player, PlayerSession, any, any) -> boolean? } = {}
 
+local function lossText(lost: Profile.Points): string
+	local parts = {}
+	for _, stat in Mushroom.STATS do
+		if lost[stat] > 0 then
+			table.insert(parts, `{lost[stat]} {stat}`)
+		end
+	end
+	if #parts == 0 then
+		return "You had no stats to lose yet."
+	end
+	return `You lost {table.concat(parts, ", ")} for good.`
+end
+
+-- After a moment, so the player sees why.
+local function killSoon(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	task.delay(1.2, function()
+		if humanoid then
+			humanoid.Health = 0
+		end
+	end)
+end
+
 function actions.eat(player, session, id)
 	local mushroom = takeFromBasket(session, id, "used")
 	if not mushroom then
@@ -263,7 +287,16 @@ function actions.eat(player, session, id)
 	end
 	local rarity = Rarities[mushroom.rarity]
 	local poison = Profile.poisonFrom(session.profile, mushroom, session.ride)
-	session.profile = Profile.eat(session.profile, mushroom, session.ride)
+	local lost
+	session.profile, lost = Profile.eat(session.profile, mushroom, session.ride)
+	if lost then
+		-- Saved right away, so leaving can't undo it.
+		task.spawn(Saves.autosave, player.UserId, session.profile)
+		Body.pose(player, "sick")
+		reveal(player, mushroom, `Two poisons are deadly! {lossText(lost)}`, false, "poison")
+		killSoon(player)
+		return
+	end
 	Body.pose(player, if mushroom.poisonous then "sick" else "eat")
 	if mushroom.poisonous then
 		reveal(player, mushroom, `Poisonous! All your stats drop by {poison}.`, false, "poison")
