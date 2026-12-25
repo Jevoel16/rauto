@@ -1,0 +1,83 @@
+local Meshes = require("./Meshes")
+
+local CREAM = Color3.fromRGB(246, 236, 212)
+local WICKER = Color3.fromRGB(206, 158, 96)
+local WOOD = Color3.fromRGB(140, 98, 66)
+local LEATHER = Color3.fromRGB(134, 78, 50)
+local STRAW = Color3.fromRGB(222, 188, 116)
+local RED = Color3.fromRGB(214, 82, 70)
+local GOLD = Color3.fromRGB(248, 200, 84)
+local GREEN = Color3.fromRGB(132, 206, 116)
+
+type Add = (design: string, at: CFrame, scale: Vector3, color: Color3) -> BasePart
+
+local function turn(x: number, y: number, z: number): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+
+local function toadstool(add: Add, at: CFrame, size: number, color: Color3)
+	add("rod", at, Vector3.new(0.22, 0.6, 0.22) * size, CREAM)
+	add("dome", at * CFrame.new(0, 0.34 * size, 0), Vector3.new(0.8, 0.5, 0.8) * size, color)
+end
+
+-- The hand holds each one at the origin.
+local shapes: { [string]: (Add) -> () } = {}
+
+function shapes.basket(add)
+	toadstool(add, CFrame.new(-0.22, -0.72, 0.1), 0.9, RED)
+	toadstool(add, CFrame.new(0.28, -0.76, -0.12), 0.75, GOLD)
+	add("basketBowl", CFrame.new(0, -1.05, 0), Vector3.new(1.5, 0.95, 1.5), WICKER)
+	add("ring", CFrame.new(0, -0.68, 0) * turn(90, 0, 0), Vector3.new(1.35, 1.1, 1.35), WICKER)
+end
+
+function shapes.potions(add)
+	add("bottle", CFrame.new(0, 0.1, 0), Vector3.new(1, 1.35, 1), GREEN)
+	add("rod", CFrame.new(0, 0.82, 0), Vector3.new(0.3, 0.3, 0.3), WOOD)
+	add("ring", CFrame.new(0, 0.5, 0), Vector3.new(0.5, 0.7, 0.5), GOLD)
+end
+
+function shapes.notebook(add)
+	add("signBoard", CFrame.new(0, 0.5, 0), Vector3.new(1.2, 1.5, 0.24), CREAM)
+	for _, z in { -0.15, 0.15 } do
+		add("signBoard", CFrame.new(0, 0.5, z), Vector3.new(1.35, 1.65, 0.08), LEATHER)
+	end
+	add("rod", CFrame.new(-0.62, 0.5, 0), Vector3.new(0.3, 1.66, 0.36), LEATHER)
+	add("rod", CFrame.new(0.05, 0.35, 0.2), Vector3.new(0.2, 0.5, 0.08), CREAM)
+	add("dome", CFrame.new(0.05, 0.68, 0.2), Vector3.new(0.72, 0.46, 0.12), RED)
+end
+
+function shapes.signs(add)
+	add("rod", CFrame.new(0, 0.1, 0), Vector3.new(0.18, 1.9, 0.18), WOOD)
+	add("signBoard", CFrame.new(0, 0.85, 0.08), Vector3.new(1.6, 1.05, 0.18), STRAW)
+	-- A warning mark.
+	add("cone", CFrame.new(0, 0.98, 0.2) * turn(180, 0, 0), Vector3.new(0.3, 0.6, 0.12), RED)
+	add("ball", CFrame.new(0, 0.52, 0.2), Vector3.new(0.2, 0.2, 0.12), RED)
+end
+
+function shapes.rides(add)
+	local tilt = turn(0, 0, -28)
+	add("rod", tilt * CFrame.new(0, 0.2, 0), Vector3.new(0.17, 2.3, 0.17), WOOD)
+	add("bristles", tilt * CFrame.new(0, -1.2, 0), Vector3.new(0.85, 1.15, 0.85), STRAW)
+	add("ring", tilt * CFrame.new(0, -0.72, 0), Vector3.new(0.45, 0.8, 0.45), RED)
+end
+
+function shapes.quiz(add)
+	add("rod", CFrame.new(0, -0.1, 0), Vector3.new(0.18, 1.4, 0.18), WOOD)
+	add("ring", CFrame.new(0, 0.5, 0), Vector3.new(0.38, 0.8, 0.38), GOLD)
+	add("star", CFrame.new(0, 1.15, 0), Vector3.new(1.4, 1.4, 1.2), GOLD)
+end
+
+local ItemParts = {}
+
+function ItemParts.build(id: string): Model
+	local model = Instance.new("Model")
+	model.Name = id
+	shapes[id](function(design, at, scale, color)
+		local part = Meshes.piece(design, at, scale, color)
+		part.Parent = model
+		return part
+	end)
+	return model
+end
+
+return ItemParts

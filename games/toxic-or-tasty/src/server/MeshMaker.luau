@@ -77,6 +77,8 @@ function MeshMaker.setUp(): boolean
 		warn(`Using simple shapes. Turn on "Allow Mesh / Image APIs" in Experience Settings. {problem}`)
 		folder:ClearAllChildren()
 	end
+	-- Lets a player's device know when all of them have arrived.
+	folder:SetAttribute("Count", #folder:GetChildren())
 	folder.Parent = ReplicatedStorage
 	return ok
 end

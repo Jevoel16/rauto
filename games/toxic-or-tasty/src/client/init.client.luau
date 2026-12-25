@@ -2,9 +2,11 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Roles = require(ReplicatedStorage.Shared.Roles)
@@ -12,6 +14,7 @@ local Roles = require(ReplicatedStorage.Shared.Roles)
 local Flight = require(script.Flight)
 local CaseStrip = require(script.CaseStrip)
 local Guide = require(script.Guide)
+local Hotbar = require(script.Hotbar)
 local Motion = require(script.Motion)
 local Panel = require(script.Panel)
 local Poses = require(script.Poses)
@@ -26,8 +29,8 @@ local MOST_RESULTS = 12
 local WHERE = { ground = "in", tree = "up in a tree at", cave = "underground in" }
 local ROLE_NAMES = { none = "No role yet", witch = "Witch", forager = "Forager" }
 local QUIZ_NEWS = {
-	opened = "The mushroom quiz starts soon. Press Quiz to join.",
-	reminder = "One minute until the mushroom quiz. Press Quiz to join.",
+	opened = "The mushroom quiz starts soon. Choose Quiz to join.",
+	reminder = "One minute until the mushroom quiz. Choose Quiz to join.",
 	started = "The mushroom quiz has started. You can still join.",
 }
 local STATION_PAGES = { Merchant = "basket", Cauldron = "basket", Shop = "shop", Wheel = "wheel" }
@@ -36,6 +39,7 @@ local player = Players.LocalPlayer
 local state: any = nil
 local results: { Panel.Result } = {}
 local clues: { [string]: boolean } = {}
+local drawStats: () -> ()
 
 Ui.setUp()
 
@@ -46,75 +50,40 @@ local gui = Ui.make(
 	{ Name = "Foraging", ResetOnSpawn = false, DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }
 )
 
+-- Coins and warnings always show. Stats and the role open with E, or with a tap.
 local card = Ui.make("Frame", gui, {
 	Name = "Stats",
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -136, 0, 8),
+	Position = UDim2.new(1, -12, 0, 8),
 	Size = UDim2.fromOffset(190, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = Ui.WOOD,
+	Active = true,
 })
 Ui.corner(card, 10)
 Ui.pad(card, 12, 8)
 Ui.skin(card, "board", 3)
-Ui.list(card, 2)
+Ui.list(card, 3)
 local coins = Ui.text(card, "Loading", { Name = "Coins", LayoutOrder = 1, Font = Ui.TITLE, TextSize = 20 })
-local stats = Ui.text(card, "", { Name = "Numbers", LayoutOrder = 2, TextSize = 14 })
-local health = Ui.text(card, "", { Name = "Health", LayoutOrder = 3, TextSize = 14, TextColor3 = Ui.TOXIC })
-local boost = Ui.text(card, "", { Name = "Boost", LayoutOrder = 4, TextSize = 14, TextColor3 = Ui.AMBER })
-local role = Ui.text(card, "", { Name = "Role", LayoutOrder = 5, TextSize = 14 })
-local trip = Ui.text(card, "", { Name = "Trip", LayoutOrder = 6, TextSize = 14, TextColor3 = Ui.AMBER })
+local health = Ui.text(card, "", { Name = "Health", LayoutOrder = 2, TextSize = 14, TextColor3 = Ui.TOXIC })
+local boost = Ui.text(card, "", { Name = "Boost", LayoutOrder = 3, TextSize = 14, TextColor3 = Ui.AMBER })
+local trip = Ui.text(card, "", { Name = "Trip", LayoutOrder = 4, TextSize = 14, TextColor3 = Ui.AMBER })
+local hint = Ui.text(card, "", { Name = "Hint", LayoutOrder = 5, TextSize = 13, TextColor3 = Ui.MUTED })
+local stats = Ui.text(card, "", { Name = "Numbers", LayoutOrder = 6, TextSize = 15, Visible = false })
+local role = Ui.text(card, "", { Name = "Role", LayoutOrder = 7, TextSize = 15, Visible = false })
 local switch = Ui.button(card, "Switch role", Ui.CREAM, function()
 	Remotes.Act:FireServer("switchRole")
 end)
 switch.Name = "Switch"
-switch.LayoutOrder = 7
+switch.LayoutOrder = 8
 switch.TextSize = 14
 switch.Visible = false
--- In this card because a sixth menu button would touch the jump button on a phone.
-local quizButton = Ui.button(card, "Quiz", Ui.CREAM, function()
-	if state and state.role ~= "none" then
-		QuizPanel.toggle()
-	end
-end)
-quizButton.Name = "quiz"
-quizButton.LayoutOrder = 8
-quizButton.AutomaticSize = Enum.AutomaticSize.None
-quizButton.Size = UDim2.new(1, 0, 0, 35)
-
-local menu = Ui.make("Frame", gui, {
-	Name = "Menu",
-	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -12, 0, 8),
-	Size = UDim2.fromOffset(116, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundTransparency = 1,
-})
-Ui.list(menu, 4)
-local buttons = {}
-for order, page in { "basket", "potions", "notebook", "signs", "rides" } do
-	local button = Ui.button(menu, "", Ui.CREAM, function()
-		if page == "rides" and state and state.riding ~= "walking" then
-			Remotes.Act:FireServer("ride")
-			return
-		end
-		QuizPanel.hide()
-		Panel.toggle(page :: any)
-	end)
-	button.Name = page
-	button.LayoutOrder = order
-	button.AutomaticSize = Enum.AutomaticSize.None
-	button.Size = UDim2.new(1, 0, 0, 35)
-	buttons[page] = button
-end
-buttons.notebook.Text = "Notebook"
-buttons.signs.Text = "Signs"
 
 -- Announcements and messages stack up from the bottom, clear of the chat and the thumbstick.
 local stack = Ui.make("Frame", gui, {
 	Name = "Messages",
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -24),
+	Position = UDim2.new(0.5, 0, 1, -82),
 	Size = UDim2.fromScale(0.46, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
@@ -150,7 +119,7 @@ sense.Visible = true
 
 Panel.setUp(gui)
 CaseStrip.setUp(gui)
-Flight.setUp()
+Flight.setUp(gui)
 Sounds.setUp()
 Poses.setUp()
 Motion.setUp()
@@ -161,6 +130,76 @@ QuizPanel.setUp(gui, function()
 	Panel.show("closed")
 end)
 PullBar.setUp(gui)
+
+-- The item in the hand is always the one whose page is open.
+local function holdOpenItem()
+	local open: string? = if QuizPanel.isOpen() then "quiz" else Panel.page()
+	local isItem = false
+	for _, item in Items do
+		isItem = isItem or item.id == open
+	end
+	Hotbar.hold(if isItem then open else nil)
+	-- On a phone there is only room for the open page.
+	local isSmall = (Workspace.CurrentCamera :: Camera).ViewportSize.Y < 500
+	local isCovered = isSmall and (Panel.isOpen() or QuizPanel.isOpen())
+	Hotbar.show(not CaseStrip.isOpen() and not isCovered)
+	if isCovered then
+		toast.Visible = false
+	end
+	-- Messages move down into the free space.
+	stack.Position = UDim2.new(0.5, 0, 1, if CaseStrip.isOpen() then -24 else -82)
+end
+
+Hotbar.setUp(gui, function(id)
+	if not state or state.role == "none" then
+		return
+	end
+	if id == "quiz" then
+		QuizPanel.toggle()
+	elseif id == "rides" and state.riding ~= "walking" then
+		Remotes.Act:FireServer("ride")
+		Panel.show("closed")
+	else
+		QuizPanel.hide()
+		Panel.toggle(id :: any)
+	end
+	holdOpenItem()
+end)
+for _, name in { "Panel", "Quiz", "CaseStrip" } do
+	gui[name]:GetPropertyChangedSignal("Visible"):Connect(holdOpenItem)
+end
+
+local areStatsOpen = false
+local function toggleStats()
+	areStatsOpen = not areStatsOpen
+	Ui.onClick()
+	Ui.pop(card, 0.95)
+	if state then
+		drawStats()
+	end
+end
+card.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		toggleStats()
+	end
+end)
+-- E also picks, spins and buys, so it only opens the stats when there is nothing to use nearby.
+local prompts = 0
+ProximityPromptService.PromptShown:Connect(function()
+	prompts += 1
+end)
+ProximityPromptService.PromptHidden:Connect(function()
+	prompts = math.max(0, prompts - 1)
+end)
+local statsInput = Ui.make("InputContext", gui, { Name = "StatsInput", Priority = 1_000 })
+local statsAction = Ui.make("InputAction", statsInput, { Name = "Stats" })
+Ui.make("InputBinding", statsAction, { KeyCode = Enum.KeyCode.E })
+Ui.make("InputBinding", statsAction, { KeyCode = Enum.KeyCode.ButtonY })
+statsAction.Pressed:Connect(function()
+	if prompts == 0 and not UserInputService:GetFocusedTextBox() then
+		toggleStats()
+	end
+end)
 Guide.setUp(gui, function()
 	Remotes.Act:FireServer("tutorial", "skipped")
 end)
@@ -192,9 +231,17 @@ local function drawSwitch()
 	switch.BackgroundColor3 = if wait <= 0 then Ui.CREAM else Ui.MUTED
 end
 
+function drawStats()
+	stats.Text = `Speed {state.stats.speed}\nJump {state.stats.jump}\nNose {state.stats.nose}`
+	stats.Visible, role.Visible = areStatsOpen, areStatsOpen
+	switch.Visible = areStatsOpen and state.role ~= "none" and state.canSwitch
+	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local how = if isTouch then "Tap" else "Press E"
+	hint.Text = if areStatsOpen then `{how} to close` else `{how} for your stats`
+end
+
 local function draw()
 	countTo(state.coins)
-	stats.Text = `Speed {state.stats.speed}   Jump {state.stats.jump}   Nose {state.stats.nose}`
 	local poisoned = state.health.status == "poisoned"
 	health.Visible = poisoned
 	if poisoned then
@@ -211,11 +258,11 @@ local function draw()
 	if state.tripSeconds then
 		trip.Text = `Strange place: {clock(state.tripSeconds)} left`
 	end
-	switch.Visible = state.role ~= "none" and state.canSwitch
+	drawStats()
 	drawSwitch()
-	buttons.basket.Text = `Basket {#state.basket}/{state.basketSize}`
-	buttons.potions.Text = `Potions {#state.potions}`
-	buttons.rides.Text = if state.riding == "walking" then "Rides" else "Get off"
+	Hotbar.label("basket", "Basket", `{#state.basket}/{state.basketSize}`)
+	Hotbar.label("potions", "Potions", if #state.potions > 0 then tostring(#state.potions) else "")
+	Hotbar.label("rides", if state.riding == "walking" then "Rides" else "Get off", "")
 	Panel.draw(state, results)
 	Guide.show(if state.role == "none" then "done" else state.tutorial, card.AbsoluteSize.Y + 16)
 end
@@ -350,8 +397,9 @@ while true do
 	task.wait(0.2)
 	Panel.refresh()
 	QuizPanel.refresh()
-	quizButton.Text = QuizPanel.label()
-	quizButton.BackgroundColor3 = if QuizPanel.isOn() then Ui.AMBER else Ui.CREAM
+	Hotbar.label("quiz", QuizPanel.label(), "")
+	Hotbar.glow("quiz", QuizPanel.isOn())
+	holdOpenItem()
 	if state then
 		drawSwitch()
 	end

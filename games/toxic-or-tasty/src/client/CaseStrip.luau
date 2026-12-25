@@ -178,6 +178,10 @@ function CaseStrip.play(prize: Rides.Ride, owned: { string })
 	end
 end
 
+function CaseStrip.isOpen(): boolean
+	return frame.Visible
+end
+
 function CaseStrip.setUp(gui: ScreenGui)
 	frame = Ui.make("Frame", gui, {
 		Name = "CaseStrip",

@@ -5,8 +5,8 @@ local Ui = require(script.Parent.Ui)
 
 local TEXT = {
 	find = "Follow the line to a mushroom and hold E, or tap it, to pick it.",
-	read = "You have a mushroom. Open your Basket to read its signs.",
-	decide = "Open your Basket and decide: eat it, or take it to camp to sell or brew it.",
+	read = "You have a mushroom. Choose your Basket to read its signs.",
+	decide = "Choose your Basket and decide: eat it, or take it to camp to sell or brew it.",
 }
 
 local PHONE_WIDTH = 900
@@ -25,7 +25,7 @@ function Guide.setUp(gui: ScreenGui, onSkip: () -> ())
 	card = Ui.make("Frame", gui, {
 		Name = "Guide",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -136, 0, 142),
+		Position = UDim2.new(1, -12, 0, 142),
 		Size = UDim2.fromOffset(190, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Ui.AMBER,
@@ -64,7 +64,7 @@ function Guide.show(newStep: string, below: number)
 		card.Position = UDim2.fromOffset(12, 8)
 	else
 		card.AnchorPoint = Vector2.new(1, 0)
-		card.Position = UDim2.new(1, -136, 0, below)
+		card.Position = UDim2.new(1, -12, 0, below)
 	end
 	if card.Visible then
 		label.Text = TEXT[step]

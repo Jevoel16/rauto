@@ -574,6 +574,49 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 			end
 		)
 	end,
+	basketBowl = function()
+		return Shapes.lathe(
+			{
+				{ 0, 0.28 },
+				{ 0.42, 0.3 },
+				{ 0.44, 0.5 },
+				{ 0.5, 0.5 },
+				{ 0.5, 0.38 },
+				{ 0.47, 0.1 },
+				{ 0.42, -0.2 },
+				{ 0.34, -0.5 },
+				{ 0, -0.5 },
+			},
+			20,
+			function(y, ring, angle)
+				-- Woven: light and dark take turns around and up.
+				local weave = (math.floor(angle / math.pi * 10) + math.floor(y * 8)) % 2
+				return if ring < 0.2 then { 0.45, 0.42, 0.4 } elseif weave == 0 then WHITE else SHADE
+			end
+		)
+	end,
+	bottle = function()
+		return Shapes.lathe(
+			{
+				{ 0, 0.5 },
+				{ 0.17, 0.5 },
+				{ 0.14, 0.42 },
+				{ 0.14, 0.24 },
+				{ 0.3, 0.1 },
+				{ 0.46, -0.1 },
+				{ 0.5, -0.28 },
+				{ 0.42, -0.45 },
+				{ 0.28, -0.5 },
+				{ 0, -0.5 },
+			},
+			18,
+			function(y, _, angle)
+				-- A bright streak, like light on glass.
+				local shine = if math.abs(angle - 1) < 0.25 and y < 0.05 then 0.25 else 0
+				return Shapes.mix(SHADE, WHITE, 0.35 + (0.5 - y) * 0.5 + shine)
+			end
+		)
+	end,
 	star = star,
 	ring = hoop,
 	bristles = bristles,

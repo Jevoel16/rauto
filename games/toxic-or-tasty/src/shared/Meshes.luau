@@ -20,6 +20,14 @@ function Meshes.place(name: string, at: CFrame, scale: Vector3, color: Color3?):
 	return copy
 end
 
+-- On a player's device the designs arrive one by one, a moment after joining.
+function Meshes.wait()
+	local folder = ReplicatedStorage:WaitForChild("Meshes")
+	while #folder:GetChildren() < (folder:GetAttribute("Count") or 0) do
+		task.wait(0.1)
+	end
+end
+
 local BALLS = { ball = true, dome = true, puff = true, flame = true }
 
 -- The same, but a plain ball or block when meshes aren't available.

@@ -415,6 +415,38 @@ local function countSpins(state: any): number
 	return state.rolls.free + (if state.mayBuyRolls then state.rolls.paid else 0)
 end
 
+-- The picture on the left, and the name, stats and button next to it.
+local function addRide(card: Frame, ride: Rides.Ride, isRiding: boolean)
+	local line = Ui.make("Frame", card, {
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	})
+	local holder = Ui.make("Frame", line, { Size = UDim2.fromOffset(122, 100), BackgroundTransparency = 1 })
+	Pictures.ride(holder, ride, true, 100)
+	local column = Ui.make("Frame", line, {
+		Position = UDim2.fromOffset(134, 0),
+		Size = UDim2.new(1, -134, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	})
+	Ui.list(column, 5)
+	Ui.text(column, ride.name, { LayoutOrder = 1, TextSize = 18 })
+	if ride.chest > 0 then
+		Ui.text(column, `{Rarities[ride.rarity].name}, {Chests[ride.chest].name} Chest`, {
+			LayoutOrder = 2,
+			TextSize = 14,
+			TextColor3 = Colors.rarities[ride.rarity],
+		})
+	end
+	Ui.text(column, Rides.describe(ride), { LayoutOrder = 3, TextSize = 14, TextColor3 = Ui.MUTED })
+	local button = Ui.button(column, if isRiding then "Get off" else "Ride", Ui.AMBER, function()
+		Act:FireServer("ride", ride.name)
+		Panel.show("closed")
+	end)
+	button.LayoutOrder = 4
+end
+
 local function drawRides(state: any)
 	local won = 0
 	for order, name in state.rides do
@@ -422,15 +454,7 @@ local function drawRides(state: any)
 		if ride.chest > 0 then
 			won += 1
 		end
-		local card = row(order + 1)
-		local label = if ride.chest > 0 then `{ride.name}  ({Rarities[ride.rarity].name})` else ride.name
-		Ui.text(card, label, { LayoutOrder = 1, TextSize = 18 })
-		Ui.text(card, Rides.describe(ride), { LayoutOrder = 2, TextColor3 = Ui.MUTED })
-		local button = Ui.button(card, "Ride", Ui.AMBER, function()
-			Act:FireServer("ride", name)
-			Panel.show("closed")
-		end)
-		button.LayoutOrder = 3
+		addRide(row(order + 1), ride, state.ride == name)
 	end
 
 	local wheel = row(1)
@@ -643,14 +667,14 @@ function Panel.setUp(gui: ScreenGui)
 	frame = Ui.make("Frame", gui, {
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
+		Position = UDim2.fromScale(0.5, 0.45),
 		Size = UDim2.fromScale(0.9, 0.8),
 		BackgroundColor3 = Ui.WOOD,
 		Active = true,
 		ZIndex = 4,
 		Visible = false,
 	})
-	Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(460, 480) })
+	Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(460, 396) })
 	Ui.corner(frame, 12)
 	Ui.pad(frame, 14, 12)
 	Ui.skin(frame, "board", 3)
@@ -693,7 +717,7 @@ local function contents(state: any, friend: Player?): any
 	elseif page == "wheel" then
 		return { state.rolls, state.mayBuyRolls, state.rides, openChest }
 	elseif page == "rides" then
-		return { state.rides, state.rolls, state.mayBuyRolls }
+		return { state.rides, state.rolls, state.ride or "", state.mayBuyRolls }
 	end
 	return { state.levels, state.coins, state.hasBigBasket }
 end
@@ -760,6 +784,10 @@ function Panel.show(newPage: Page)
 	end
 	content.CanvasPosition = Vector2.zero
 	Panel.draw(latest, latestResults)
+end
+
+function Panel.page(): Page
+	return page
 end
 
 function Panel.isOpen(): boolean

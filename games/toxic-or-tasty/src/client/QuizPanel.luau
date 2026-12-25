@@ -338,7 +338,7 @@ function QuizPanel.update(newView: any)
 	local wasPlaying = QuizPanel.isPlaying()
 	view = newView
 	endsAt = os.clock() + (newView.secondsLeft or 0)
-	-- Opens by itself once. After that, a player who hides it stays out until they press Quiz.
+	-- Opens by itself once. After that, a player who hides it stays out until they choose Quiz.
 	if QuizPanel.isPlaying() and not wasPlaying then
 		QuizPanel.show()
 	else
@@ -346,7 +346,7 @@ function QuizPanel.update(newView: any)
 	end
 end
 
--- The text for the menu button, which counts down while the lobby is open.
+-- The text under the Quiz item, which counts down while the lobby is open.
 function QuizPanel.label(): string
 	if view.status == "lobby" then
 		return `Quiz {time(secondsLeft())}`

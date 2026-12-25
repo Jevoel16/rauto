@@ -69,6 +69,23 @@ Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Pois
 - Mistakes don't count: eating a poisonous mushroom or brewing plain soup adds nothing.
 - The active role and its level show above the player's head, such as "Witch 3".
 
+## Controls and items
+
+Basket, Potions, Notebook, Signs, Rides and Quiz are items in a bar at the bottom. Choosing one puts it in the hand, where others can see it, and opens its page. Closing the page puts it away.
+
+| Action            | Keyboard                        | Phone                  | Controller            |
+| ----------------- | ------------------------------- | ---------------------- | --------------------- |
+| Choose an item    | 1 to 6, or click it             | Tap it                 | not yet               |
+| Open your stats   | E, when nothing nearby needs it | Tap your coins         | Y                     |
+| Pick, spin, buy   | E                               | Tap the prompt         | X                     |
+| Steer a ride      | WASD                            | Thumbstick             | Left stick            |
+| Broom up and down | Space and Left Shift            | Up and Down buttons    | A and B               |
+
+- Coins and warnings (poison, potion time, time left in a portal) always show. Speed, jump, nose and the role are in the stats.
+- A broom stops a little above the ground, hills included. The rider holds the front end of the handle while it moves.
+- Roblox's mouse lock also uses Left Shift, so it is turned off in `default.project.json`.
+- `src/client/Riders.luau` moves a ride and its rider with the same numbers, so they can't drift apart.
+
 ## Rides
 
 - A level 10 Witch gets a Plain Broom that flies, with a capped speed and height. A level 10 Forager gets a Plain Truffle Boar: faster, on the ground, and it smells mushrooms farther away.
@@ -110,7 +127,7 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 ## Daily mushroom quiz
 
 - Every day at 12:00 UTC (8 PM in Manila, 7 or 8 AM in New York), on every server at once. The doors open 5 minutes before, with a message then and one minute before the start.
-- Anyone can join with the Quiz button, also after it started. Questions they missed count as wrong. Players can hide the quiz and come back.
+- Anyone can join with the Quiz item, also after it started. Questions they missed count as wrong. Players can hide the quiz and come back.
 - 20 questions, 15 seconds each, with four answers. A question closes early once everyone has answered. Then the right answer and a fun fact show for 5 seconds.
 - **Most right answers wins** 500 coins and a free spin on the ride wheel. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win. Nobody wins with 0 right.
 - Everyone else gets 10 coins for each right answer. Never Robux.

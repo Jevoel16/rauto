@@ -1,6 +1,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Riders = require(script.Parent.Riders)
+
 type Turn = { [string]: CFrame }
 type Pose = { seconds: number, turn: (time: number) -> Turn }
 
@@ -105,7 +107,9 @@ local function follow(character: Model)
 	end)
 end
 
-local function step()
+local function step(delta: number)
+	-- Riding comes first, so eating or cheering still shows on top of it.
+	Riders.step(delta)
 	local now = os.clock()
 	for character, state in playing do
 		if now >= state.stopAt or not character.Parent then

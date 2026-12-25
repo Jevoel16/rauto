@@ -177,16 +177,16 @@ end
 
 local function addBroom(add: Add, body: Color3, trim: Color3): Spots
 	local along = turn(-90, 0, 0)
-	add("rod", CFrame.new(0, -1.1, -0.6) * along, Vector3.new(0.36, 6.2, 0.36), body, "Handle")
+	add("rod", CFrame.new(0, -1.1, -0.25) * along, Vector3.new(0.36, 5.6, 0.36), body, "Handle")
 	add("bristles", CFrame.new(0, -1.1, 3.2) * along, Vector3.new(1.7, 2.8, 1.7), STRAW:Lerp(trim, 0.35), "Brush")
 	for _, z in { 2.05, 2.4 } do
 		add("ring", CFrame.new(0, -1.1, z) * along, Vector3.new(0.85, 1.6, 0.85), trim, "Band")
 	end
 	return {
 		rear = CFrame.new(0, -1.1, 3.2),
-		front = CFrame.new(0, -1.1, -3.4),
+		front = CFrame.new(0, -1.1, -2.9),
 		back = CFrame.new(0, -0.9, 2.2),
-		lamp = CFrame.new(0, -2.25, -3.3),
+		lamp = CFrame.new(0, -2.25, -2.85),
 		side = 0.5,
 	}
 end
