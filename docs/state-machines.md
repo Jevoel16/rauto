@@ -14,3 +14,29 @@ Owner: `games/lantern-hill/src/shared/Session.luau`. The server keeps one sessio
 | `playing` | `left`       | `closed`   |
 
 Any other pair is rejected. A full server also sends `loadFailed`, because the player never gets a plot.
+
+## Toxic or Tasty: mushroom
+
+Owner: `games/toxic-or-tasty/src/shared/Mushroom.luau`
+
+| State     | Event      | Next state |
+| --------- | ---------- | ---------- |
+| `growing` | `picked`   | `held`     |
+| `growing` | `withered` | `gone`     |
+| `held`    | `used`     | `gone`     |
+| `held`    | `dropped`  | `gone`     |
+
+`used` covers eating, selling and brewing. Any other pair is rejected, so two players can't pick the same mushroom and nobody can use one twice.
+
+## Toxic or Tasty: health
+
+Owner: `games/toxic-or-tasty/src/shared/Health.luau`. Strength and time left exist only while poisoned.
+
+| State      | Event    | Next state                                                    |
+| ---------- | -------- | ------------------------------------------------------------- |
+| `healthy`  | `poison` | `poisoned`                                                    |
+| `poisoned` | `poison` | `poisoned`, with the worse strength and a new timer           |
+| `poisoned` | `cure`   | `healthy`, or `poisoned` and weaker if the potion is too weak |
+| `poisoned` | `tick`   | `healthy` once the time is up, otherwise `poisoned`           |
+
+`cure` and `tick` leave a healthy player healthy.
