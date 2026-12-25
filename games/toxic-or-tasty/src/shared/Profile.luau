@@ -7,6 +7,7 @@ local Rarities = require("./Rarities")
 local Rides = require("./Rides")
 local Roles = require("./Roles")
 local Signs = require("./Signs")
+local Tutorial = require("./Tutorial")
 
 export type Potion = {
 	id: string,
@@ -42,6 +43,7 @@ export type Profile = {
 	rolls: { free: number, paid: number },
 	-- Robux purchases already granted, so none is granted twice.
 	receipts: { string },
+	tutorial: Tutorial.Step,
 }
 
 local Profile = {}
@@ -77,6 +79,7 @@ function Profile.new(): Profile
 		rides = { broom = 0, boar = 0 },
 		rolls = { free = 0, paid = 0 },
 		receipts = {},
+		tutorial = "find",
 	}
 end
 
@@ -154,10 +157,15 @@ function Profile.pick(profile: Profile, mushroom: Mushroom.Mushroom): Profile
 	return learn(profile, mushroom.kind, "picked")
 end
 
+function Profile.poisonFrom(profile: Profile, mushroom: Mushroom.Mushroom): number
+	local strength = Rarities[mushroom.rarity].poison
+	return if profile.tutorial == "done" then strength else math.min(strength, Tutorial.MOST_POISON)
+end
+
 function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom): Profile
 	local rarity = Rarities[mushroom.rarity]
 	if mushroom.poisonous then
-		return with(profile, { health = Health.poison(profile.health, rarity.poison) })
+		return with(profile, { health = Health.poison(profile.health, Profile.poisonFrom(profile, mushroom)) })
 	end
 	assert(profile.role ~= "none", "choose a role before eating")
 	local points = table.clone(profile.points)
@@ -197,6 +205,16 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 		fromMarket = false,
 	})
 	return learn(with(brewed, { potions = potions }), mushroom.kind, "brewed")
+end
+
+-- Finishing the tutorial by using a mushroom pays a small reward. Skipping doesn't.
+function Profile.learnStep(profile: Profile, event: Tutorial.Event): Profile
+	local step = Tutorial.next(profile.tutorial, event)
+	if not step then
+		return profile
+	end
+	local reward = if step == "done" and event == "used" then Tutorial.REWARD else 0
+	return with(profile, { tutorial = step, coins = math.min(profile.coins + reward, Profile.MAX_COINS) })
 end
 
 function Profile.findPotion(profile: Profile, id: string): (Potion?, number?)
@@ -435,6 +453,8 @@ function Profile.read(raw: any): Profile
 	profile.rides.boar = number(raw.rides.boar, #Rides.TIERS)
 	profile.rolls.free = number(raw.rolls.free, math.huge)
 	profile.rolls.paid = number(raw.rolls.paid, math.huge)
+	assert(table.find({ "find", "read", "decide", "done" }, raw.tutorial), "save has an unknown tutorial step")
+	profile.tutorial = raw.tutorial
 	for _, receipt in raw.receipts do
 		assert(type(receipt) == "string", "save has a bad receipt")
 		table.insert(profile.receipts, receipt)

@@ -25,8 +25,10 @@ Owner: `games/toxic-or-tasty/src/shared/Mushroom.luau`
 
 | State     | Event      | Next state |
 | --------- | ---------- | ---------- |
-| `growing` | `picked`   | `held`     |
+| `growing` | `grabbed`  | `pulled`   |
 | `growing` | `withered` | `gone`     |
+| `pulled`  | `picked`   | `held`     |
+| `pulled`  | `released` | `growing`  |
 | `held`    | `used`     | `gone`     |
 | `held`    | `dropped`  | `gone`     |
 
@@ -82,3 +84,17 @@ Owner: `games/toxic-or-tasty/src/shared/Portal.luau`. Each portal has its own st
 | `occupied` | `finished` | `closed`   |
 
 Any other pair is rejected, so a second player can't follow the first one in. `finished` is sent when the time is up or the player leaves the game.
+
+## Toxic or Tasty: tutorial
+
+Owner: `games/toxic-or-tasty/src/shared/Tutorial.luau`. Saved with the player.
+
+| State    | Event     | Next state |
+| -------- | --------- | ---------- |
+| `find`   | `picked`  | `read`     |
+| `read`   | `opened`  | `decide`   |
+| `read`   | `used`    | `done`     |
+| `decide` | `used`    | `done`     |
+| any      | `skipped` | `done`     |
+
+Any other pair is rejected, and nothing leaves `done`. A player can only send `opened` and `skipped`; the server sends the rest.

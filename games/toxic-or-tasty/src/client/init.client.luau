@@ -8,7 +8,10 @@ local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 
 local Flight = require(script.Flight)
+local Guide = require(script.Guide)
 local Panel = require(script.Panel)
+local PullBar = require(script.PullBar)
+local Sounds = require(script.Sounds)
 local Ui = require(script.Ui)
 
 local Remotes = ReplicatedStorage.Remotes
@@ -20,6 +23,7 @@ local STATION_PAGES = { Merchant = "basket", Cauldron = "basket", Shop = "shop" 
 local player = Players.LocalPlayer
 local state: any = nil
 local results: { Panel.Result } = {}
+local clues: { [string]: boolean } = {}
 
 -- Above Roblox's touch controls, so the thumbstick can't take taps meant for a panel.
 local gui = Ui.make(
@@ -120,6 +124,14 @@ sense.Visible = true
 
 Panel.setUp(gui)
 Flight.setUp()
+Sounds.setUp()
+Ui.onClick = function()
+	Sounds.play("click")
+end
+PullBar.setUp(gui)
+Guide.setUp(gui, function()
+	Remotes.Act:FireServer("tutorial", "skipped")
+end)
 
 local function clock(seconds: number): string
 	return `{seconds // 60}:{string.format("%02d", seconds % 60)}`
@@ -127,14 +139,12 @@ end
 
 local function drawSwitch()
 	local wait = math.ceil(state.switchAt - Workspace:GetServerTimeNow())
-	if not state.canSwitch then
-		switch.Text = `Switch at level {Roles.SWITCH_LEVEL}`
-	elseif wait > 0 then
+	if wait > 0 then
 		switch.Text = `Switch in {clock(wait)}`
 	else
 		switch.Text = `Switch to {if state.role == "witch" then "Forager" else "Witch"}`
 	end
-	switch.BackgroundColor3 = if state.canSwitch and wait <= 0 then Ui.CREAM else Ui.MUTED
+	switch.BackgroundColor3 = if wait <= 0 then Ui.CREAM else Ui.MUTED
 end
 
 local function draw()
@@ -150,17 +160,19 @@ local function draw()
 		boost.Text = `Potion: +{state.boost.strength} {state.boost.stat}, {clock(state.boost.secondsLeft)}`
 	end
 	local level = if state.role == "none" then "" else ` {state.roleLevel}`
-	role.Text = `{ROLE_NAMES[state.role]}{level}`
+	local locked = if state.role ~= "none" and not state.canSwitch then ` (switch at {Roles.SWITCH_LEVEL})` else ""
+	role.Text = `{ROLE_NAMES[state.role]}{level}{locked}`
 	trip.Visible = state.tripSeconds ~= nil
 	if state.tripSeconds then
 		trip.Text = `Strange place: {clock(state.tripSeconds)} left`
 	end
-	switch.Visible = state.role ~= "none"
+	switch.Visible = state.role ~= "none" and state.canSwitch
 	drawSwitch()
 	buttons.basket.Text = `Basket {#state.basket}/{state.basketSize}`
 	buttons.potions.Text = `Potions {#state.potions}`
 	buttons.rides.Text = if state.riding == "walking" then "Rides" else "Get off"
 	Panel.draw(state, results)
+	Guide.show(if state.role == "none" then "done" else state.tutorial, card.AbsoluteSize.Y + 16)
 end
 
 local shown: { [TextLabel]: number } = {}
@@ -190,6 +202,7 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		if Panel.isOpen() then
 			return
 		end
+		Sounds.play(if notice.rarity >= 4 then "rare" else "announce")
 		local name = Rarities[notice.rarity].name
 		local article = if string.match(name, "^[EU]") then "An" else "A"
 		showFor(
@@ -199,23 +212,37 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			7
 		)
 	elseif notice.kind == "changed" then
-		results = {}
+		results, clues = {}, {}
+		Panel.setClues(clues)
+		Sounds.play("announce")
 		showFor(toast, "The warning signs have changed. What you already picked keeps its old signs.", Ui.TOXIC, 10)
 		if state then
 			draw()
 		end
 	elseif notice.kind == "portal" then
+		Sounds.play("rare")
 		showFor(toast, "Something strange has opened, somewhere in the forest.", Ui.CREAM, 10)
+	elseif notice.kind == "pull" then
+		Panel.show("closed")
+		PullBar.start(notice.pull, function(seconds)
+			Remotes.Act:FireServer("pull", seconds)
+		end)
 	elseif notice.kind == "stall" then
 		Panel.openStall(notice)
 	else
-		if notice.kind == "result" then
+		if notice.kind == "clue" then
+			clues[`{notice.clue.kind} {notice.clue.look}`] = notice.clue.isWarning
+			Panel.setClues(clues)
+			Sounds.play("good")
+		end
+		if notice.kind == "result" and notice.isToday then
 			table.insert(results, { looks = notice.looks, poisonous = notice.poisonous })
 			if #results > MOST_RESULTS then
 				table.remove(results, 1)
 			end
 		end
-		showFor(message, notice.text, TONES[notice.tone], 4)
+		Sounds.play(notice.sound or notice.tone)
+		showFor(message, notice.text, TONES[notice.tone], 5)
 	end
 end)
 
@@ -264,6 +291,7 @@ while true do
 			end
 		end
 	end
+	Guide.point(mushrooms)
 	glow.Adornee = nearest
 	glow.Enabled = nearest ~= nil
 	sense.Text = if nearest and not Panel.isOpen() then `You smell a mushroom, {math.round(best)} studs away` else ""

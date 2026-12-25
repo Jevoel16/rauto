@@ -87,19 +87,28 @@ local function strip(parent: Frame, order: number): Frame
 	return new
 end
 
-local function addSigns(parent: Frame, order: number, looks: Signs.Looks, marked: { Signs.Kind })
+local clues: { [string]: boolean } = {}
+
+-- A sign is marked by a lens or by a clue from a careful pull.
+local function addSigns(parent: Frame, order: number, looks: Signs.Looks, marked: { Signs.Kind }, useClues: boolean)
 	local signs = strip(parent, order)
 	for index, kind in Signs.KINDS do
-		local isMarked = table.find(marked, kind) ~= nil
-		local chip = Ui.text(signs, `{kind}: {looks[kind]}{if isMarked then "  warning" else ""}`, {
+		local known = if useClues then clues[`{kind} {looks[kind]}`] else nil
+		local note, color, ink = "", Ui.MOSS, Ui.CREAM
+		if known or table.find(marked, kind) then
+			note, color, ink = "  warning", Ui.TOXIC, Ui.MOSS
+		elseif known == false then
+			note, color, ink = "  safe", Ui.CREAM, Ui.MOSS
+		end
+		local chip = Ui.text(signs, `{kind}: {looks[kind]}{note}`, {
 			LayoutOrder = index,
 			AutomaticSize = Enum.AutomaticSize.XY,
 			Size = UDim2.fromOffset(0, 0),
 			TextWrapped = false,
 			TextSize = 14,
 			BackgroundTransparency = 0,
-			BackgroundColor3 = if isMarked then Ui.TOXIC else Ui.MOSS,
-			TextColor3 = if isMarked then Ui.MOSS else Ui.CREAM,
+			BackgroundColor3 = color,
+			TextColor3 = ink,
 		})
 		Ui.corner(chip, 5)
 		Ui.pad(chip, 8, 4)
@@ -107,6 +116,14 @@ local function addSigns(parent: Frame, order: number, looks: Signs.Looks, marked
 end
 
 local function drawBasket(state: any)
+	if state.tutorial ~= "done" and #state.basket > 0 then
+		Ui.text(
+			content,
+			"Four signs, and two or more warnings mean it's poisonous. You don't know the warnings yet, so guess! "
+				.. "Good ones: eat or sell. Poisonous ones: brew. Careful pulls give you clues.",
+			{ TextColor3 = Ui.AMBER }
+		)
+	end
 	if #state.basket == 0 then
 		Ui.text(content, "Nothing here yet. Listen for an announcement, then hold E or tap a mushroom to pick it.")
 	end
@@ -118,7 +135,7 @@ local function drawBasket(state: any)
 			LayoutOrder = 2,
 			TextColor3 = Ui.MUTED,
 		})
-		addSigns(card, 3, mushroom.looks, mushroom.marked)
+		addSigns(card, 3, mushroom.looks, mushroom.marked, mushroom.isToday)
 		local buttons = strip(card, 4)
 		for index, choice in { { "Eat", "eat" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } } do
 			local color = if choice[2] == "drop" then Ui.MUTED else Ui.AMBER
@@ -232,6 +249,16 @@ local function drawSigns(state: any, results: { Result })
 			.. `Compare what you've used to work out the warnings. They change in about {minutes} min.`,
 		{ TextColor3 = Ui.MUTED }
 	)
+	local known = {}
+	for sign, isWarning in clues do
+		table.insert(known, `{string.gsub(sign, " ", ": ")}, {if isWarning then "warning" else "safe"}`)
+	end
+	table.sort(known)
+	local facts = row(0)
+	Ui.text(facts, "Clues from careful pulls", { LayoutOrder = 1, TextSize = 18 })
+	Ui.text(facts, if #known > 0 then table.concat(known, "\n") else "None yet. Stop the marker in the yellow zone.", {
+		LayoutOrder = 2,
+	})
 	for index = #results, 1, -1 do
 		local result = results[index]
 		local card = row(#results - index + 1)
@@ -240,7 +267,7 @@ local function drawSigns(state: any, results: { Result })
 			TextSize = 18,
 			TextColor3 = if result.poisonous then Ui.TOXIC else Ui.AMBER,
 		})
-		addSigns(card, 2, result.looks, {})
+		addSigns(card, 2, result.looks, {}, true)
 	end
 end
 
@@ -544,7 +571,7 @@ end
 -- Everything a page shows. Redrawing only when it changes keeps scrolling and typing smooth.
 local function contents(state: any, friend: Player?): any
 	if page == "basket" then
-		return { state.basket, state.notebook }
+		return { state.basket, state.notebook, clues, state.tutorial }
 	elseif page == "potions" then
 		return { state.potions, if friend then friend.UserId else 0 }
 	elseif page == "stall" then
@@ -552,7 +579,7 @@ local function contents(state: any, friend: Player?): any
 	elseif page == "notebook" then
 		return { state.notebook, sheet }
 	elseif page == "signs" then
-		return { latestResults, math.ceil(state.secondsToChange / 60) }
+		return { latestResults, clues, math.ceil(state.secondsToChange / 60) }
 	elseif page == "choose" then
 		return {}
 	elseif page == "rides" then
@@ -606,8 +633,15 @@ function Panel.draw(state: any, results: { Result })
 	end
 end
 
+function Panel.setClues(newClues: { [string]: boolean })
+	clues = newClues
+end
+
 function Panel.show(newPage: Page)
 	page = newPage
+	if newPage == "basket" and latest and latest.tutorial == "read" and #latest.basket > 0 then
+		Act:FireServer("tutorial", "opened")
+	end
 	content.CanvasPosition = Vector2.zero
 	Panel.draw(latest, latestResults)
 end

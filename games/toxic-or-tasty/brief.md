@@ -17,6 +17,19 @@
 
 The mushroom is used up either way, so no action is a free test.
 
+## The careful pull
+
+- Picking starts a short timing game: a marker slides along a bar, and you stop it with E, X on a gamepad, or a tap.
+- Stopping it in the yellow zone is a careful pull. It gives one true clue about one of the mushroom's signs, such as "Watch out for mushrooms with dark gills".
+- A miss still gets you the mushroom, just no clue. Rarer ones have a faster marker and a smaller zone.
+- Clues colour the signs in the basket and are listed on the Signs page until the warnings change.
+- Nobody else can pick the mushroom during a pull. Walking away puts it back.
+
+## First steps
+
+- After choosing a role, a line leads to the closest mushroom. The guide then covers picking, reading the signs and deciding. It can be skipped.
+- Using the first mushroom ends the guide and pays 25 coins. Until then, poison is never worse than 10 points.
+
 ## Telling them apart
 
 - Every mushroom has four signs: cap, spots, gills and smell. Each has three looks.
@@ -87,6 +100,10 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 - A potion also weakens poison, **only when another player brewed it**.
 - Poison wears off by itself after 10 minutes of playing. Without this, someone alone on a server would stay poisoned.
 
+## Sounds
+
+They are listed in `src/client/Sounds.luau`: Roblox's own tick sound played as short tunes, and clips from Pro Sound Effects, the library Roblox gives creators for free. Other uploads are avoided because they may belong to someone else.
+
 ## Selling potions
 
 - Set a price in coins on any potion you carry, from 1 to 100,000.
@@ -131,7 +148,9 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [ ] Playtest saving, which needs a published place
 - [x] Leaderboards, market potions, rides, rolls and holiday portals
 - [ ] Playtest real purchases, which need a published place and product IDs
-- [ ] Sounds
+- [x] Sounds, the careful pull and the guide for new players
+- [ ] Listen to every sound and adjust the volumes
+- [ ] Night and weather that change the puzzle, and a creature that steals from baskets
 
 ## Place
 

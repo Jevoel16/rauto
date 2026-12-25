@@ -18,6 +18,14 @@ Signs.LIMIT = 2
 -- roll(n) returns a whole number from 1 to n. Tests pass their own.
 export type Roll = (number) -> number
 
+-- "a flat cap", "small spots", "dark gills", "a sour smell"
+function Signs.phrase(kind: Kind, look: string): string
+	if kind == "cap" or kind == "smell" then
+		return `{if string.match(look, "^[aeiou]") then "an" else "a"} {look} {kind}`
+	end
+	return `{if look == "none" then "no" else look} {kind}`
+end
+
 function Signs.newWarnings(roll: Roll): Looks
 	local safeKind = Signs.KINDS[roll(#Signs.KINDS)]
 	local warnings: Looks = {}

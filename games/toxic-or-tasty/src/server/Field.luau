@@ -17,20 +17,27 @@ local CHANGE_WARNINGS_AFTER = 900
 local WORLD_MOST = 20
 local WORLD_GROW_EVERY = 4
 
-type Growing = { mushroom: Mushroom.Mushroom, model: Model, spot: BasePart, withersAt: number }
+type Growing = {
+	mushroom: Mushroom.Mushroom,
+	model: Model,
+	prompt: ProximityPrompt,
+	spot: BasePart,
+	withersAt: number,
+}
 
 local Field = {}
 
 local random = Random.new()
 local growing: { [BasePart]: Growing } = {}
 local warnings: Signs.Looks
+local day = 0
 local zones: { { name: string, spots: { BasePart } } } = {}
 local folder = Instance.new("Folder")
 local growAt, changeAt, worldGrowAt = 0, 0, 0
 local openWorlds: { { BasePart } } = {}
 
 local onGrown: (rarity: number, zone: string, place: string) -> ()
-local onPicked: (Player, Mushroom.Mushroom) -> boolean
+local onGrabbed: (Player, any) -> boolean
 local onChanged: () -> ()
 
 local function roll(most: number): number
@@ -43,22 +50,48 @@ local function send(entry: Growing, event: Mushroom.Event): boolean
 		return false
 	end
 	entry.mushroom.status = status
-	growing[entry.spot] = nil
-	entry.model:Destroy()
+	entry.prompt.Enabled = status == "growing"
+	if status == "held" or status == "gone" then
+		growing[entry.spot] = nil
+		entry.model:Destroy()
+	end
 	return true
 end
 
-local function pick(player: Player, entry: Growing)
+local function isNear(player: Player, entry: Growing): boolean
 	local character = player.Character
-	if not character or entry.mushroom.status ~= "growing" then
-		return
+	return character ~= nil and (character:GetPivot().Position - entry.spot.Position).Magnitude <= PICK_DISTANCE
+end
+
+local function release(entry: Growing)
+	if send(entry, "released") and entry.mushroom.day ~= day then
+		send(entry, "withered")
 	end
+end
+
+-- What a pull can do with the mushroom it holds on to.
+export type Grip = { mushroom: Mushroom.Mushroom, pick: () -> boolean, release: () -> () }
+
+local function grab(player: Player, entry: Growing)
 	-- A cheater can trigger a prompt from anywhere.
-	if (character:GetPivot().Position - entry.spot.Position).Magnitude > PICK_DISTANCE then
+	if entry.mushroom.status ~= "growing" or not isNear(player, entry) then
 		return
 	end
-	if onPicked(player, entry.mushroom) then
-		send(entry, "picked")
+	local grip: Grip = {
+		mushroom = entry.mushroom,
+		pick = function()
+			if not isNear(player, entry) then
+				release(entry)
+				return false
+			end
+			return send(entry, "picked")
+		end,
+		release = function()
+			release(entry)
+		end,
+	}
+	if onGrabbed(player, grip) then
+		send(entry, "grabbed")
 	end
 end
 
@@ -74,23 +107,23 @@ local function freeSpot(): (BasePart?, string)
 end
 
 local function growAtSpot(spot: BasePart)
-	local mushroom = Mushroom.grow(warnings, roll)
+	local mushroom = Mushroom.grow(warnings, roll, day)
 	local model = MushroomModel.build(mushroom.kind, mushroom.looks, spot.Position)
-	local entry: Growing = {
-		mushroom = mushroom,
-		model = model,
-		spot = spot,
-		withersAt = os.clock() + WITHER_AFTER,
-	}
-
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick"
 	prompt.ObjectText = `{Kinds[mushroom.kind].name} ({Rarities[mushroom.rarity].name})`
-	prompt.HoldDuration = 0.4
+	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
+	local entry: Growing = {
+		mushroom = mushroom,
+		model = model,
+		prompt = prompt,
+		spot = spot,
+		withersAt = os.clock() + WITHER_AFTER,
+	}
 	prompt.Triggered:Connect(function(player)
-		pick(player, entry)
+		grab(player, entry)
 	end)
 	prompt.Parent = model.PrimaryPart
 
@@ -143,6 +176,7 @@ function Field.closeWorld(spots: { BasePart })
 	end
 	for _, spot in spots do
 		if growing[spot] then
+			send(growing[spot], "released")
 			send(growing[spot], "withered")
 		end
 	end
@@ -150,14 +184,15 @@ end
 
 local function changeWarnings()
 	warnings = Signs.newWarnings(roll)
+	day += 1
 	changeAt = os.clock() + CHANGE_WARNINGS_AFTER
 	for _, entry in table.clone(growing) do
 		send(entry, "withered")
 	end
 end
 
-function Field.setUp(grown: typeof(onGrown), picked: typeof(onPicked), changed: typeof(onChanged))
-	onGrown, onPicked, onChanged = grown, picked, changed
+function Field.setUp(grown: typeof(onGrown), grabbed: typeof(onGrabbed), changed: typeof(onChanged))
+	onGrown, onGrabbed, onChanged = grown, grabbed, changed
 	local map = Workspace:WaitForChild("Map")
 	for _, zone in map:WaitForChild("Zones"):GetChildren() do
 		local spots = zone:WaitForChild("Spots"):GetChildren()
@@ -174,6 +209,28 @@ function Field.setUp(grown: typeof(onGrown), picked: typeof(onPicked), changed: 
 		grow()
 	end
 	growAt = os.clock() + GROW_EVERY
+end
+
+function Field.today(): number
+	return day
+end
+
+-- Makes sure a new player has something to find close by.
+function Field.growNear(position: Vector3)
+	local nearest, best = nil, math.huge
+	for _, zone in zones do
+		for _, spot in zone.spots do
+			local distance = (spot.Position - position).Magnitude
+			if growing[spot] and distance < 130 then
+				return
+			elseif not growing[spot] and distance < best then
+				nearest, best = spot, distance
+			end
+		end
+	end
+	if nearest then
+		growAtSpot(nearest)
+	end
 end
 
 function Field.secondsToChange(): number

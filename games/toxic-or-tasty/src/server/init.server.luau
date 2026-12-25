@@ -13,12 +13,15 @@ local Passes = require(ReplicatedStorage.Shared.Passes)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Portal = require(ReplicatedStorage.Shared.Portal)
 local Products = require(ReplicatedStorage.Shared.Products)
+local Pull = require(ReplicatedStorage.Shared.Pull)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Riding = require(ReplicatedStorage.Shared.Riding)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Session = require(ReplicatedStorage.Shared.Session)
+local Signs = require(ReplicatedStorage.Shared.Signs)
 local Trade = require(ReplicatedStorage.Shared.Trade)
+local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 
 local Boards = require(script.Boards)
 local Body = require(script.Body)
@@ -48,6 +51,7 @@ type PlayerSession = {
 }
 
 local sessions: { [Player]: PlayerSession } = {}
+local pulls: { [Player]: { grip: Field.Grip, pull: Pull.Pull, startedAt: number } } = {}
 local pendingSaves = 0
 local nextMushroomId = 0
 
@@ -65,8 +69,8 @@ local function playing(player: Player): PlayerSession?
 	return if session and session.status == "playing" then session else nil
 end
 
-local function say(player: Player, text: string, tone: "good" | "bad" | "plain")
-	Remotes.Notice:FireClient(player, { kind = "text", text = text, tone = tone })
+local function say(player: Player, text: string, tone: "good" | "bad" | "plain", sound: string?)
+	Remotes.Notice:FireClient(player, { kind = "text", text = text, tone = tone, sound = sound })
 end
 
 local function basketSize(player: Player, session: PlayerSession): number
@@ -104,7 +108,7 @@ local function publish(player: Player, session: PlayerSession)
 	end
 	local basket = {}
 	for id, mushroom in session.basket do
-		local view: any = Mushroom.describe(mushroom, Profile.equipment(profile, "lens"))
+		local view: any = Mushroom.describe(mushroom, Profile.equipment(profile, "lens"), Field.today())
 		view.id = id
 		table.insert(basket, view)
 	end
@@ -139,6 +143,7 @@ local function publish(player: Player, session: PlayerSession)
 		boost = boost,
 		role = profile.role,
 		roleLevel = Profile.roleLevel(profile),
+		tutorial = profile.tutorial,
 		canSwitch = Profile.canEverSwitch(profile),
 		switchAt = profile.switchedAt + Roles.SWITCH_WAIT,
 		counts = profile.counts,
@@ -182,11 +187,13 @@ local function takeFromBasket(session: PlayerSession, id: any, event: Mushroom.E
 end
 
 -- Using a mushroom reveals what it was, which is how players learn the signs.
-local function reveal(player: Player, mushroom: Mushroom.Mushroom, text: string, good: boolean)
+local function reveal(player: Player, mushroom: Mushroom.Mushroom, text: string, good: boolean, sound: string)
 	Remotes.Notice:FireClient(player, {
 		kind = "result",
 		text = text,
 		tone = if good then "good" else "bad",
+		sound = sound,
+		isToday = mushroom.day == Field.today(),
 		looks = mushroom.looks,
 		poisonous = mushroom.poisonous,
 	})
@@ -216,6 +223,15 @@ local function showStall(buyer: Player, seller: Player)
 	})
 end
 
+-- Eating, selling and brewing all finish the tutorial.
+local function finishTutorial(player: Player, session: PlayerSession)
+	local before = session.profile
+	session.profile = Profile.learnStep(before, "used")
+	if session.profile.coins > before.coins then
+		task.delay(3, say, player, `You know the basics. Here are {Tutorial.REWARD} coins.`, "good", "coins")
+	end
+end
+
 local actions: { [string]: (Player, PlayerSession, any, any) -> () } = {}
 
 function actions.eat(player, session, id)
@@ -224,12 +240,14 @@ function actions.eat(player, session, id)
 		return
 	end
 	local rarity = Rarities[mushroom.rarity]
+	local poison = Profile.poisonFrom(session.profile, mushroom)
 	session.profile = Profile.eat(session.profile, mushroom)
 	if mushroom.poisonous then
-		reveal(player, mushroom, `Poisonous! All your stats drop by {rarity.poison}.`, false)
+		reveal(player, mushroom, `Poisonous! All your stats drop by {poison}.`, false, "poison")
 	else
-		reveal(player, mushroom, `Tasty! +{rarity.points} {Kinds[mushroom.kind].eatStat}.`, true)
+		reveal(player, mushroom, `Tasty! +{rarity.points} {Kinds[mushroom.kind].eatStat}.`, true, "eat")
 	end
+	finishTutorial(player, session)
 end
 
 function actions.sell(player, session, id)
@@ -243,10 +261,11 @@ function actions.sell(player, session, id)
 	end
 	session.profile = Profile.sell(session.profile, mushroom)
 	if mushroom.poisonous then
-		reveal(player, mushroom, "Poisonous! The merchant throws it out and pays nothing.", false)
+		reveal(player, mushroom, "Poisonous! The merchant throws it out and pays nothing.", false, "bad")
 	else
-		reveal(player, mushroom, `Sold for {Rarities[mushroom.rarity].price} coins.`, true)
+		reveal(player, mushroom, `Sold for {Rarities[mushroom.rarity].price} coins.`, true, "coins")
 	end
+	finishTutorial(player, session)
 end
 
 function actions.brew(player, session, id)
@@ -264,9 +283,17 @@ function actions.brew(player, session, id)
 	end
 	session.profile = Profile.brew(session.profile, mushroom, player.UserId, HttpService:GenerateGUID(false))
 	if mushroom.poisonous then
-		reveal(player, mushroom, `You brewed a {Kinds[mushroom.kind].brewStat} potion.`, true)
+		reveal(player, mushroom, `You brewed a {Kinds[mushroom.kind].brewStat} potion.`, true, "brew")
 	else
-		reveal(player, mushroom, "It wasn't poisonous. You made plain soup.", false)
+		reveal(player, mushroom, "It wasn't poisonous. You made plain soup.", false, "bad")
+	end
+	finishTutorial(player, session)
+end
+
+function actions.tutorial(_, session, event)
+	-- The other steps follow from what the player does.
+	if event == "opened" or event == "skipped" then
+		session.profile = Profile.learnStep(session.profile, event)
 	end
 end
 
@@ -286,11 +313,11 @@ function actions.drink(player, session, id)
 	end
 	session.profile, session.boost = profile, boost
 	if before.status == "poisoned" and potion.brewer == player.UserId then
-		say(player, `+{boost.strength} {boost.stat}. Your own potion can't cure poison.`, "plain")
+		say(player, `+{boost.strength} {boost.stat}. Your own potion can't cure poison.`, "plain", "drink")
 	elseif before.status == "poisoned" and profile.health.status == "healthy" then
-		say(player, `Cured! +{boost.strength} {boost.stat}.`, "good")
+		say(player, `Cured! +{boost.strength} {boost.stat}.`, "good", "drink")
 	else
-		say(player, `+{boost.strength} {boost.stat} for a while.`, "good")
+		say(player, `+{boost.strength} {boost.stat} for a while.`, "good", "drink")
 	end
 end
 
@@ -353,8 +380,8 @@ function actions.buyPotion(player, session, sellerId, offer)
 		say(player, "You can't buy that. Check your coins, your potion space and the price.", "bad")
 	else
 		sellerSession.profile, session.profile = theirs, mine
-		say(player, `You bought a potion for {offer.price} coins.`, "good")
-		say(seller, `{player.DisplayName} bought your potion for {offer.price} coins.`, "good")
+		say(player, `You bought a potion for {offer.price} coins.`, "good", "coins")
+		say(seller, `{player.DisplayName} bought your potion for {offer.price} coins.`, "good", "coins")
 		publish(seller, sellerSession)
 	end
 	showStall(player, seller)
@@ -438,6 +465,7 @@ function actions.chooseRole(player, session, choice)
 	if profile then
 		session.profile = profile
 		say(player, if choice == "witch" then "You're a Witch." else "You're a Forager.", "good")
+		Field.growNear(Workspace.Map.Camp.Spawn.Position)
 	end
 end
 
@@ -471,9 +499,13 @@ Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
 	publish(player, session)
 end)
 
-local function onPicked(player: Player, mushroom: Mushroom.Mushroom): boolean
+local function roll(most: number): number
+	return random:NextInteger(1, most)
+end
+
+local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	local session = playing(player)
-	if not session then
+	if not session or pulls[player] then
 		return false
 	end
 	if session.profile.role == "none" then
@@ -484,13 +516,45 @@ local function onPicked(player: Player, mushroom: Mushroom.Mushroom): boolean
 		say(player, "Your basket is full.", "bad")
 		return false
 	end
+	local pull = Pull.new(grip.mushroom.rarity, roll)
+	pulls[player] = { grip = grip, pull = pull, startedAt = os.clock() }
+	Remotes.Notice:FireClient(player, { kind = "pull", pull = pull })
+	return true
+end
+
+function actions.pull(player, session, seconds)
+	local held = pulls[player]
+	if not held then
+		return
+	end
+	pulls[player] = nil
+	local mushroom = held.grip.mushroom
+	if not held.grip.pick() then
+		say(player, "You walked away from it.", "plain")
+		return
+	end
 	nextMushroomId += 1
 	session.basket[nextMushroomId] = mushroom
-	session.profile = Profile.pick(session.profile, mushroom)
-	say(player, `You picked a {Kinds[mushroom.kind].name}. It smells {mushroom.looks.smell}.`, "plain")
-	-- Field marks it as held right after this returns.
-	task.defer(publish, player, session)
-	return true
+	session.profile = Profile.learnStep(Profile.pick(session.profile, mushroom), "picked")
+	local name = Kinds[mushroom.kind].name
+	local believable = Pull.isBelievable(seconds, os.clock() - held.startedAt)
+	if not believable or not Pull.isCareful(held.pull, seconds) then
+		say(player, `You tore the {name} out. No clue this time.`, "plain", "pull")
+	elseif mushroom.day ~= Field.today() then
+		say(player, `Careful pull! You got the {name}.`, "good", "pull")
+	else
+		local clue = Mushroom.clue(mushroom, roll)
+		Remotes.Notice:FireClient(player, {
+			kind = "clue",
+			clue = clue,
+			text = `Careful pull! {if clue.isWarning then "Watch out for" else "Don't worry about"} mushrooms with {Signs.phrase(
+				clue.kind,
+				clue.look
+			)}.`,
+			tone = "good",
+			sound = "pull",
+		})
+	end
 end
 
 local function onGrown(rarity: number, zone: string, place: string)
@@ -585,6 +649,9 @@ local function onJoin(player: Player)
 	coins.Name = "Coins"
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
+	if session.profile.tutorial == "find" and session.profile.role ~= "none" then
+		Field.growNear(Workspace.Map.Camp.Spawn.Position)
+	end
 	spawnCharacter(player)
 end
 
@@ -597,6 +664,10 @@ local function onLeave(player: Player)
 	send(session, "left")
 	sessions[player] = nil
 	Portals.leave(player)
+	if pulls[player] then
+		pulls[player].grip.release()
+		pulls[player] = nil
+	end
 	if wasPlaying then
 		pendingSaves += 1
 		Saves.writeFinal(player.UserId, session.profile)
@@ -604,7 +675,7 @@ local function onLeave(player: Player)
 	end
 end
 
-Field.setUp(onGrown, onPicked, onChanged)
+Field.setUp(onGrown, onGrabbed, onChanged)
 
 Portals.setUp(function()
 	Remotes.Notice:FireAllClients({ kind = "portal" })
@@ -684,6 +755,12 @@ while true do
 	end
 	Field.tick()
 	Portals.tick()
+	for player, held in table.clone(pulls) do
+		if os.clock() - held.startedAt > Pull.LIMIT + Pull.LAG then
+			pulls[player] = nil
+			held.grip.release()
+		end
+	end
 	for player, session in sessions do
 		if session.status ~= "playing" then
 			continue

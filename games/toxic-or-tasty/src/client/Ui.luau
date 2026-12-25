@@ -11,6 +11,9 @@ Ui.RED = Color3.fromRGB(236, 124, 108)
 Ui.TITLE = Enum.Font.Merriweather
 Ui.BODY = Enum.Font.Nunito
 
+-- Set by the main script, so every button makes a sound.
+Ui.onClick = function() end
+
 function Ui.make(className: string, parent: Instance?, properties: { [string]: any }): any
 	local new: any = Instance.new(className)
 	for name, value in properties do
@@ -72,7 +75,10 @@ function Ui.button(parent: Instance, text: string, color: Color3, onPress: () ->
 	})
 	Ui.corner(button, 6)
 	Ui.make("UIPadding", button, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) })
-	button.Activated:Connect(onPress)
+	button.Activated:Connect(function()
+		Ui.onClick()
+		onPress()
+	end)
 	button.Parent = parent
 	return button
 end

@@ -19,3 +19,9 @@ for _ = 1, 200 do
 	assert(Signs.isPoisonous(Signs.lookFor(true, today, roll), today), "makes a poisonous one")
 	assert(not Signs.isPoisonous(Signs.lookFor(false, today, roll), today), "makes a safe one")
 end
+
+assert(
+	Signs.phrase("cap", "flat") == "a flat cap" and Signs.phrase("smell", "earthy") == "an earthy smell",
+	"one thing"
+)
+assert(Signs.phrase("spots", "none") == "no spots" and Signs.phrase("gills", "dark") == "dark gills", "many things")

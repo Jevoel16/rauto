@@ -3,8 +3,8 @@ local Rarities = require("./Rarities")
 local Signs = require("./Signs")
 
 export type Stat = Kinds.Stat
-export type Status = "growing" | "held" | "gone"
-export type Event = "picked" | "withered" | "used" | "dropped"
+export type Status = "growing" | "pulled" | "held" | "gone"
+export type Event = "grabbed" | "released" | "picked" | "withered" | "used" | "dropped"
 export type Mushroom = {
 	status: Status,
 	kind: number,
@@ -12,7 +12,11 @@ export type Mushroom = {
 	looks: Signs.Looks,
 	warnings: { Signs.Kind },
 	poisonous: boolean,
+	-- Which set of warnings it grew under. Clues only fit mushrooms of the same day.
+	day: number,
 }
+
+export type Clue = { kind: Signs.Kind, look: string, isWarning: boolean }
 
 local Mushroom = {}
 
@@ -20,7 +24,8 @@ Mushroom.STATS = { "speed", "jump", "nose" } :: { Stat }
 Mushroom.POISON_PERCENT = 40
 
 local transitions: { [Status]: { [Event]: Status } } = {
-	growing = { picked = "held", withered = "gone" },
+	growing = { grabbed = "pulled", withered = "gone" },
+	pulled = { picked = "held", released = "growing" },
 	held = { used = "gone", dropped = "gone" },
 	gone = {},
 }
@@ -54,7 +59,7 @@ function Mushroom.pickKind(rarity: number, roll: Signs.Roll): number
 	return options[roll(#options)]
 end
 
-function Mushroom.grow(warnings: Signs.Looks, roll: Signs.Roll): Mushroom
+function Mushroom.grow(warnings: Signs.Looks, roll: Signs.Roll, day: number): Mushroom
 	local poisonous = roll(100) <= Mushroom.POISON_PERCENT
 	local looks = Signs.lookFor(poisonous, warnings, roll)
 	local rarity = Mushroom.pickRarity(roll)
@@ -65,11 +70,22 @@ function Mushroom.grow(warnings: Signs.Looks, roll: Signs.Roll): Mushroom
 		looks = looks,
 		warnings = Signs.found(looks, warnings),
 		poisonous = poisonous,
+		day = day,
+	}
+end
+
+-- One true fact about one of its signs: the reward for a careful pull.
+function Mushroom.clue(mushroom: Mushroom, roll: Signs.Roll): Clue
+	local kind = Signs.KINDS[roll(#Signs.KINDS)]
+	return {
+		kind = kind,
+		look = mushroom.looks[kind],
+		isWarning = table.find(mushroom.warnings, kind) ~= nil,
 	}
 end
 
 -- What a player may know. Never send the mushroom itself to a client.
-function Mushroom.describe(mushroom: Mushroom, lensLevel: number)
+function Mushroom.describe(mushroom: Mushroom, lensLevel: number, today: number)
 	local marked = {}
 	for index = 1, math.min(lensLevel, #mushroom.warnings) do
 		marked[index] = mushroom.warnings[index]
@@ -78,6 +94,7 @@ function Mushroom.describe(mushroom: Mushroom, lensLevel: number)
 		kind = mushroom.kind,
 		looks = table.clone(mushroom.looks),
 		marked = marked,
+		isToday = mushroom.day == today,
 	}
 end
 

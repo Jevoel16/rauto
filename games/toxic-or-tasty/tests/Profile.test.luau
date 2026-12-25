@@ -17,8 +17,11 @@ local function mushroom(poisonous: boolean, rarity: number): any
 	return { status = "held", kind = SPEEDY, rarity = rarity, looks = {}, warnings = {}, poisonous = poisonous }
 end
 
-local new = assert(Profile.chooseRole(Profile.new(), "forager"), "chooses a role")
-local newWitch = assert(Profile.chooseRole(Profile.new(), "witch"), "chooses the other role")
+local beginner = assert(Profile.chooseRole(Profile.new(), "forager"), "chooses a role")
+-- Everyone else here has finished the tutorial.
+local new = Profile.learnStep(beginner, "skipped")
+local newWitch =
+	Profile.learnStep(assert(Profile.chooseRole(Profile.new(), "witch"), "chooses the other role"), "skipped")
 
 local fed = Profile.eat(new, mushroom(false, 3))
 assert(fed.points.forager.speed == 4 and new.points.forager.speed == 0, "a valuable one adds points to a copy")
@@ -203,3 +206,13 @@ local reloaded = Profile.read(rolled)
 assert(reloaded.rides.broom == 6 and reloaded.receipts[1] == "r3", "keeps rides and receipts")
 local instead = Profile.grant(new, "rideRoll", "r5", false)
 assert(instead.coins == 1_500 and instead.rolls.paid == 0, "a restricted player gets coins, not a roll")
+
+local started = Profile.learnStep(beginner, "picked")
+assert(beginner.tutorial == "find" and started.tutorial == "read", "picking moves the tutorial on")
+local finished = Profile.learnStep(Profile.learnStep(started, "opened"), "used")
+assert(finished.tutorial == "done" and finished.coins == 25, "finishing pays 25 coins")
+assert(Profile.learnStep(finished, "used") == finished, "the reward comes once")
+assert(Profile.learnStep(beginner, "skipped").coins == 0, "skipping pays nothing")
+assert(Profile.read(started).tutorial == "read", "keeps the tutorial step")
+assert((Profile.eat(beginner, mushroom(true, 6)).health :: any).strength == 10, "a beginner's first poison is mild")
+assert((Profile.eat(new, mushroom(true, 6)).health :: any).strength == 50, "later poison is not")
