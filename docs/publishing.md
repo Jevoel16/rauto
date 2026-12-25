@@ -9,8 +9,9 @@ I publish by hand. Claude never does.
 1. Check that the account may publish on the [eligibility page](https://create.roblox.com/settings/eligibility/public-publish).
 2. Open `build/<game>.rbxl` in Studio, then **File > Publish to Roblox**. The first time, create a new experience. After that, choose the same one.
 3. Fill in the content and maturity questionnaire on the Creator Dashboard. A game can't go public without it.
-4. Add the icon, thumbnails and description, then set the game to public.
-5. Write the place ID in the game's `brief.md`.
+4. For Toxic or Tasty, open **Experience Settings > Security** and turn on **Allow Mesh / Image APIs**. Without it, players see simple block shapes.
+5. Add the icon, thumbnails and description, then set the game to public.
+6. Write the place ID in the game's `brief.md`.
 
 Roblox's [December 2025 announcement](https://devforum.roblox.com/t/new-requirements-to-publish-and-update-public-experiences/4143953) asks for ID verification or a purchase made since January 1, 2025. Newer guides also describe extra steps to reach all ages, such as Roblox Plus or a 1,000 Robux fee per game. I couldn't confirm those on an official page, so go by what the eligibility page says.
 

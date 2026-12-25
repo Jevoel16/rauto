@@ -56,6 +56,10 @@ Lessons from building:
 - If Studio is in Play mode and you didn't start it, the user may be playing. Check before stopping it.
 - Creator Store audio from random users may be stolen. Use Roblox's own sounds or Pro Sound Effects, and tell the user you can't hear them.
 - The phone view resets when a place closes. Set it again before each phone check.
+- For better models without uploads, copy `Shapes.luau`, `Designs.luau` and `MeshMaker.luau` from `games/toxic-or-tasty`. Triangles go counterclockwise, and each mesh must be centred.
+- Terrain is drawn 2 studs above the top of a filled block. Water needs `WriteVoxelChannels`. Grass and water settings go in `default.project.json`, because scripts can't set `Decoration`.
+- Wrap decoration in `pcall`, so it can never stop the game from starting.
+- Say plainly which items on a list of ideas were built and which weren't.
 - Check free memory before a test with several players. Each one opens another window.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
