@@ -44,9 +44,9 @@ function Saves.load(userId: number): (boolean, any)
 	return pcall(Profile.read, raw)
 end
 
-local function write(userId: number, save: Profile.Profile, tries: number)
+local function write(userId: number, save: Profile.Profile, tries: number): boolean
 	if not store then
-		return
+		return true
 	end
 	local ok, problem = retry(tries, function()
 		return store:UpdateAsync(key(userId), function()
@@ -56,10 +56,12 @@ local function write(userId: number, save: Profile.Profile, tries: number)
 	if not ok then
 		warn(`Couldn't save player {userId}: {problem}`)
 	end
+	return ok
 end
 
-function Saves.writeFinal(userId: number, save: Profile.Profile)
-	write(userId, save, TRIES)
+-- Returns whether it was saved.
+function Saves.writeFinal(userId: number, save: Profile.Profile): boolean
+	return write(userId, save, TRIES)
 end
 
 -- No retries: a late one could replace the newer save made when the player leaves.

@@ -13,6 +13,8 @@ local GROW_EVERY = 15
 local WITHER_AFTER = 150
 local PICK_DISTANCE = 16
 local CHANGE_WARNINGS_AFTER = 900
+local WORLD_MOST = 20
+local WORLD_GROW_EVERY = 4
 
 type Growing = { mushroom: Mushroom.Mushroom, model: Model, spot: BasePart, withersAt: number }
 
@@ -23,7 +25,8 @@ local growing: { [BasePart]: Growing } = {}
 local warnings: Signs.Looks
 local zones: { { name: string, spots: { BasePart } } } = {}
 local folder = Instance.new("Folder")
-local growAt, changeAt = 0, 0
+local growAt, changeAt, worldGrowAt = 0, 0, 0
+local openWorlds: { { BasePart } } = {}
 
 local onGrown: (rarity: number, zone: string) -> ()
 local onPicked: (Player, Mushroom.Mushroom) -> boolean
@@ -69,11 +72,7 @@ local function freeSpot(): (BasePart?, string)
 	return if #free > 0 then free[roll(#free)] else nil, zone.name
 end
 
-local function grow()
-	local spot, zone = freeSpot()
-	if not spot then
-		return
-	end
+local function growAtSpot(spot: BasePart)
 	local mushroom = Mushroom.grow(warnings, roll)
 	local model = MushroomModel.build(mushroom.kind, mushroom.looks, spot.Position)
 	local entry: Growing = {
@@ -104,7 +103,45 @@ local function grow()
 
 	growing[spot] = entry
 	model.Parent = folder
-	onGrown(mushroom.rarity, zone)
+end
+
+local function grow()
+	local spot, zone = freeSpot()
+	if spot then
+		growAtSpot(spot)
+		onGrown(growing[spot].mushroom.rarity, zone)
+	end
+end
+
+local function growInWorld(spots: { BasePart }, most: number)
+	local free = {}
+	for _, spot in spots do
+		if not growing[spot] then
+			table.insert(free, spot)
+		end
+	end
+	random:Shuffle(free)
+	for index = 1, math.min(most, #free - (#spots - WORLD_MOST)) do
+		growAtSpot(free[index])
+	end
+end
+
+-- Fills a portal world with mushrooms. These are never announced.
+function Field.openWorld(spots: { BasePart })
+	table.insert(openWorlds, spots)
+	growInWorld(spots, WORLD_MOST)
+end
+
+function Field.closeWorld(spots: { BasePart })
+	local index = table.find(openWorlds, spots)
+	if index then
+		table.remove(openWorlds, index)
+	end
+	for _, spot in spots do
+		if growing[spot] then
+			send(growing[spot], "withered")
+		end
+	end
 end
 
 local function changeWarnings()
@@ -145,12 +182,23 @@ function Field.tick()
 		changeWarnings()
 		onChanged()
 	end
-	local count = 0
 	for _, entry in table.clone(growing) do
 		if now >= entry.withersAt then
 			send(entry, "withered")
-		else
-			count += 1
+		end
+	end
+	if now >= worldGrowAt then
+		worldGrowAt = now + WORLD_GROW_EVERY
+		for _, spots in openWorlds do
+			growInWorld(spots, 1)
+		end
+	end
+	local count = 0
+	for _, zone in zones do
+		for _, spot in zone.spots do
+			if growing[spot] then
+				count += 1
+			end
 		end
 	end
 	if now >= growAt then

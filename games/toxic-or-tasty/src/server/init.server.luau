@@ -2,6 +2,7 @@ local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
@@ -10,17 +11,25 @@ local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
 local Passes = require(ReplicatedStorage.Shared.Passes)
 local Profile = require(ReplicatedStorage.Shared.Profile)
+local Portal = require(ReplicatedStorage.Shared.Portal)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
+local Rides = require(ReplicatedStorage.Shared.Rides)
+local Riding = require(ReplicatedStorage.Shared.Riding)
 local Session = require(ReplicatedStorage.Shared.Session)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
+local Boards = require(script.Boards)
 local Body = require(script.Body)
 local Field = require(script.Field)
+local Portals = require(script.Portals)
+local Receipts = require(script.Receipts)
 local Saves = require(script.Saves)
 
 local Remotes = ReplicatedStorage.Remotes
 
 local AUTOSAVE_SECONDS = 60
+local BOARD_SECONDS = 90
 local ACTION_GAP = 0.15
 local STATION_DISTANCE = 18
 
@@ -30,6 +39,8 @@ type PlayerSession = {
 	basket: { [number]: Mushroom.Mushroom },
 	boost: Profile.Boost?,
 	hasBigBasket: boolean,
+	riding: Riding.Status,
+	rollPolicy: Receipts.RollPolicy,
 	lastAction: number,
 	-- The notebook the client already has. It is big, so it is only sent when it changes.
 	sentNotebook: { [string]: Profile.Entry }?,
@@ -57,8 +68,11 @@ local function say(player: Player, text: string, tone: "good" | "bad" | "plain")
 	Remotes.Notice:FireClient(player, { kind = "text", text = text, tone = tone })
 end
 
-local function basketSize(session: PlayerSession): number
-	return Profile.equipment(session.profile, "basket") + (if session.hasBigBasket then Passes.bigBasketSlots else 0)
+local function basketSize(player: Player, session: PlayerSession): number
+	local extra = if Portals.tripOf(player) then Portal.EXTRA_SLOTS else 0
+	return extra
+		+ Profile.equipment(session.profile, "basket")
+		+ (if session.hasBigBasket then Passes.bigBasketSlots else 0)
 end
 
 local function basketCount(session: PlayerSession): number
@@ -79,8 +93,14 @@ local function forSale(profile: Profile.Profile): { Profile.Potion }
 	return list
 end
 
+local random = Random.new()
+
 local function publish(player: Player, session: PlayerSession)
 	local profile, boost = session.profile, session.boost
+	-- Switching roles can take away the level 10 ride someone is on.
+	if session.riding ~= "walking" and Profile.rideTier(profile, session.riding :: Rides.Type) == 0 then
+		session.riding = Riding.next(session.riding, "dismount") :: Riding.Status
+	end
 	local basket = {}
 	for id, mushroom in session.basket do
 		local view: any = Mushroom.describe(mushroom, Profile.equipment(profile, "lens"))
@@ -99,6 +119,7 @@ local function publish(player: Player, session: PlayerSession)
 			strength = potion.strength,
 			seconds = potion.seconds,
 			own = potion.brewer == player.UserId,
+			fromMarket = potion.fromMarket,
 		}
 	end
 	local stats = {}
@@ -110,21 +131,27 @@ local function publish(player: Player, session: PlayerSession)
 		stats = stats,
 		levels = profile.levels,
 		basket = basket,
-		basketSize = basketSize(session),
+		basketSize = basketSize(player, session),
+		tripSeconds = Portals.secondsLeft(player),
 		potions = potions,
 		health = profile.health,
 		boost = boost,
 		role = profile.role,
 		roleLevel = Profile.roleLevel(profile),
 		counts = profile.counts,
-		senseRange = Profile.senseRange(profile, boost),
+		senseRange = Profile.senseRange(profile, boost, session.riding == "boar"),
 		secondsToChange = Field.secondsToChange(),
 		hasBigBasket = session.hasBigBasket,
+		rides = { broom = Profile.rideTier(profile, "broom"), boar = Profile.rideTier(profile, "boar") },
+		owned = profile.rides,
+		rolls = profile.rolls,
+		riding = session.riding,
+		mayBuyRolls = session.rollPolicy == "allowed",
 		notebook = if session.sentNotebook ~= profile.notebook then profile.notebook else nil,
 	})
 	session.sentNotebook = profile.notebook
 	Body.setSelling(player, #forSale(profile) > 0)
-	Body.update(player, profile, boost)
+	Body.update(player, profile, boost, session.riding)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then
 		leaderstats.Coins.Value = profile.coins
@@ -347,6 +374,62 @@ function actions.buy(player, session, itemId)
 	say(player, `{Equipment[itemId].name} upgraded to level {profile.levels[itemId]}.`, "good")
 end
 
+local MOUNT: { [string]: Riding.Event } = { broom = "mountBroom", boar = "mountBoar" }
+
+function actions.ride(player, session, ride)
+	local event = if type(ride) == "string" then MOUNT[ride] else nil
+	if session.riding ~= "walking" then
+		session.riding = Riding.next(session.riding, "dismount") :: Riding.Status
+		return
+	end
+	if not event then
+		return
+	end
+	if Profile.rideTier(session.profile, ride) == 0 then
+		local role = if ride == "broom" then "Witch" else "Forager"
+		say(player, `Reach {role} level {Rides.LEVEL} or win one in a roll.`, "plain")
+		return
+	end
+	session.riding = Riding.next(session.riding, event) or session.riding
+end
+
+function actions.roll(player, session, ride)
+	if type(ride) ~= "string" or not MOUNT[ride] then
+		return
+	end
+	local profile, tier, isNew = Profile.roll(session.profile, ride, session.rollPolicy == "allowed", function(most)
+		return random:NextInteger(1, most)
+	end)
+	if not profile or not tier then
+		say(player, "You don't have a roll to use.", "plain")
+		return
+	end
+	session.profile = profile
+	local name = `{Rides.TIERS[tier].name} {Rides.NAMES[ride]}`
+	if isNew then
+		say(player, `You got a {name}!`, "good")
+	else
+		say(player, `You already have a {name} or better, so you got {Rides.TIERS[tier].coins} coins.`, "plain")
+	end
+	task.spawn(Saves.autosave, player.UserId, profile)
+end
+
+-- Lets me try purchases in Studio before the products exist.
+function actions.testPurchase(player, session, product)
+	if RunService:IsStudio() and type(product) == "string" and Products[product] and Products[product].id == 0 then
+		session.profile =
+			Profile.grant(session.profile, product, HttpService:GenerateGUID(false), session.rollPolicy ~= "restricted")
+		say(player, "Studio test: granted for free.", "plain")
+	end
+end
+
+-- Lets me try the portal in Studio without waiting for a holiday.
+function actions.testPortal()
+	if RunService:IsStudio() then
+		Portals.open()
+	end
+end
+
 function actions.switchRole(player, session)
 	local profile = Profile.switchRole(session.profile)
 	if not profile then
@@ -372,7 +455,7 @@ local function onPicked(player: Player, mushroom: Mushroom.Mushroom): boolean
 	if not session then
 		return false
 	end
-	if basketCount(session) >= basketSize(session) then
+	if basketCount(session) >= basketSize(player, session) then
 		say(player, "Your basket is full.", "bad")
 		return false
 	end
@@ -408,9 +491,11 @@ local function spawnCharacter(player: Player)
 	if not humanoid then
 		return
 	end
+	Portals.place(player)
 	Body.addStall(player, showStall)
 	publish(player, session)
 	humanoid.Died:Once(function()
+		session.riding = Riding.next(session.riding, "dismount") or "walking"
 		task.wait(Players.RespawnTime)
 		spawnCharacter(player)
 	end)
@@ -443,6 +528,8 @@ local function onJoin(player: Player)
 		basket = {},
 		boost = nil,
 		hasBigBasket = false,
+		riding = "walking",
+		rollPolicy = "unknown",
 		lastAction = 0,
 		sentNotebook = nil,
 	}
@@ -450,6 +537,7 @@ local function onJoin(player: Player)
 
 	local ok, result = Saves.load(player.UserId)
 	local owned = ownsBigBasket(player)
+	session.rollPolicy = Receipts.rollPolicy(player)
 	if session.status ~= "loading" then
 		return
 	end
@@ -483,6 +571,7 @@ local function onLeave(player: Player)
 	local wasPlaying = session.status == "playing"
 	send(session, "left")
 	sessions[player] = nil
+	Portals.leave(player)
 	if wasPlaying then
 		pendingSaves += 1
 		Saves.writeFinal(player.UserId, session.profile)
@@ -491,6 +580,47 @@ local function onLeave(player: Player)
 end
 
 Field.setUp(onGrown, onPicked, onChanged)
+
+Portals.setUp(function()
+	Remotes.Notice:FireAllClients({ kind = "portal" })
+end, function(player)
+	return playing(player) ~= nil
+end, function(player)
+	local session = playing(player)
+	if session then
+		say(player, "The stones let you go. You're back in the forest.", "plain")
+		if player.Character then
+			player.Character:PivotTo(Workspace.Map.Camp.Spawn.CFrame + Vector3.new(0, 5, 0))
+		end
+		publish(player, session)
+	end
+end)
+
+Receipts.setUp(function(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	return if player then playing(player) else nil
+end, function(userId, product)
+	local player = Players:GetPlayerByUserId(userId)
+	local session = player and playing(player)
+	if player and session then
+		local text = if product == "rideRoll"
+			then "Thanks! Your roll is ready in Rides."
+			else "Thanks! Your potion is ready."
+		say(player, text, "good")
+		publish(player, session)
+	end
+end)
+
+local function refreshBoards()
+	local here = {}
+	for player, session in sessions do
+		if session.status == "playing" then
+			here[player.UserId] = session.profile
+			Boards.write(player.UserId, session.profile)
+		end
+	end
+	Boards.refresh(here)
+end
 
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 	local session = sessions[player]
@@ -521,13 +651,17 @@ local seconds = 0
 while true do
 	task.wait(1)
 	seconds += 1
+	if seconds % BOARD_SECONDS == 5 then
+		task.spawn(refreshBoards)
+	end
 	Field.tick()
+	Portals.tick()
 	for player, session in sessions do
 		if session.status ~= "playing" then
 			continue
 		end
 		local boost = session.boost
-		if boost or session.profile.health.status == "poisoned" then
+		if boost or session.profile.health.status == "poisoned" or Portals.tripOf(player) then
 			local profile = table.clone(session.profile)
 			profile.health = Health.tick(profile.health, 1)
 			session.profile = profile

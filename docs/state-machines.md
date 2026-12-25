@@ -57,3 +57,28 @@ Owner: `games/toxic-or-tasty/src/shared/Roles.luau`
 | `forager` | `switched` | `witch`    |
 
 Any other pair leaves the role as it is. `Profile.switchRole` also rejects a switch to a role the player hasn't earned.
+
+## Toxic or Tasty: riding
+
+Owner: `games/toxic-or-tasty/src/shared/Riding.luau`
+
+| State     | Event        | Next state |
+| --------- | ------------ | ---------- |
+| `walking` | `mountBroom` | `broom`    |
+| `walking` | `mountBoar`  | `boar`     |
+| `broom`   | `dismount`   | `walking`  |
+| `boar`    | `dismount`   | `walking`  |
+
+Any other pair is rejected. Dying, or losing the ride by switching roles, sends `dismount`.
+
+## Toxic or Tasty: portal
+
+Owner: `games/toxic-or-tasty/src/shared/Portal.luau`. Each portal has its own state.
+
+| State      | Event      | Next state |
+| ---------- | ---------- | ---------- |
+| `hidden`   | `entered`  | `occupied` |
+| `hidden`   | `faded`    | `closed`   |
+| `occupied` | `finished` | `closed`   |
+
+Any other pair is rejected, so a second player can't follow the first one in. `finished` is sent when the time is up or the player leaves the game.

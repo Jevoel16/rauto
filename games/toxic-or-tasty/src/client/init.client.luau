@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 
+local Flight = require(script.Flight)
 local Panel = require(script.Panel)
 local Ui = require(script.Ui)
 
@@ -42,11 +43,12 @@ local stats = Ui.text(card, "", { Name = "Numbers", LayoutOrder = 2, TextSize = 
 local health = Ui.text(card, "", { Name = "Health", LayoutOrder = 3, TextSize = 14, TextColor3 = Ui.TOXIC })
 local boost = Ui.text(card, "", { Name = "Boost", LayoutOrder = 4, TextSize = 14, TextColor3 = Ui.AMBER })
 local role = Ui.text(card, "", { Name = "Role", LayoutOrder = 5, TextSize = 14 })
+local trip = Ui.text(card, "", { Name = "Trip", LayoutOrder = 6, TextSize = 14, TextColor3 = Ui.AMBER })
 local switch = Ui.button(card, "Switch role", Ui.CREAM, function()
 	Remotes.Act:FireServer("switchRole")
 end)
 switch.Name = "Switch"
-switch.LayoutOrder = 6
+switch.LayoutOrder = 7
 switch.TextSize = 14
 switch.Visible = false
 
@@ -58,16 +60,20 @@ local menu = Ui.make("Frame", gui, {
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 })
-Ui.list(menu, 6)
+Ui.list(menu, 4)
 local buttons = {}
-for order, page in { "basket", "potions", "notebook", "signs" } do
+for order, page in { "basket", "potions", "notebook", "signs", "rides" } do
 	local button = Ui.button(menu, "", Ui.CREAM, function()
+		if page == "rides" and state and state.riding ~= "walking" then
+			Remotes.Act:FireServer("ride")
+			return
+		end
 		Panel.toggle(page :: any)
 	end)
 	button.Name = page
 	button.LayoutOrder = order
 	button.AutomaticSize = Enum.AutomaticSize.None
-	button.Size = UDim2.new(1, 0, 0, 36)
+	button.Size = UDim2.new(1, 0, 0, 35)
 	buttons[page] = button
 end
 buttons.notebook.Text = "Notebook"
@@ -111,6 +117,7 @@ local sense = line("Sense", 3, 16)
 sense.Visible = true
 
 Panel.setUp(gui)
+Flight.setUp()
 
 local function clock(seconds: number): string
 	return `{seconds // 60}:{string.format("%02d", seconds % 60)}`
@@ -130,9 +137,14 @@ local function draw()
 	end
 	local level = if state.role == "none" then "" else ` {state.roleLevel}`
 	role.Text = `{ROLE_NAMES[state.role]}{level}`
+	trip.Visible = state.tripSeconds ~= nil
+	if state.tripSeconds then
+		trip.Text = `Strange place: {clock(state.tripSeconds)} left`
+	end
 	switch.Visible = state.counts.witch > 0 and state.counts.forager > 0
 	buttons.basket.Text = `Basket {#state.basket}/{state.basketSize}`
 	buttons.potions.Text = `Potions {#state.potions}`
+	buttons.rides.Text = if state.riding == "walking" then "Rides" else "Get off"
 	Panel.draw(state, results)
 end
 
@@ -159,6 +171,10 @@ end)
 
 Remotes.Notice.OnClientEvent:Connect(function(notice)
 	if notice.kind == "grown" then
+		-- On a phone the announcement would cover the open panel.
+		if Panel.isOpen() then
+			return
+		end
 		local name = Rarities[notice.rarity].name
 		local article = if string.match(name, "^[EU]") then "An" else "A"
 		showFor(toast, `{article} {name} mushroom grew in {notice.zone}`, Colors.rarities[notice.rarity], 7)
@@ -168,6 +184,8 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		if state then
 			draw()
 		end
+	elseif notice.kind == "portal" then
+		showFor(toast, "Something strange has opened, somewhere in the forest.", Ui.CREAM, 10)
 	elseif notice.kind == "stall" then
 		Panel.openStall(notice)
 	else

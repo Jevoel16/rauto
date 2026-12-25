@@ -2,13 +2,17 @@ local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local Passes = require(ReplicatedStorage.Shared.Passes)
+local Products = require(ReplicatedStorage.Shared.Products)
+local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
+local Rides = require(ReplicatedStorage.Shared.Rides)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
@@ -22,9 +26,16 @@ local ABOUT = {
 	boots = "Walk faster.",
 	lens = "Marks warning signs on what you pick.",
 }
-local TITLES = { basket = "Basket", potions = "Potions", notebook = "Notebook", signs = "Warning signs", shop = "Shop" }
+local TITLES = {
+	basket = "Basket",
+	potions = "Potions",
+	notebook = "Notebook",
+	signs = "Warning signs",
+	shop = "Shop",
+	rides = "Rides",
+}
 
-export type Page = "closed" | "basket" | "potions" | "stall" | "notebook" | "signs" | "shop"
+export type Page = "closed" | "basket" | "potions" | "stall" | "notebook" | "signs" | "shop" | "rides"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
 local Panel = {}
@@ -134,11 +145,13 @@ local function addPotion(order: number, potion: any): Frame
 	local card = row(order)
 	local time = `{potion.seconds // 60}:{string.format("%02d", potion.seconds % 60)}`
 	Ui.text(card, `+{potion.strength} {potion.stat} for {time}`, { LayoutOrder = 1, TextSize = 18 })
-	Ui.text(
-		card,
-		if potion.own then "You brewed this. It can't cure your poison." else "Brewed by someone else. Weakens poison.",
-		{ LayoutOrder = 2, TextColor3 = if potion.own then Ui.MUTED else Ui.TOXIC }
-	)
+	local note, color = "Brewed by someone else. Weakens poison.", Ui.TOXIC
+	if potion.fromMarket then
+		note, color = "From the market. It can't cure poison or be passed on.", Ui.MUTED
+	elseif potion.own then
+		note, color = "You brewed this. It can't cure your poison.", Ui.MUTED
+	end
+	Ui.text(card, note, { LayoutOrder = 2, TextColor3 = color })
 	return card
 end
 
@@ -183,12 +196,14 @@ local function drawPotions(state: any, friend: Player?)
 		Ui.button(buttons, "Drink", Ui.AMBER, function()
 			Act:FireServer("drink", potion.id)
 		end)
-		if friend then
+		if friend and not potion.fromMarket then
 			Ui.button(buttons, `Give to {friend.DisplayName}`, Ui.CREAM, function()
 				Act:FireServer("give", potion.id, friend.UserId)
 			end)
 		end
-		addPricing(card, potion)
+		if not potion.fromMarket then
+			addPricing(card, potion)
+		end
 	end
 end
 
@@ -305,6 +320,110 @@ local function drawNotebook(state: any)
 	end
 end
 
+local prices: { [string]: string } = {}
+
+-- Asks Roblox for the real price once, so the button never shows an old one.
+local function priceOf(name: string): string
+	if not prices[name] then
+		prices[name] = "Buy with Robux"
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfoAsync(Products[name].id, Enum.InfoType.Product)
+			end)
+			if ok and info.PriceInRobux then
+				prices[name] = `Buy for {info.PriceInRobux} Robux`
+				drawn = ""
+				Panel.draw(latest, latestResults)
+			end
+		end)
+	end
+	return prices[name]
+end
+
+-- A product without an ID only shows in Studio, where it can be tried for free.
+local function addPurchase(card: Frame, order: number, name: string)
+	local isTest = Products[name].id == 0
+	local text = if isTest then "Try for free (Studio only)" else priceOf(name)
+	local button = Ui.button(card, text, Ui.AMBER, function()
+		if isTest then
+			Act:FireServer("testPurchase", name)
+		else
+			MarketplaceService:PromptProductPurchase(player, Products[name].id)
+		end
+	end)
+	button.LayoutOrder = order
+end
+
+local function isSold(name: string): boolean
+	return Products[name].id ~= 0 or RunService:IsStudio()
+end
+
+local function describeTier(ride: Rides.Type, tier: Rides.Tier): string
+	if ride == "broom" then
+		return `speed {tier.broomSpeed}, flies {tier.broomHeight} studs high`
+	end
+	return `speed {tier.boarSpeed}, smells {tier.boarSniff}x as far`
+end
+
+local function drawRides(state: any)
+	for order, ride in Rides.TYPES do
+		local tier = state.rides[ride]
+		local card = row(order)
+		local name = Rides.NAMES[ride]
+		if tier == 0 then
+			local role = if ride == "broom" then "Witch" else "Forager"
+			Ui.text(card, name, { LayoutOrder = 1, TextSize = 18 })
+			Ui.text(
+				card,
+				`Reach {role} level {Rides.LEVEL}, or win one below.`,
+				{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
+			)
+		else
+			Ui.text(card, `{Rides.TIERS[tier].name} {name}`, { LayoutOrder = 1, TextSize = 18 })
+			Ui.text(card, describeTier(ride, Rides.TIERS[tier]), { LayoutOrder = 2, TextColor3 = Ui.MUTED })
+			local button = Ui.button(card, if state.riding == ride then "Get off" else "Ride", Ui.AMBER, function()
+				Act:FireServer("ride", ride)
+				Panel.show("closed")
+			end)
+			button.LayoutOrder = 3
+		end
+	end
+
+	local total = state.rolls.free + (if state.mayBuyRolls then state.rolls.paid else 0)
+	local rolls = row(4)
+	Ui.text(rolls, `Rolls: {total}`, { LayoutOrder = 1, TextSize = 18 })
+	Ui.text(
+		rolls,
+		`You get a free roll for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten. Won rides work in any role.`,
+		{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
+	)
+	local buttons = strip(rolls, 3)
+	for order, ride in Rides.TYPES do
+		local color = if total > 0 then Ui.AMBER else Ui.MUTED
+		local button = Ui.button(buttons, `Roll a {Rides.NAMES[ride]}`, color, function()
+			Act:FireServer("roll", ride)
+		end)
+		button.LayoutOrder = order
+	end
+	if state.mayBuyRolls and isSold("rideRoll") then
+		addPurchase(rolls, 4, "rideRoll")
+	end
+
+	-- Above the buy button: Roblox requires the odds to be seen before paying.
+	local odds = row(3)
+	Ui.text(odds, "Odds for every roll", { LayoutOrder = 1, TextSize = 18 })
+	for index, tier in Rides.TIERS do
+		if tier.odds > 0 then
+			Ui.text(
+				odds,
+				`{tier.odds}%  {tier.name}\nBroom: {describeTier("broom", tier)}\nBoar: {describeTier("boar", tier)}`
+					.. `\nIf you have this or better: {tier.coins} coins`,
+				{ LayoutOrder = index + 1, TextSize = 14 }
+			)
+		end
+	end
+end
+
 local function drawShop(state: any)
 	for order, itemId in ITEMS do
 		local item, level = Equipment[itemId], state.levels[itemId]
@@ -321,6 +440,21 @@ local function drawShop(state: any)
 			button.LayoutOrder = 3
 		else
 			Ui.text(card, "Fully upgraded", { LayoutOrder = 3 })
+		end
+	end
+	for order, name in { "speedPotion", "jumpPotion", "nosePotion" } do
+		if isSold(name) then
+			local card = row(#ITEMS + 1 + order)
+			local minutes = Profile.MARKET_SECONDS // 60
+			Ui.text(card, `Market potion: +{Profile.MARKET_STRENGTH} {Products[name].stat} for {minutes}:00`, {
+				LayoutOrder = 1,
+				TextSize = 18,
+			})
+			Ui.text(card, "Ready to drink. It can't cure poison: only another player's potion can.", {
+				LayoutOrder = 2,
+				TextColor3 = Ui.MUTED,
+			})
+			addPurchase(card, 3, name)
 		end
 	end
 	if Passes.bigBasket ~= 0 and not state.hasBigBasket then
@@ -385,6 +519,8 @@ local function contents(state: any, friend: Player?): any
 		return { state.notebook, sheet }
 	elseif page == "signs" then
 		return { latestResults, math.ceil(state.secondsToChange / 60) }
+	elseif page == "rides" then
+		return { state.rides, state.rolls, state.riding, state.mayBuyRolls }
 	end
 	return { state.levels, state.coins, state.hasBigBasket }
 end
@@ -418,6 +554,8 @@ function Panel.draw(state: any, results: { Result })
 		drawNotebook(state)
 	elseif page == "signs" then
 		drawSigns(state, results)
+	elseif page == "rides" then
+		drawRides(state)
 	else
 		drawShop(state)
 	end

@@ -81,7 +81,7 @@ assert(brewer.role == "forager" and brewer.counts.witch == 1, "a second role doe
 local witch = assert(Profile.switchRole(brewer), "switches once both are earned")
 assert(witch.role == "witch" and witch.counts.forager == 1, "switching keeps the progress")
 assert((Profile.switchRole(witch) :: any).role == "forager", "switches back")
-assert(stocked.counts.witch == 10 and Profile.roleLevel(stocked) == 2, "levels up at 10 potions")
+assert(stocked.counts.witch == 10 and Profile.roleLevel(stocked) == 2, "levels up from 5 potions")
 
 assert(helper.potions[1].seconds == 198, "a level 1 witch brews 10% longer potions")
 assert(brewer.potions[1].seconds == 180, "a forager brews normal potions")
@@ -142,3 +142,52 @@ assert(Profile.trade(selling, new, "a", 50) == nil, "rejects a buyer without eno
 local fullBuyer = table.clone(stocked)
 fullBuyer.coins = 60
 assert(Profile.trade(selling, fullBuyer, "a", 50) == nil, "rejects a buyer with no room")
+
+local market = Profile.grant(sick, "nosePotion", "r1", true)
+assert(#market.potions == 1 and market.potions[1].stat == "nose", "grants the market potion")
+assert(Profile.grant(market, "nosePotion", "r1", true) == market, "never grants a receipt twice")
+assert(Profile.setPrice(market, "r1", 5) == nil, "a market potion can't be sold on")
+assert(Profile.give(market, new, "r1") == nil, "a market potion can't be given away")
+local still = Profile.drink(market, "r1", ME)
+assert(still and still.health.status == "poisoned", "a market potion doesn't cure")
+assert(
+	#Profile.grant(stocked, "speedPotion", "r2", true).potions == Profile.MAX_POTIONS + 1,
+	"a paid potion always arrives"
+)
+
+local paidRoll = Profile.grant(new, "rideRoll", "r3", true)
+assert(paidRoll.rolls.paid == 1, "grants a roll")
+local function rolls(value: number)
+	return function()
+		return value
+	end
+end
+assert(Profile.roll(new, "broom", true, rolls(1)) == nil, "can't roll without a roll")
+assert(Profile.roll(paidRoll, "broom", false, rolls(1)) == nil, "a restricted player can't use a paid roll")
+local rolled, tier, isNew = Profile.roll(paidRoll, "broom", true, rolls(100))
+assert(rolled and tier == 6 and isNew and rolled.rides.broom == 6 and rolled.rides.boar == 0, "wins the best broom")
+assert(Profile.rideTier(rolled, "broom") == 6, "a rolled ride works without a role")
+local again = Profile.grant(rolled, "rideRoll", "r4", true)
+local repeated, low, newAgain = Profile.roll(again, "broom", true, rolls(1))
+assert(repeated and low == 2 and not newAgain, "a lower tier isn't new")
+assert(repeated.rides.broom == 6 and repeated.coins == 150, "it becomes coins and keeps the better ride")
+
+local practised = new
+for _ = 1, 25 do
+	practised = Profile.eat(practised, mushroom(false, 1))
+end
+assert(practised.rolls.free == 1, "25 good mushrooms earn a free roll")
+assert(Profile.roll(practised, "boar", false, rolls(1)), "anyone can use a free roll")
+assert(Profile.rideTier(practised, "boar") == 0, "no boar before level 10")
+local expert = table.clone(practised)
+expert.counts = { witch = 0, forager = 250 }
+assert(
+	Profile.rideTier(expert, "boar") == 1 and Profile.rideTier(expert, "broom") == 0,
+	"a level 10 forager gets a boar"
+)
+assert(Profile.senseRange(expert, nil, true) == 120, "a boar smells farther")
+assert(Profile.rideSpeed(Profile.eat(expert, mushroom(true, 3)), "boar") == 34, "poison slows a ride")
+local reloaded = Profile.read(rolled)
+assert(reloaded.rides.broom == 6 and reloaded.receipts[1] == "r3", "keeps rides and receipts")
+local instead = Profile.grant(new, "rideRoll", "r5", false)
+assert(instead.coins == 1_500 and instead.rolls.paid == 0, "a restricted player gets coins, not a roll")

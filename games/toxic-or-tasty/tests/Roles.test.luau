@@ -9,7 +9,7 @@ assert(Roles.next("witch", "ate") == nil, "eating doesn't change a witch")
 
 assert(Roles.level(0) == 0, "no level yet")
 assert(Roles.level(1) == 1, "level 1 at the first one")
-assert(Roles.level(9) == 1 and Roles.level(10) == 2, "level 2 at 10")
+assert(Roles.level(4) == 1 and Roles.level(5) == 2, "level 2 at 5")
 assert(Roles.level(99_999) == #Roles.LEVELS, "stops at the last level")
 
 assert(Roles.perk(0) == 1, "no perk without a level")

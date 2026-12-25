@@ -4,7 +4,7 @@ export type Event = "brewed" | "ate" | "switched"
 local Roles = {}
 
 -- How many potions brewed or mushrooms eaten each level needs.
-Roles.LEVELS = { 1, 10, 30, 75, 150, 300, 500, 750, 1_000, 1_500 }
+Roles.LEVELS = { 1, 5, 12, 25, 45, 70, 100, 140, 190, 250 }
 
 local transitions: { [Role]: { [Event]: Role } } = {
 	none = { brewed = "witch", ate = "forager" },

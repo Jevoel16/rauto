@@ -2,8 +2,11 @@ local Equipment = require("./Equipment")
 local Health = require("./Health")
 local Kinds = require("./Kinds")
 local Mushroom = require("./Mushroom")
+local Products = require("./Products")
 local Rarities = require("./Rarities")
+local Rides = require("./Rides")
 local Roles = require("./Roles")
+local Signs = require("./Signs")
 
 export type Potion = {
 	id: string,
@@ -13,6 +16,8 @@ export type Potion = {
 	brewer: number,
 	-- What other players pay for it. 0 means it isn't for sale.
 	price: number,
+	-- Bought with Robux. It can't be passed on, and it can't cure poison.
+	fromMarket: boolean,
 }
 export type Boost = { stat: Mushroom.Stat, strength: number, secondsLeft: number }
 -- Whether the player has seen what a kind does.
@@ -28,6 +33,11 @@ export type Profile = {
 	counts: { witch: number, forager: number },
 	-- Every kind picked so far, by its number as text.
 	notebook: { [string]: Entry },
+	-- The best tier rolled for each ride. 0 means none.
+	rides: { broom: number, boar: number },
+	rolls: { free: number, paid: number },
+	-- Robux purchases already granted, so none is granted twice.
+	receipts: { string },
 }
 
 local Profile = {}
@@ -39,6 +49,12 @@ Profile.MAX_PRICE = 100_000
 Profile.BOOST_SECONDS = 180
 Profile.SENSE_STUDS = 40
 Profile.MIN_SENSE_STUDS = 10
+Profile.FREE_ROLL_EVERY = 25
+Profile.MARKET_STRENGTH = 30
+Profile.MARKET_SECONDS = 300
+-- What a paid roll becomes for a player whose country bans paid random items.
+Profile.COINS_FOR_ROLL = 1_500
+Profile.MOST_RECEIPTS = 100
 
 function Profile.new(): Profile
 	return {
@@ -50,6 +66,9 @@ function Profile.new(): Profile
 		role = "none",
 		counts = { witch = 0, forager = 0 },
 		notebook = {},
+		rides = { broom = 0, boar = 0 },
+		rolls = { free = 0, paid = 0 },
+		receipts = {},
 	}
 end
 
@@ -68,7 +87,11 @@ local function practise(profile: Profile, event: Roles.Event): Profile
 	else
 		counts.forager += 1
 	end
-	return with(profile, { counts = counts, role = Roles.next(profile.role, event) or profile.role })
+	local rolls = profile.rolls
+	if (counts.witch + counts.forager) % Profile.FREE_ROLL_EVERY == 0 then
+		rolls = { free = rolls.free + 1, paid = rolls.paid }
+	end
+	return with(profile, { counts = counts, rolls = rolls, role = Roles.next(profile.role, event) or profile.role })
 end
 
 function Profile.switchRole(profile: Profile): Profile?
@@ -142,6 +165,7 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 		seconds = math.round(Profile.BOOST_SECONDS * perk(brewed, "witch")),
 		brewer = userId,
 		price = 0,
+		fromMarket = false,
 	})
 	return learn(with(brewed, { potions = potions }), mushroom.kind, "brewed")
 end
@@ -163,7 +187,7 @@ function Profile.drink(profile: Profile, id: string, userId: number): (Profile?,
 	local potions = table.clone(profile.potions)
 	table.remove(potions, index)
 	local health = profile.health
-	if potion.brewer ~= userId then
+	if potion.brewer ~= userId and not potion.fromMarket then
 		health = Health.cure(health, potion.strength)
 	end
 	local boost = { stat = potion.stat, strength = potion.strength, secondsLeft = potion.seconds }
@@ -178,7 +202,7 @@ end
 
 function Profile.give(from: Profile, to: Profile, id: string): (Profile?, Profile?)
 	local potion, index = Profile.findPotion(from, id)
-	if not potion or not Profile.canBrew(to) then
+	if not potion or potion.fromMarket or not Profile.canBrew(to) then
 		return nil, nil
 	end
 	local left, right = table.clone(from.potions), table.clone(to.potions)
@@ -189,7 +213,7 @@ end
 
 function Profile.setPrice(profile: Profile, id: string, price: number): Profile?
 	local potion, index = Profile.findPotion(profile, id)
-	if not potion or not index or price % 1 ~= 0 or price < 0 or price > Profile.MAX_PRICE then
+	if not potion or not index or potion.fromMarket or price % 1 ~= 0 or price < 0 or price > Profile.MAX_PRICE then
 		return nil
 	end
 	local potions = table.clone(profile.potions)
@@ -209,6 +233,76 @@ function Profile.trade(seller: Profile, buyer: Profile, id: string, price: numbe
 	end
 	return with(left, { coins = math.min(left.coins + price, Profile.MAX_COINS) }),
 		with(right, { coins = right.coins - price })
+end
+
+-- Grants a Robux purchase once. A repeated receipt returns the same profile.
+function Profile.grant(profile: Profile, product: string, receipt: string, mayRoll: boolean): Profile
+	if table.find(profile.receipts, receipt) then
+		return profile
+	end
+	local receipts = table.clone(profile.receipts)
+	table.insert(receipts, receipt)
+	if #receipts > Profile.MOST_RECEIPTS then
+		table.remove(receipts, 1)
+	end
+	local stat = Products[product].stat
+	if not stat and not mayRoll then
+		local coins = math.min(profile.coins + Profile.COINS_FOR_ROLL, Profile.MAX_COINS)
+		return with(profile, { coins = coins, receipts = receipts })
+	elseif not stat then
+		local rolls = { free = profile.rolls.free, paid = profile.rolls.paid + 1 }
+		return with(profile, { rolls = rolls, receipts = receipts })
+	end
+	-- Paid for, so it is added even when there is no room left.
+	local potions = table.clone(profile.potions)
+	table.insert(potions, {
+		id = receipt,
+		stat = stat,
+		strength = Profile.MARKET_STRENGTH,
+		seconds = Profile.MARKET_SECONDS,
+		brewer = 0,
+		price = 0,
+		fromMarket = true,
+	})
+	return with(profile, { potions = potions, receipts = receipts })
+end
+
+-- Uses a free roll first. Players who may not buy random items can only use free ones.
+function Profile.roll(
+	profile: Profile,
+	ride: Rides.Type,
+	mayUsePaid: boolean,
+	roll: Signs.Roll
+): (Profile?, number?, boolean?)
+	local rolls = table.clone(profile.rolls)
+	if rolls.free > 0 then
+		rolls.free -= 1
+	elseif rolls.paid > 0 and mayUsePaid then
+		rolls.paid -= 1
+	else
+		return nil, nil, nil
+	end
+	local tier = Rides.roll(roll)
+	if tier <= profile.rides[ride] then
+		local coins = math.min(profile.coins + Rides.TIERS[tier].coins, Profile.MAX_COINS)
+		return with(profile, { rolls = rolls, coins = coins }), tier, false
+	end
+	local rides = table.clone(profile.rides)
+	rides[ride] = tier
+	return with(profile, { rolls = rolls, rides = rides }), tier, true
+end
+
+-- The tier the player can ride now. A rolled ride works in any role, the level 10 one only in its own.
+function Profile.rideTier(profile: Profile, ride: Rides.Type): number
+	local earned = profile.role == Rides.ROLES[ride] and Profile.roleLevel(profile) >= Rides.LEVEL
+	return math.max(profile.rides[ride], if earned then 1 else 0)
+end
+
+function Profile.rideSpeed(profile: Profile, ride: Rides.Type): number
+	local tier = Rides.TIERS[Profile.rideTier(profile, ride)]
+	local speed = if ride == "broom" then tier.broomSpeed else tier.boarSpeed
+	local poison = if profile.health.status == "poisoned" then profile.health.strength else 0
+	return speed - poison * 0.2
 end
 
 function Profile.buy(profile: Profile, itemId: string): Profile?
@@ -240,9 +334,10 @@ function Profile.stat(profile: Profile, stat: Mushroom.Stat, boost: Boost?): num
 end
 
 -- How far away, in studs, the player can sense a mushroom.
-function Profile.senseRange(profile: Profile, boost: Boost?): number
+function Profile.senseRange(profile: Profile, boost: Boost?, onBoar: boolean?): number
 	local studs = Profile.SENSE_STUDS + Profile.stat(profile, "nose", boost)
-	return math.max(studs, Profile.MIN_SENSE_STUDS) * perk(profile, "forager")
+	local sniff = if onBoar then Rides.TIERS[Profile.rideTier(profile, "boar")].boarSniff else 1
+	return math.max(studs, Profile.MIN_SENSE_STUDS) * perk(profile, "forager") * sniff
 end
 
 function Profile.walkSpeed(profile: Profile, boost: Boost?): number
@@ -287,6 +382,7 @@ function Profile.read(raw: any): Profile
 			-- Studio's test players have negative ids.
 			brewer = assert(tonumber(potion.brewer), "save has a bad brewer"),
 			price = number(potion.price, Profile.MAX_PRICE),
+			fromMarket = potion.fromMarket == true,
 		})
 	end
 	if raw.health.status == "poisoned" then
@@ -303,6 +399,14 @@ function Profile.read(raw: any): Profile
 	for key, entry in raw.notebook do
 		assert(Kinds[tonumber(key)], "save has an unknown mushroom")
 		profile.notebook[key] = { eaten = entry.eaten == true, brewed = entry.brewed == true }
+	end
+	profile.rides.broom = number(raw.rides.broom, #Rides.TIERS)
+	profile.rides.boar = number(raw.rides.boar, #Rides.TIERS)
+	profile.rolls.free = number(raw.rolls.free, math.huge)
+	profile.rolls.paid = number(raw.rolls.paid, math.huge)
+	for _, receipt in raw.receipts do
+		assert(type(receipt) == "string", "save has a bad receipt")
+		table.insert(profile.receipts, receipt)
 	end
 	return profile
 end

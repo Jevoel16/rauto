@@ -4,7 +4,7 @@
 - **Players do this over and over:** hear the announcement, find the mushroom, read its signs, then eat it, sell it or brew it.
 - **Reason to come back:** permanent stats, role levels, better equipment and potions other players want.
 - **First five minutes:** find a common mushroom near the camp, learn one warning sign, make the first choice, and buy a bigger basket.
-- **For sale:** one game pass, Big Basket, suggested price 99 Robux: 5 more basket slots, for good.
+- **For sale:** the Big Basket pass (5 more slots for good, suggested 99 Robux), three market potions (+30 to one stat for 5 minutes, suggested 15 Robux each) and ride rolls (suggested 39 Robux each).
 - **Leave out for now:** pets, weather, more maps, more passes.
 
 ## The choice
@@ -50,12 +50,36 @@ Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Pois
 
 - The first role you earn is active right away. Once you have both, you can switch at any time and lose nothing.
 - Both counts keep growing, whichever role is active.
-- There are 10 levels, at 1, 10, 30, 75, 150, 300, 500, 750, 1,000 and 1,500.
+- There are 10 levels, at 1, 5, 12, 25, 45, 70, 100, 140, 190 and 250.
 - Mistakes don't count: eating a poisonous mushroom or brewing plain soup adds nothing.
 - **Witch perk:** potions brewed as a witch last 10% longer for each level, up to 6 minutes at level 10. The time is set when the potion is brewed and stays with it when it's given away.
 - **Forager perk:** foragers sense mushrooms 10% farther for each level, up to twice as far at level 10.
 - Only the active role's perk works.
 - The active role and its level show above the player's head, such as "Witch 3".
+
+## Rides
+
+- A level 10 Witch gets a Plain Broom that flies, with a capped speed and height. A level 10 Forager gets a Plain Truffle Boar: faster, on the ground, and it smells mushrooms farther away.
+- Better tiers come from rolls: Sturdy 50%, Swift 30%, Grand 14%, Royal 5%, Starlit 1%. Won rides work in any role.
+- Rolling a tier you already have, or a lower one, gives coins instead, so a roll is never worth nothing.
+- A roll costs Robux, or is free for every 25 potions brewed and good mushrooms eaten.
+- Speeds, heights and odds are in `src/shared/Rides.luau`. A test checks that the real odds match the ones on screen.
+- **Rules from Roblox:** the odds are shown above the buy button. Players in countries that ban paid random items can't buy rolls, but still get free ones.
+
+## Market potions
+
+Ready-made potions for Robux in the shop. They have no brewer, so they can't cure poison, and they can't be sold or given away. That keeps other players' potions worth buying.
+
+## Leaderboards
+
+A stand behind the spawn shows the top 8 witches (potions brewed), foragers (good mushrooms eaten) and collectors (kinds found). It updates every 90 seconds.
+
+## Holiday portals
+
+- On the days in `src/shared/Holidays.luau`, a portal opens 10 minutes after the server starts, then every 30 minutes.
+- Everyone hears that something strange has opened, but not where. It looks like dull old stones behind a tree, with no light.
+- One player can step through. They get 10 minutes alone in one of three worlds, with about 20 mushrooms growing and 12 more basket slots.
+- Portals nobody finds stay, up to 10 at once. They disappear when the holiday ends.
 
 ## Poison and potions
 
@@ -96,9 +120,12 @@ An announcement names the rarity and the zone, never the exact spot.
 - [x] Playtest alone, on a computer and a phone screen
 - [ ] Playtest with two players: giving, selling and the potion cure
 - [ ] Playtest saving, which needs a published place
+- [x] Leaderboards, market potions, rides, rolls and holiday portals
+- [ ] Playtest real purchases, which need a published place and product IDs
 - [ ] Sounds
 
 ## Place
 
 - Place ID: not published
-- Big Basket pass ID: not created
+- Big Basket pass ID: not created (goes in `src/shared/Passes.luau`)
+- Product IDs: not created (go in `src/shared/Products.luau`)
