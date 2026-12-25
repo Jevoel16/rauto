@@ -76,6 +76,7 @@ Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at th
 | Action            | Keyboard                        | Phone                  | Controller            |
 | ----------------- | ------------------------------- | ---------------------- | --------------------- |
 | Choose an item    | 1 to 7, or click it             | Tap it                 | not yet               |
+| Open the full map | M, or click the small map        | Tap the small map      | not yet               |
 | Open your stats   | E, when nothing nearby needs it | Tap Stats              | Y                     |
 | Pick, spin, buy   | E                               | Tap the prompt         | X                     |
 | Steer a ride      | WASD                            | Thumbstick             | Left stick            |
@@ -85,6 +86,14 @@ Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at th
 - A broom stops a little above the ground, hills included. The rider holds the front end of the handle while it moves.
 - Roblox's mouse lock also uses Left Shift, so it is turned off in `default.project.json`.
 - `src/client/Riders.luau` moves a ride and its rider with the same numbers, so they can't drift apart.
+
+## Map screen
+
+- A small map in the top right corner follows the player. North is up, and the red arrow shows where they face.
+- The full map shows camp, the trails and all 11 zones, each marked as on the ground, up in the trees or underground.
+- **It never shows mushrooms or portals.** Finding them is the game.
+- It is drawn from `src/shared/Atlas.luau`, because the forest streams in and a player's device doesn't have all of it. When a zone or trail moves in Studio, change it there too.
+- Portal worlds aren't on it.
 
 ## Rides
 

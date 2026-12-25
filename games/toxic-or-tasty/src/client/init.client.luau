@@ -13,6 +13,7 @@ local Flight = require(script.Flight)
 local CaseStrip = require(script.CaseStrip)
 local Guide = require(script.Guide)
 local Hotbar = require(script.Hotbar)
+local MapPanel = require(script.MapPanel)
 local Motion = require(script.Motion)
 local Panel = require(script.Panel)
 local Poses = require(script.Poses)
@@ -115,6 +116,10 @@ QuizPanel.setUp(gui, function()
 	Panel.show("closed")
 end)
 PullBar.setUp(gui)
+MapPanel.setUp(gui, function()
+	Panel.show("closed")
+	QuizPanel.hide()
+end)
 
 -- The item in the hand is always the one whose page is open.
 local function holdOpenItem()
@@ -126,8 +131,12 @@ local function holdOpenItem()
 	Hotbar.hold(if isItem then open else nil)
 	-- On a phone there is only room for the open page.
 	local isSmall = (Workspace.CurrentCamera :: Camera).ViewportSize.Y < 500
-	local isCovered = isSmall and (Panel.isOpen() or QuizPanel.isOpen())
+	local isCovered = isSmall and (Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen())
 	Hotbar.show(not CaseStrip.isOpen() and not isCovered)
+	local side = MapPanel.fit(isSmall)
+	MapPanel.showMini(state ~= nil and state.role ~= "none" and not CaseStrip.isOpen() and not isCovered)
+	-- Under the small map, or beside it on a phone, where the right thumb needs the space below.
+	card.Position = if isSmall then UDim2.new(1, -side - 20, 0, 8) else UDim2.new(1, -12, 0, side + 16)
 	if isCovered then
 		toast.Visible = false
 	end
@@ -152,11 +161,14 @@ local function chooseItem(id: string)
 	holdOpenItem()
 end
 Hotbar.setUp(gui, chooseItem)
-for _, name in { "Panel", "Quiz", "CaseStrip" } do
+for _, name in { "Panel", "Quiz", "CaseStrip", "Map" } do
 	gui[name]:GetPropertyChangedSignal("Visible"):Connect(function()
 		-- An announcement from before would cover the page that just opened.
 		if gui[name].Visible then
 			toast.Visible = false
+			if name ~= "Map" then
+				MapPanel.hide()
+			end
 		end
 		holdOpenItem()
 	end)
@@ -177,6 +189,15 @@ Ui.make("InputBinding", statsAction, { KeyCode = Enum.KeyCode.ButtonY })
 statsAction.Pressed:Connect(function()
 	if prompts == 0 and not UserInputService:GetFocusedTextBox() then
 		chooseItem("stats")
+	end
+end)
+local mapInput = Ui.make("InputContext", gui, { Name = "MapInput", Priority = 1_000 })
+local mapAction = Ui.make("InputAction", mapInput, { Name = "Map" })
+Ui.make("InputBinding", mapAction, { KeyCode = Enum.KeyCode.M })
+mapAction.Pressed:Connect(function()
+	local isBusy = PullBar.isOn() or CaseStrip.isOpen() or UserInputService:GetFocusedTextBox() ~= nil
+	if state and state.role ~= "none" and not isBusy then
+		MapPanel.toggle()
 	end
 end)
 Guide.setUp(gui, function()
@@ -209,7 +230,7 @@ local function draw()
 	Panel.draw(state, results)
 	Guide.show(
 		if state.role == "none" then "done" else state.tutorial,
-		if card.Visible then card.AbsoluteSize.Y + 16 else 8
+		card.Position.Y.Offset + (if card.Visible then card.AbsoluteSize.Y + 8 else 0)
 	)
 end
 
@@ -238,7 +259,7 @@ end)
 Remotes.Notice.OnClientEvent:Connect(function(notice)
 	if notice.kind == "grown" then
 		-- On a phone the announcement would cover the open panel.
-		if Panel.isOpen() or QuizPanel.isOpen() then
+		if Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen() then
 			return
 		end
 		Sounds.play(if notice.rarity >= 4 then "rare" else "announce")
@@ -273,6 +294,7 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		end
 	elseif notice.kind == "pull" then
 		QuizPanel.hide()
+		MapPanel.hide()
 		Panel.show("closed")
 		PullBar.start(notice.pull, function(seconds)
 			Remotes.Act:FireServer("pull", seconds)
