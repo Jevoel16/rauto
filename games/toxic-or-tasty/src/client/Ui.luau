@@ -1,3 +1,5 @@
+local TweenService = game:GetService("TweenService")
+
 local Ui = {}
 
 Ui.MOSS = Color3.fromRGB(33, 43, 36)
@@ -21,6 +23,13 @@ function Ui.make(className: string, parent: Instance?, properties: { [string]: a
 	end
 	new.Parent = parent
 	return new
+end
+
+-- A quick bounce, for panels that open and messages that arrive.
+function Ui.pop(target: GuiObject, from: number)
+	local scale = target:FindFirstChildOfClass("UIScale") or Ui.make("UIScale", target, {})
+	scale.Scale = from
+	TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end
 
 function Ui.corner(parent: GuiObject, radius: number)
@@ -77,6 +86,7 @@ function Ui.button(parent: Instance, text: string, color: Color3, onPress: () ->
 	Ui.make("UIPadding", button, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) })
 	button.Activated:Connect(function()
 		Ui.onClick()
+		Ui.pop(button, 0.9)
 		onPress()
 	end)
 	button.Parent = parent

@@ -26,9 +26,11 @@ local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local Boards = require(script.Boards)
 local Body = require(script.Body)
 local Field = require(script.Field)
+local MeshMaker = require(script.MeshMaker)
 local Portals = require(script.Portals)
 local Receipts = require(script.Receipts)
 local Saves = require(script.Saves)
+local Scenery = require(script.Scenery)
 
 local Remotes = ReplicatedStorage.Remotes
 
@@ -242,6 +244,7 @@ function actions.eat(player, session, id)
 	local rarity = Rarities[mushroom.rarity]
 	local poison = Profile.poisonFrom(session.profile, mushroom)
 	session.profile = Profile.eat(session.profile, mushroom)
+	Body.pose(player, if mushroom.poisonous then "sick" else "eat")
 	if mushroom.poisonous then
 		reveal(player, mushroom, `Poisonous! All your stats drop by {poison}.`, false, "poison")
 	else
@@ -282,6 +285,7 @@ function actions.brew(player, session, id)
 		return
 	end
 	session.profile = Profile.brew(session.profile, mushroom, player.UserId, HttpService:GenerateGUID(false))
+	Body.pose(player, "stir")
 	if mushroom.poisonous then
 		reveal(player, mushroom, `You brewed a {Kinds[mushroom.kind].brewStat} potion.`, true, "brew")
 	else
@@ -312,6 +316,7 @@ function actions.drink(player, session, id)
 		return
 	end
 	session.profile, session.boost = profile, boost
+	Body.pose(player, "drink")
 	if before.status == "poisoned" and potion.brewer == player.UserId then
 		say(player, `+{boost.strength} {boost.stat}. Your own potion can't cure poison.`, "plain", "drink")
 	elseif before.status == "poisoned" and profile.health.status == "healthy" then
@@ -436,6 +441,7 @@ function actions.roll(player, session, ride)
 	end
 	session.profile = profile
 	local name = `{Rides.TIERS[tier].name} {Rides.NAMES[ride]}`
+	Body.pose(player, if isNew then "cheer" else "none")
 	if isNew then
 		say(player, `You got a {name}!`, "good")
 	else
@@ -518,6 +524,7 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	end
 	local pull = Pull.new(grip.mushroom.rarity, roll)
 	pulls[player] = { grip = grip, pull = pull, startedAt = os.clock() }
+	Body.pose(player, "pull")
 	Remotes.Notice:FireClient(player, { kind = "pull", pull = pull })
 	return true
 end
@@ -529,6 +536,7 @@ function actions.pull(player, session, seconds)
 	end
 	pulls[player] = nil
 	local mushroom = held.grip.mushroom
+	Body.pose(player, "none")
 	if not held.grip.pick() then
 		say(player, "You walked away from it.", "plain")
 		return
@@ -543,6 +551,7 @@ function actions.pull(player, session, seconds)
 	elseif mushroom.day ~= Field.today() then
 		say(player, `Careful pull! You got the {name}.`, "good", "pull")
 	else
+		Body.pose(player, "cheer")
 		local clue = Mushroom.clue(mushroom, roll)
 		Remotes.Notice:FireClient(player, {
 			kind = "clue",
@@ -675,6 +684,12 @@ local function onLeave(player: Player)
 	end
 end
 
+local hasMeshes = MeshMaker.setUp()
+-- Looks must never stop the game from starting.
+local isDressed, problem = pcall(Scenery.setUp, hasMeshes)
+if not isDressed then
+	warn(`The scenery is unfinished: {problem}`)
+end
 Field.setUp(onGrown, onGrabbed, onChanged)
 
 Portals.setUp(function()
@@ -759,6 +774,7 @@ while true do
 		if os.clock() - held.startedAt > Pull.LIMIT + Pull.LAG then
 			pulls[player] = nil
 			held.grip.release()
+			Body.pose(player, "none")
 		end
 	end
 	for player, session in sessions do

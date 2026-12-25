@@ -34,3 +34,10 @@
 **Options:** draw and upload 200 images, or show the real model in a `ViewportFrame`.
 **Choice:** the real model, 12 to a page.
 **Trade-off:** more work for the player's device than an image, which is why it's paged. Nothing to upload or have moderated, and the picture always matches the mushroom.
+
+## Toxic or Tasty: models built by the server from numbers
+
+**Problem:** the simple parts looked blocky, and custom models normally have to be uploaded.
+**Options:** Roblox's model generator, free store models, uploaded meshes, or meshes built while the game runs.
+**Choice:** build them on the server with `EditableMesh` and share them as datamodel content. The shapes are plain numbers, so git shows every change and Lune can test them.
+**Trade-off:** a published game needs "Allow Mesh / Image APIs" turned on, and the finished look only shows while playing. If building fails, the simple parts stay.

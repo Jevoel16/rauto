@@ -4,42 +4,72 @@
     "$className": "DataModel",
     "Lighting": {
       "$properties": {
-        "ClockTime": 14.6,
-        "Brightness": 3,
-        "ExposureCompensation": 0.25,
+        "ClockTime": 16.4,
+        "GeographicLatitude": 38,
+        "Brightness": 2.6,
         "Ambient": [
-          0.32,
-          0.34,
-          0.32
+          0.36,
+          0.33,
+          0.38
         ],
         "OutdoorAmbient": [
-          0.56,
-          0.58,
-          0.54
+          0.52,
+          0.5,
+          0.56
         ],
         "ColorShift_Top": [
+          0.2,
           0.12,
-          0.08,
-          0.02
-        ]
+          0.03
+        ],
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.25,
+        "ShadowSoftness": 0.4
       },
       "Atmosphere": {
         "$className": "Atmosphere",
         "$properties": {
-          "Density": 0.3,
-          "Offset": 0.1,
+          "Density": 0.32,
+          "Offset": 0.12,
           "Color": [
-            0.84,
-            0.87,
-            0.81
+            0.98,
+            0.88,
+            0.74
           ],
           "Decay": [
+            0.62,
             0.55,
-            0.63,
-            0.55
+            0.62
           ],
-          "Haze": 1.2,
-          "Glare": 0.1
+          "Haze": 1.6,
+          "Glare": 0.35
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.35,
+          "Size": 28,
+          "Threshold": 1.6
+        }
+      },
+      "Color": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Saturation": 0.14,
+          "Contrast": 0.06,
+          "TintColor": [
+            1,
+            0.98,
+            0.94
+          ]
+        }
+      },
+      "Rays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.08,
+          "Spread": 0.7
         }
       }
     },
@@ -86,6 +116,21 @@
       },
       "Map": {
         "$path": "map.rbxm"
+      },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": {
+          "Decoration": true,
+          "GrassLength": 0.35,
+          "WaterColor": [
+            0.3,
+            0.57,
+            0.62
+          ],
+          "WaterTransparency": 0.55,
+          "WaterWaveSize": 0.06,
+          "WaterWaveSpeed": 7
+        }
       }
     }
   }

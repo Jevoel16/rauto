@@ -1,0 +1,244 @@
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local SWAY_DISTANCE = 130
+local MOST_SWAYING = 45
+local BUTTERFLIES = 6
+local WINGS = {
+	Color3.fromRGB(250, 196, 92),
+	Color3.fromRGB(150, 206, 244),
+	Color3.fromRGB(244, 164, 184),
+}
+
+local Motion = {}
+
+local player = Players.LocalPlayer
+local random = Random.new()
+local rest: { [BasePart]: CFrame } = {}
+local swaying: { BasePart } = {}
+
+local function place(): Vector3
+	return if player.Character then player.Character:GetPivot().Position else Vector3.zero
+end
+
+local function puff(at: Vector3, color: Color3, count: number)
+	local holder = Instance.new("Attachment")
+	holder.WorldPosition = at
+	holder.Parent = Workspace.Terrain
+	local burst = Instance.new("ParticleEmitter")
+	burst.Enabled = false
+	burst.Color = ColorSequence.new(color)
+	burst.Size = NumberSequence.new(0.5, 0)
+	burst.Lifetime = NumberRange.new(0.4, 0.8)
+	burst.Speed = NumberRange.new(5, 9)
+	burst.SpreadAngle = Vector2.new(70, 70)
+	burst.Acceleration = Vector3.new(0, -18, 0)
+	burst.Parent = holder
+	burst:Emit(count)
+	task.delay(1.2, holder.Destroy, holder)
+end
+
+-- New mushrooms pop out of the ground, and leave a puff behind when they go.
+local function watchMushrooms(folder: Instance)
+	folder.ChildAdded:Connect(function(child)
+		local model = child :: Model
+		local full = model:GetScale()
+		local size = Instance.new("NumberValue")
+		size.Value = 0.05
+		size.Changed:Connect(function(value)
+			if model.Parent then
+				model:ScaleTo(math.max(0.05, value * full))
+			end
+		end)
+		local tween = TweenService:Create(size, TweenInfo.new(0.7, Enum.EasingStyle.Back), { Value = 1 })
+		tween:Play()
+		tween.Completed:Once(function()
+			size:Destroy()
+		end)
+	end)
+	folder.ChildRemoved:Connect(function(child)
+		local at = (child :: Model):GetPivot().Position
+		if (at - place()).Magnitude < 90 then
+			puff(at + Vector3.new(0, 1, 0), Color3.fromRGB(250, 226, 170), 14)
+		end
+	end)
+end
+
+local function chooseSwaying()
+	local here = place()
+	local near = {}
+	for _, canopy in CollectionService:GetTagged("Canopy") do
+		local part = canopy :: BasePart
+		rest[part] = rest[part] or part.CFrame
+		local distance = (rest[part].Position - here).Magnitude
+		if distance < SWAY_DISTANCE then
+			table.insert(near, { part = part, distance = distance })
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.distance < b.distance
+	end)
+	swaying = {}
+	for index = 1, math.min(MOST_SWAYING, #near) do
+		swaying[index] = near[index].part
+	end
+end
+
+local function sway(time: number)
+	local parts, places = {}, {}
+	for index, part in swaying do
+		local home = rest[part]
+		if home then
+			local phase = home.X * 0.13 + home.Z * 0.09
+			local lean = math.sin(time * 1.1 + phase) * 0.6 + math.sin(time * 2.3 + phase * 2) * 0.25
+			parts[index] = part
+			places[index] = CFrame.new(lean * 0.45, 0, lean * 0.25) * home * CFrame.Angles(lean * 0.02, 0, lean * 0.03)
+		end
+	end
+	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+local sails: { { part: BasePart, offset: CFrame } } = {}
+local hub: CFrame? = nil
+
+-- The map streams in, so the windmill may arrive late or leave again.
+local function findWindmill()
+	local marks = Workspace.Map:FindFirstChild("Landmarks")
+	local center = marks and marks:FindFirstChild("Hub") :: BasePart?
+	if not center then
+		sails, hub = {}, nil
+		return
+	end
+	if hub then
+		return
+	end
+	hub = center.CFrame
+	for _, part in marks:GetChildren() do
+		if part.Name == "Sail" then
+			table.insert(sails, { part = part, offset = center.CFrame:ToObjectSpace((part :: BasePart).CFrame) })
+		end
+	end
+end
+
+type Butterfly = { wings: { BasePart }, home: Vector3, phase: number }
+local butterflies: { Butterfly } = {}
+
+local function addButterflies()
+	for index = 1, BUTTERFLIES do
+		local wings = {}
+		for side = 1, 2 do
+			local wing = Instance.new("Part")
+			wing.Name = "Wing"
+			wing.Anchored = true
+			wing.CanCollide = false
+			wing.CanQuery = false
+			wing.CanTouch = false
+			wing.CastShadow = false
+			wing.Size = Vector3.new(0.3, 0.03, 0.26)
+			wing.Color = WINGS[index % #WINGS + 1]
+			wing.Material = Enum.Material.SmoothPlastic
+			wing.Parent = Workspace
+			wings[side] = wing
+		end
+		butterflies[index] = { wings = wings, home = Vector3.new(0, -500, 0), phase = index * 1.7 }
+	end
+end
+
+local function flyButterflies(time: number)
+	local here = place()
+	for _, butterfly in butterflies do
+		if (butterfly.home - here).Magnitude > 60 then
+			butterfly.home = here + Vector3.new(random:NextNumber(-35, 35), 2, random:NextNumber(-35, 35))
+		end
+		local t = time * 0.6 + butterfly.phase
+		local offset = Vector3.new(math.sin(t) * 6, 1.5 + math.sin(t * 3.1) * 1.2, math.cos(t * 0.8) * 6)
+		local ahead = Vector3.new(math.cos(t), 0, -math.sin(t * 0.8))
+		local body = CFrame.lookAlong(butterfly.home + offset, ahead)
+		local flap = math.sin(time * 18 + butterfly.phase) * 0.9 + 0.3
+		butterfly.wings[1].CFrame = body * CFrame.Angles(0, 0, flap) * CFrame.new(0.16, 0, 0)
+		butterfly.wings[2].CFrame = body * CFrame.Angles(0, 0, -flap) * CFrame.new(-0.16, 0, 0)
+	end
+end
+
+-- Bits of pollen that float in the sunlight around the camera.
+local function addPollen(): BasePart
+	local cloud = Instance.new("Part")
+	cloud.Name = "Pollen"
+	cloud.Anchored = true
+	cloud.CanCollide = false
+	cloud.CanQuery = false
+	cloud.CanTouch = false
+	cloud.Transparency = 1
+	cloud.Size = Vector3.new(70, 24, 70)
+	local motes = Instance.new("ParticleEmitter")
+	motes.Color = ColorSequence.new(Color3.fromRGB(255, 232, 166))
+	motes.Size = NumberSequence.new(0.14)
+	motes.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	motes.Lifetime = NumberRange.new(5, 8)
+	motes.Speed = NumberRange.new(0.6)
+	motes.SpreadAngle = Vector2.new(180, 180)
+	motes.WindAffectsDrag = true
+	motes.Drag = 0.4
+	motes.Rate = 14
+	motes.LightEmission = 0.5
+	motes.Parent = cloud
+	cloud.Parent = Workspace
+	return cloud
+end
+
+-- Boars trot and brooms bob, for every rider in view.
+local function moveRides(time: number)
+	for _, rider in Players:GetPlayers() do
+		local character = rider.Character
+		local ride = character and character:FindFirstChild("Ride")
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if ride and root then
+			local speed = math.min(1, root.AssemblyLinearVelocity.Magnitude / 20)
+			for _, part in ride:GetChildren() do
+				local joint = part:FindFirstChild("Swing") :: Weld?
+				if joint then
+					local home = joint:GetAttribute("Home") :: CFrame
+					local side = if home.X * home.Z > 0 then 1 else -1
+					local angle = math.sin(time * 17) * 0.75 * speed * side
+					joint.C0 = home * CFrame.new(0, 0.6, 0) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, -0.6, 0)
+				end
+			end
+		end
+	end
+end
+
+function Motion.setUp()
+	task.spawn(function()
+		watchMushrooms(Workspace:WaitForChild("Mushrooms"))
+	end)
+	addButterflies()
+	local pollen = addPollen()
+	local nextLook = 0
+	RunService.PreRender:Connect(function(delta)
+		local time = os.clock()
+		if time >= nextLook then
+			nextLook = time + 1
+			chooseSwaying()
+			findWindmill()
+		end
+		sway(time)
+		flyButterflies(time)
+		moveRides(time)
+		pollen.Position = (Workspace.CurrentCamera :: Camera).CFrame.Position
+		if hub then
+			hub *= CFrame.Angles(delta * 0.35, 0, 0)
+			for _, sail in sails do
+				sail.part.CFrame = hub * sail.offset
+			end
+		end
+	end)
+end
+
+return Motion

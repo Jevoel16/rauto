@@ -1,5 +1,6 @@
 local Colors = require("./Colors")
 local Kinds = require("./Kinds")
+local Meshes = require("./Meshes")
 local Signs = require("./Signs")
 
 local CREAM = Color3.fromRGB(240, 230, 208)
@@ -51,28 +52,48 @@ local function dome(model: Model, width: number, height: number, y: number, colo
 	mesh.Parent = cap
 end
 
+local CAPS = { round = "capRound", flat = "capFlat", pointed = "capPointed" }
+local GILL_MESHES = { pale = "gillsPale", dark = "gillsDark", striped = "gillsStriped" }
+
+local function addMesh(model: Model, name: string, design: string, color: Color3?): MeshPart?
+	local mesh = Meshes.place(design, CFrame.new(), Vector3.one, color)
+	if mesh then
+		mesh.Name = name
+		mesh.Parent = model
+	end
+	return mesh
+end
+
 -- Returns how high the top of the cap is at a distance from the middle.
 local function addCap(model: Model, look: string, color: Color3): (number) -> number
+	local hasMesh = addMesh(model, "Cap", CAPS[look], color) ~= nil
 	if look == "flat" then
-		disc(model, "Cap", 3.2, 0.45, 2.3, color)
+		if not hasMesh then
+			disc(model, "Cap", 3.2, 0.45, 2.3, color)
+		end
 		return function()
 			return 2.52
 		end
 	elseif look == "pointed" then
-		for step = 0, 4 do
+		for step = 0, if hasMesh then -1 else 4 do
 			disc(model, "Cap", 2.5 - step * 0.5, 0.45, 2.3 + step * 0.42, color)
 		end
 		return function(distance)
-			return 2.52 + math.floor((1.25 - distance) / 0.25) * 0.42
+			return 2.42 + (1.25 - distance) * 1.75
 		end
 	end
-	dome(model, 2.8, 2, 2.3, color)
+	if not hasMesh then
+		dome(model, 2.8, 2, 2.3, color)
+	end
 	return function(distance)
 		return 2.3 + math.sqrt(math.max(0, 1 - (distance / 1.4) ^ 2))
 	end
 end
 
 local function addGills(model: Model, look: string)
+	if addMesh(model, "Gills", GILL_MESHES[look], nil) then
+		return
+	end
 	if look ~= "striped" then
 		disc(model, "Gills", 2.3, 0.1, 2.02, GILLS[look])
 		return
@@ -193,6 +214,11 @@ function MushroomModel.build(number: number, looks: Signs.Looks, position: Vecto
 	local model = Instance.new("Model")
 	model.Name = "Mushroom"
 	local stem = disc(model, "Stem", 0.8, 2.2, 1.1, palette.stem)
+	-- The simple stem stays as the hidden middle that everything else is placed around.
+	if addMesh(model, "StemMesh", "stem", palette.stem) then
+		stem.Transparency = 1
+		stem.CastShadow = false
+	end
 	model.PrimaryPart = stem
 	addGills(model, looks.gills)
 	local heightAt = addCap(model, looks.cap, palette.cap)

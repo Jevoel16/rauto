@@ -20,6 +20,18 @@ local TRIM = {
 
 local RideModel = {}
 
+-- A joint each player's screen can swing, for legs that run.
+local function makeSwing(part: Part, root: BasePart)
+	part:FindFirstChildOfClass("WeldConstraint"):Destroy()
+	local swing = Instance.new("Weld")
+	swing.Name = "Swing"
+	swing.Part0 = root
+	swing.Part1 = part
+	swing.C0 = root.CFrame:ToObjectSpace(part.CFrame)
+	swing:SetAttribute("Home", swing.C0)
+	swing.Parent = part
+end
+
 local function addPart(model: Model, root: BasePart, name: string, size: Vector3, place: CFrame, color: Color3): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -66,7 +78,8 @@ local function addBoar(model: Model, root: BasePart, trim: Color3)
 		addPart(model, root, "Tusk", Vector3.new(0.22, 0.8, 0.22), tusk, TUSK)
 		addPart(model, root, "Ear", Vector3.new(0.5, 0.7, 0.2), CFrame.new(side * 0.7, -0.7, -2.4), HIDE)
 		for _, z in { -1.3, 1.7 } do
-			addPart(model, root, "Leg", Vector3.new(0.7, 1.3, 0.7), CFrame.new(side * 0.85, -3.6, z), HIDE)
+			local leg = addPart(model, root, "Leg", Vector3.new(0.7, 1.3, 0.7), CFrame.new(side * 0.85, -3.6, z), HIDE)
+			makeSwing(leg, root)
 		end
 	end
 end

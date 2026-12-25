@@ -1,0 +1,23 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Meshes = {}
+
+-- A copy of a design with its origin at the given place, or nil when meshes aren't available.
+function Meshes.place(name: string, at: CFrame, scale: Vector3, color: Color3?): MeshPart?
+	local folder = ReplicatedStorage:FindFirstChild("Meshes")
+	local design = folder and folder:FindFirstChild(name) :: MeshPart?
+	if not design then
+		return nil
+	end
+	local copy = design:Clone()
+	copy.Size = design.Size * scale
+	copy.CFrame = at * CFrame.new((design:GetAttribute("Middle") :: Vector3) * scale)
+	if color then
+		copy.Color = color
+	else
+		copy.Color = Color3.new(1, 1, 1)
+	end
+	return copy
+end
+
+return Meshes

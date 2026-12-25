@@ -65,6 +65,16 @@ function Body.update(player: Player, profile: Profile.Profile, boost: Profile.Bo
 	label.TextColor3 = if poisoned then Color3.fromRGB(164, 222, 92) else Color3.fromRGB(248, 236, 208)
 end
 
+local poseCount = 0
+
+-- Plays a short movement on every player's screen. "none" stops the current one.
+function Body.pose(player: Player, name: string)
+	if player.Character then
+		poseCount += 1
+		player.Character:SetAttribute("Pose", `{name} {poseCount}`)
+	end
+end
+
 -- Lets other players press E on this one to see the potions for sale.
 function Body.addStall(player: Player, onOpen: (buyer: Player, seller: Player) -> ())
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")

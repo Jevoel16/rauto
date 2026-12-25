@@ -1,4 +1,7 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Meshes = require(ReplicatedStorage.Shared.Meshes)
 
 local BARK = Color3.fromRGB(108, 80, 56)
 local PLANK = Color3.fromRGB(90, 64, 45)
@@ -72,27 +75,24 @@ local looks: { [Disguise]: Look } = {
 			local trunk = tree and tree:FindFirstChild("Trunk") :: BasePart?
 			local bark = if trunk then trunk.Color else BARK
 			local center = place * CFrame.new(0, 0, -2)
-			disc(model, 4.4, 15, center * CFrame.new(0, 7.5, 0) * UPRIGHT, bark, Enum.Material.Wood)
-			local needles = tree and tree:FindFirstChild("Needles") :: BasePart?
-			local leaves = tree and tree:FindFirstChild("Leaves") :: BasePart?
-			if needles then
-				for step = 0, 2 do
-					local height = center * CFrame.new(0, 11 + step * 5, 0) * UPRIGHT
-					disc(model, 17 - step * 5, 5, height, needles.Color, Enum.Material.LeafyGrass).CanCollide = false
-				end
-			elseif leaves then
-				for step = 1, 3 do
-					local offset = CFrame.new(math.cos(step * 2.1) * 3, 15 + step * 1.8, math.sin(step * 2.1) * 3)
-					local crown =
-						round(model, Vector3.new(17, 12, 17), center * offset, leaves.Color, Enum.Material.LeafyGrass)
-					crown.CanCollide = false
-				end
-			else
-				for step = 1, 4 do
-					local reach = center * CFrame.new(0, 8 + step * 1.7, 0) * CFrame.Angles(0, step * 2.1, 1)
-					local size = Vector3.new(1, 9, 1)
-					part(model, size, reach * CFrame.new(0, 4.5, 0), bark, Enum.Material.Wood).CanCollide = false
-				end
+			local trunkPart = disc(model, 4.4, 15, center * CFrame.new(0, 7.5, 0) * UPRIGHT, bark, Enum.Material.Wood)
+			local canopy = tree and tree:FindFirstChild("Canopy") :: BasePart?
+			local design = canopy and canopy:GetAttribute("Design") :: string?
+			local ground = center * CFrame.new(0, -0.2, 0)
+			if design and canopy then
+				-- The plain trunk stays as something solid under the detailed one.
+				trunkPart.Transparency = 1
+				trunkPart.CastShadow = false
+				local bottom = Meshes.place("trunk", ground, Vector3.new(2, 1.3, 2), nil) :: MeshPart
+				bottom.Parent = model
+				local top = Meshes.place(design, ground, Vector3.one * 1.4, canopy.Color) :: MeshPart
+				top.Parent = model
+			elseif tree and tree:FindFirstChild("bareTree") then
+				trunkPart.Transparency = 1
+				trunkPart.CastShadow = false
+				local bare = Meshes.place("bareTree", ground, Vector3.new(1.75, 1.25, 1.75), nil) :: MeshPart
+				bare.Color = (tree:FindFirstChild("bareTree") :: BasePart).Color
+				bare.Parent = model
 			end
 			local door = part(
 				model,

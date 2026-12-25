@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
@@ -9,7 +10,9 @@ local Roles = require(ReplicatedStorage.Shared.Roles)
 
 local Flight = require(script.Flight)
 local Guide = require(script.Guide)
+local Motion = require(script.Motion)
 local Panel = require(script.Panel)
+local Poses = require(script.Poses)
 local PullBar = require(script.PullBar)
 local Sounds = require(script.Sounds)
 local Ui = require(script.Ui)
@@ -125,6 +128,8 @@ sense.Visible = true
 Panel.setUp(gui)
 Flight.setUp()
 Sounds.setUp()
+Poses.setUp()
+Motion.setUp()
 Ui.onClick = function()
 	Sounds.play("click")
 end
@@ -135,6 +140,19 @@ end)
 
 local function clock(seconds: number): string
 	return `{seconds // 60}:{string.format("%02d", seconds % 60)}`
+end
+
+-- Coins count up or down instead of jumping.
+local purse = Instance.new("NumberValue")
+purse.Changed:Connect(function(value)
+	coins.Text = `{math.round(value)} coins`
+end)
+local function countTo(amount: number)
+	if purse.Value == amount then
+		coins.Text = `{amount} coins`
+		return
+	end
+	TweenService:Create(purse, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Value = amount }):Play()
 end
 
 local function drawSwitch()
@@ -148,7 +166,7 @@ local function drawSwitch()
 end
 
 local function draw()
-	coins.Text = `{state.coins} coins`
+	countTo(state.coins)
 	stats.Text = `Speed {state.stats.speed}   Jump {state.stats.jump}   Nose {state.stats.nose}`
 	local poisoned = state.health.status == "poisoned"
 	health.Visible = poisoned
@@ -181,6 +199,7 @@ local function showFor(label: TextLabel, text: string, color: Color3, seconds: n
 	shown[label] = (shown[label] or 0) + 1
 	local turn = shown[label]
 	label.Text, label.TextColor3, label.Visible = text, color, true
+	Ui.pop(label, 0.85)
 	task.delay(seconds, function()
 		if shown[label] == turn then
 			label.Visible = false

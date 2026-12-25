@@ -100,6 +100,20 @@ A stand behind the spawn shows the top 8 witches (potions brewed), foragers (goo
 - A potion also weakens poison, **only when another player brewed it**.
 - Poison wears off by itself after 10 minutes of playing. Without this, someone alone on a server would stay poisoned.
 
+## Looks
+
+A cozy storybook: soft rounded shapes, warm afternoon light, waving grass.
+
+- **Models are made from numbers.** `src/shared/Shapes.luau` spins, puffs and bends outlines into 3D shapes, and `src/shared/Designs.luau` lists each design: trees, mushroom caps, the cauldron, awnings and so on. Change a number there to change the shape everywhere. A test keeps each one under 3,000 triangles.
+- When a server starts, it builds each design once and sends it to every player. Nothing is uploaded.
+- `src/server/Scenery.luau` then dresses the simple map: real terrain with low hills, water, new trees, lanterns. The map in Studio still looks simple, because this happens when the game runs.
+- **Published games need "Allow Mesh / Image APIs"** in Experience Settings, under Security. Without it the game still works, with the old simple shapes.
+
+## Animations
+
+- Characters bend to pull, cheer, munch, drink, stir and hold their stomach (`src/client/Poses.luau`). They move the joints directly, so they fit every avatar and need no uploads.
+- Mushrooms pop out of the ground, trees sway, the windmill turns, boars trot, and butterflies and pollen drift past (`src/client/Motion.luau`).
+
 ## Sounds
 
 They are listed in `src/client/Sounds.luau`: Roblox's own tick sound played as short tunes, and clips from Pro Sound Effects, the library Roblox gives creators for free. Other uploads are avoided because they may belong to someone else.
@@ -149,6 +163,10 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [x] Leaderboards, market potions, rides, rolls and holiday portals
 - [ ] Playtest real purchases, which need a published place and product IDs
 - [x] Sounds, the careful pull and the guide for new players
+- [x] Storybook models, terrain, light and animations
+- [ ] Turn on "Allow Mesh / Image APIs" after publishing
+- [ ] Try it on a cheap phone: the new look is heavier
+- [ ] A daily mushroom quiz for everyone, and an original "A or B" jingle
 - [ ] Listen to every sound and adjust the volumes
 - [ ] Night and weather that change the puzzle, and a creature that steals from baskets
 

@@ -638,6 +638,9 @@ function Panel.setClues(newClues: { [string]: boolean })
 end
 
 function Panel.show(newPage: Page)
+	if newPage ~= "closed" and page ~= newPage then
+		Ui.pop(frame, 0.92)
+	end
 	page = newPage
 	if newPage == "basket" and latest and latest.tutorial == "read" and #latest.basket > 0 then
 		Act:FireServer("tutorial", "opened")
