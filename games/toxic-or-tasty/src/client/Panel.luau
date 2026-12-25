@@ -80,6 +80,8 @@ local sheet = 1
 local drawn = ""
 -- The chest whose rides are shown on the wheel page. 0 is none.
 local openChest = 0
+-- The potion waiting for a second press, because it would end the running one.
+local replacing: string? = nil
 
 local function effects(number: number, entry: any): string
 	local kind = Kinds[number]
@@ -237,7 +239,7 @@ local function addPotion(order: number, potion: any): Frame
 end
 
 local function addPricing(card: Frame, potion: any)
-	local line = strip(card, 4)
+	local line = strip(card, 5)
 	if potion.price > 0 then
 		Ui.button(line, `Stop selling for {potion.price}`, Ui.MUTED, function()
 			Act:FireServer("price", potion.id, 0)
@@ -273,9 +275,22 @@ local function drawPotions(state: any, friend: Player?)
 	)
 	for index, potion in state.potions do
 		local card = addPotion(index, potion)
-		local buttons = strip(card, 3)
-		Ui.button(buttons, "Drink", Ui.AMBER, function()
-			Act:FireServer("drink", potion.id)
+		local isAsking = state.boost ~= nil and replacing == potion.id
+		if isAsking then
+			Ui.text(card, `This ends your +{state.boost.strength} {state.boost.stat} potion early.`, {
+				LayoutOrder = 3,
+				TextColor3 = Ui.RED,
+			})
+		end
+		local buttons = strip(card, 4)
+		Ui.button(buttons, if isAsking then "Drink anyway" else "Drink", Ui.AMBER, function()
+			if latest.boost and replacing ~= potion.id then
+				replacing = potion.id
+				Panel.draw(latest, latestResults)
+			else
+				replacing = nil
+				Act:FireServer("drink", potion.id)
+			end
 		end)
 		if friend and not potion.fromMarket then
 			Ui.button(buttons, `Give to {friend.DisplayName}`, Ui.CREAM, function()
@@ -775,7 +790,7 @@ local function contents(state: any, friend: Player?): any
 			Stations.isNear(player, "Cauldron"),
 		}
 	elseif page == "potions" then
-		return { state.potions, if friend then friend.UserId else 0 }
+		return { state.potions, if friend then friend.UserId else 0, state.boost ~= nil, replacing or "" }
 	elseif page == "stall" then
 		return { stall, state.coins }
 	elseif page == "notebook" then
@@ -855,6 +870,7 @@ function Panel.show(newPage: Page)
 	end
 	page = newPage
 	openChest = 0
+	replacing = nil
 	if newPage == "basket" and latest and latest.tutorial == "read" and #latest.basket > 0 then
 		Act:FireServer("tutorial", "opened")
 	end
