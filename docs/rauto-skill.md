@@ -51,6 +51,9 @@ Lessons from building:
 - `character_navigation` can time out on long walks. For tests, move the character with `PivotTo` on the server.
 - A `ScreenGui` made in a script needs `ZIndexBehavior = Sibling`, or a panel hides its own contents.
 - After turning the phone view off, the world can show black until the next playtest. That is Studio, not the game.
+- The phone view ignores the E key. Test prompts in the normal view.
+- To test long timers, shorten them in the source for one build, then put them back before committing.
+- If Studio is in Play mode and you didn't start it, the user may be playing. Check before stopping it.
 - Check free memory before a test with several players. Each one opens another window.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
@@ -78,7 +81,7 @@ Data saving needs a published place with "Enable Studio Access to API Services" 
 
 - **Never publish, change a game's visibility, set a price or create a pass or product yourself.** Give the user the steps from `docs/publishing.md`.
 - Tell the user which passes and products to create. They paste the IDs back to you.
-- Prices are in Robux and always shown before buying. No fake timers, and no pressure aimed at children. Random paid items need their odds shown and are banned in some countries, so avoid them.
+- Prices are in Robux and always shown before buying. No fake timers, and no pressure aimed at children. Random paid items are banned in some countries, so only add them when the user asks. Then show every outcome's odds above the buy button, check `ArePaidRandomItemsRestricted` on the server, never let a roll be worth nothing, and offer a free way to get one.
 - Robux become money only through Roblox's Developer Exchange. Never help sell them to other people.
 - The content and maturity questionnaire is the user's to answer. Suggest answers from what is in the game.
 
