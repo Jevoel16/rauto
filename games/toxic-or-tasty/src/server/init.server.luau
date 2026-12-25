@@ -884,16 +884,15 @@ game:BindToClose(function()
 	end
 end)
 
-local seconds = 0
-while true do
-	task.wait(1)
-	seconds += 1
-	if seconds % BOARD_SECONDS == 5 then
-		task.spawn(refreshBoards)
+-- One error here would otherwise stop growth, timers and saving for everyone.
+local function try(action: (...any) -> ...any, ...: any)
+	local ok, trace = xpcall(action, debug.traceback, ...)
+	if not ok then
+		warn(`Skipped a step of the main loop: {trace}`)
 	end
-	Field.tick()
-	Portals.tick()
-	Quizzes.tick()
+end
+
+local function tickPulls()
 	for player, held in table.clone(pulls) do
 		if os.clock() - held.startedAt > Pull.LIMIT + Pull.LAG then
 			pulls[player] = nil
@@ -901,23 +900,38 @@ while true do
 			Body.pose(player, "none")
 		end
 	end
-	for player, session in sessions do
-		if session.status ~= "playing" then
-			continue
+end
+
+local function tickPlayer(player: Player, session: PlayerSession)
+	local boost = session.boost
+	if boost or session.profile.health.status == "poisoned" or Portals.tripOf(player) then
+		local profile = table.clone(session.profile)
+		profile.health = Health.tick(profile.health, 1)
+		session.profile = profile
+		if boost then
+			boost.secondsLeft -= 1
+			session.boost = if boost.secondsLeft > 0 then boost else nil
 		end
-		local boost = session.boost
-		if boost or session.profile.health.status == "poisoned" or Portals.tripOf(player) then
-			local profile = table.clone(session.profile)
-			profile.health = Health.tick(profile.health, 1)
-			session.profile = profile
-			if boost then
-				boost.secondsLeft -= 1
-				session.boost = if boost.secondsLeft > 0 then boost else nil
+		publish(player, session)
+	end
+end
+
+local seconds = 0
+while true do
+	task.wait(1)
+	seconds += 1
+	if seconds % BOARD_SECONDS == 5 then
+		task.spawn(refreshBoards)
+	end
+	for _, tick in { Field.tick, Portals.tick, Quizzes.tick, tickPulls } do
+		try(tick)
+	end
+	for player, session in table.clone(sessions) do
+		if session.status == "playing" then
+			try(tickPlayer, player, session)
+			if seconds % AUTOSAVE_SECONDS == 0 then
+				task.spawn(save, player, session)
 			end
-			publish(player, session)
-		end
-		if seconds % AUTOSAVE_SECONDS == 0 then
-			task.spawn(save, player, session)
 		end
 	end
 end

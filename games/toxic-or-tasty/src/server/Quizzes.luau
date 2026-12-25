@@ -89,7 +89,8 @@ function Quizzes.tick()
 		for _, placing in show.placings do
 			local player = Players:GetPlayerByUserId(placing.userId)
 			if player then
-				onPrize(player, placing)
+				-- Spawned, so a problem with one prize never costs the others theirs.
+				task.spawn(onPrize, player, placing)
 			end
 		end
 	end

@@ -161,11 +161,14 @@ end
 
 local function finish(entry: Entry, isDead: boolean?)
 	local trip = entry.trip :: Trip
-	closeWorld(trip)
 	send(entry, "finished")
-	if trip.player.Parent and not isDead then
-		onReturned(trip.player)
-	end
+	-- Camp may have to load first. The main loop can't wait for that, and the player still needs a floor.
+	task.spawn(function()
+		if trip.player.Parent and not isDead then
+			onReturned(trip.player)
+		end
+		closeWorld(trip)
+	end)
 end
 
 -- A dead player respawns in camp on their own, so they aren't moved or told about it.
