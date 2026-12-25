@@ -36,6 +36,7 @@ local Quizzes = require(script.Quizzes)
 local Receipts = require(script.Receipts)
 local Saves = require(script.Saves)
 local Scenery = require(script.Scenery)
+local Travel = require(script.Travel)
 local WheelStand = require(script.WheelStand)
 
 local Remotes = ReplicatedStorage.Remotes
@@ -99,6 +100,13 @@ local function basketSize(player: Player, session: PlayerSession): number
 		+ Profile.equipment(session.profile, "basket")
 		+ (if session.hasBigBasket then Passes.bigBasketSlots else 0)
 		+ (if session.ride then session.ride.slots else 0)
+end
+
+-- False for someone who teleported or moves too fast. They are put back where they were.
+local function keepsPace(player: Player, session: PlayerSession): boolean
+	local profile, ride = session.profile, session.ride
+	local speed = Profile.walkSpeed(profile, session.boost)
+	return Travel.check(player, if ride then math.max(speed, Profile.rideSpeed(profile, ride)) else speed)
 end
 
 local function getOff(session: PlayerSession)
@@ -594,6 +602,9 @@ Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
 		return
 	end
 	session.lastAction = os.clock()
+	if not keepsPace(player, session) then
+		return
+	end
 	local isLater = action(player, session, first, second)
 	if not isLater then
 		publish(player, session)
@@ -602,7 +613,7 @@ end)
 
 local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	local session = playing(player)
-	if not session or pulls[player] then
+	if not session or pulls[player] or not keepsPace(player, session) then
 		return false
 	end
 	if session.profile.role == "none" then
@@ -675,6 +686,8 @@ local function spawnCharacter(player: Player)
 	if not session then
 		return
 	end
+	-- Forgets where they died, or the new character would be put back there.
+	Travel.settle(player)
 	player:LoadCharacterAsync()
 	local humanoid = player.Character and player.Character:WaitForChild("Humanoid", 10)
 	if not humanoid then
@@ -773,6 +786,7 @@ local function onLeave(player: Player)
 	sessions[player] = nil
 	Portals.leave(player)
 	Quizzes.leave(player)
+	Travel.forget(player)
 	if pulls[player] then
 		pulls[player].grip.release()
 		pulls[player] = nil
@@ -804,9 +818,7 @@ end, function(player)
 		pcall(function()
 			player:RequestStreamAroundAsync(Workspace.Map.Camp.Spawn.Position, 5)
 		end)
-		if player.Character then
-			player.Character:PivotTo(Workspace.Map.Camp.Spawn.CFrame + Vector3.new(0, 5, 0))
-		end
+		Travel.move(player, Workspace.Map.Camp.Spawn.CFrame + Vector3.new(0, 5, 0))
 		publish(player, session)
 	end
 end)
@@ -903,6 +915,7 @@ local function tickPulls()
 end
 
 local function tickPlayer(player: Player, session: PlayerSession)
+	keepsPace(player, session)
 	local boost = session.boost
 	if boost or session.profile.health.status == "poisoned" or Portals.tripOf(player) then
 		local profile = table.clone(session.profile)

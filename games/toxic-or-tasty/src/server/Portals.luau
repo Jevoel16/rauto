@@ -7,6 +7,7 @@ local Portal = require(ReplicatedStorage.Shared.Portal)
 
 local Field = require(script.Parent.Field)
 local PortalModel = require(script.Parent.PortalModel)
+local Travel = require(script.Parent.Travel)
 
 local ENTER_DISTANCE = 14
 -- Left of the start and a little ahead, clear of the trees in every world.
@@ -153,8 +154,8 @@ function Portals.place(player: Player)
 		player:RequestStreamAroundAsync(start.Position, 5)
 	end)
 	-- The player can leave or die while it loads.
-	if player.Character and Portals.tripOf(player) == trip then
-		player.Character:PivotTo(start + Vector3.new(0, 5, 0))
+	if Portals.tripOf(player) == trip then
+		Travel.move(player, start + Vector3.new(0, 5, 0))
 	end
 end
 
