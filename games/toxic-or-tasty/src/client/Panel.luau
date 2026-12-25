@@ -71,6 +71,7 @@ local function row(order: number): Frame
 	})
 	Ui.corner(new, 8)
 	Ui.pad(new, 12, 10)
+	Ui.skin(new, "moss", 1.5)
 	Ui.list(new, 8)
 	return new
 end
@@ -326,6 +327,7 @@ local function drawNotebook(state: any)
 		local card = Ui.make("Frame", grid, { LayoutOrder = place, BackgroundColor3 = Ui.BARK })
 		Ui.corner(card, 8)
 		Ui.pad(card, 8, 8)
+		Ui.skin(card, "moss", 1.5)
 		Ui.list(card, 3)
 		addPortrait(card, number)
 		Ui.text(card, kind.name, { LayoutOrder = 2, TextSize = 17 })
@@ -539,7 +541,7 @@ function Panel.setUp(gui: ScreenGui)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.9, 0.8),
-		BackgroundColor3 = Ui.MOSS,
+		BackgroundColor3 = Ui.WOOD,
 		Active = true,
 		ZIndex = 4,
 		Visible = false,
@@ -547,6 +549,8 @@ function Panel.setUp(gui: ScreenGui)
 	Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(460, 480) })
 	Ui.corner(frame, 12)
 	Ui.pad(frame, 14, 12)
+	Ui.skin(frame, "board", 3)
+	Ui.sprig(frame)
 	title = Ui.text(frame, "", { Font = Ui.TITLE, TextSize = 24, Size = UDim2.new(1, -90, 0, 36) })
 	closeButton = Ui.button(frame, "Close", Ui.CREAM, function()
 		Panel.show("closed")

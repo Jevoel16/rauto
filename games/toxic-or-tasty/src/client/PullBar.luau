@@ -23,13 +23,14 @@ function PullBar.setUp(gui: ScreenGui)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.55),
 		Size = UDim2.new(0.7, 0, 0, 130),
-		BackgroundColor3 = Ui.MOSS,
+		BackgroundColor3 = Ui.WOOD,
 		Visible = false,
 		ZIndex = 6,
 	})
 	Ui.make("UISizeConstraint", frame, { MaxSize = Vector2.new(380, 130) })
 	Ui.corner(frame, 10)
 	Ui.pad(frame, 14, 10)
+	Ui.skin(frame, "board", 3)
 	Ui.text(frame, "Stop the marker in the yellow zone for a clue", {
 		TextSize = 15,
 		TextXAlignment = Enum.TextXAlignment.Center,
