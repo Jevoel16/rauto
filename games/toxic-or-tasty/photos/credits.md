@@ -4,7 +4,7 @@ All from Wikimedia Commons, all free to use without paying or asking. Licences c
 
 The files here are copies, at most 1,024 pixels wide or tall, with the camera details removed.
 
-**Not uploaded to Roblox yet.** Upload them under their plain file names, because a player's device can look up an image's name. Their IDs go in `src/server/QuizBank.luau`.
+I uploaded them to Roblox on 2026-12-25. Their IDs are in `src/server/QuizBank.luau`. Keep the plain names on Roblox, because a player's device can look up an image's name.
 
 | File | Name in the bank | Mushroom | Source | Licence | Author |
 | --- | --- | --- | --- | --- | --- |

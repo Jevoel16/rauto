@@ -24,33 +24,36 @@ assert(Quiz.startsIn(NOON - 300) == 300, "five minutes before")
 assert(Quiz.startsIn(NOON + 1) == 86_399, "then waits a day")
 assert(Quiz.day(NOON) == Quiz.day(NOON + 1_800), "the whole quiz is on one day")
 
-local function asks(questions: { Quiz.Question }): { [string]: boolean }
+-- By fact, because many photo questions ask the same thing.
+local function facts(questions: { Quiz.Question }): { [string]: boolean }
 	local set = {}
 	for _, question in questions do
-		set[question.ask] = true
+		set[question.fact] = true
 	end
 	return set
 end
 
 local rightAnswers = {}
 for _, written in QuizBank.QUESTIONS do
-	rightAnswers[written.ask] = written.options[1]
+	rightAnswers[written.fact] = written.options[1]
 end
 for day = 0, 60 do
 	local questions = Quiz.pick(QuizBank.QUESTIONS :: any, QuizBank.PHOTOS, day, roll)
 	assert(#questions == 20, "twenty questions")
-	local today, count = asks(questions), 0
+	local today, count = facts(questions), 0
 	for _ in today do
 		count += 1
 	end
 	assert(count == 20, "no question twice in one quiz")
-	for ask in asks(Quiz.pick(QuizBank.QUESTIONS :: any, QuizBank.PHOTOS, day + 1, roll)) do
-		assert(not today[ask], `asked two days in a row: {ask}`)
+	for fact in facts(Quiz.pick(QuizBank.QUESTIONS :: any, QuizBank.PHOTOS, day + 1, roll)) do
+		assert(not today[fact], `asked two days in a row: {fact}`)
 	end
+	local photos = 0
 	for _, question in questions do
-		assert(question.photo == 0, "no photos yet")
-		assert(question.options[question.correct] == rightAnswers[question.ask], "shuffling keeps the right answer")
+		photos += if question.photo ~= 0 then 1 else 0
+		assert(question.options[question.correct] == rightAnswers[question.fact], "shuffling keeps the right answer")
 	end
+	assert(photos == Quiz.PHOTO_QUESTIONS, "every photo question has its photo")
 end
 
 local one = { { ask = "text", askPhoto = "photo", photo = "a", options = { "1", "2", "3", "4" }, fact = "" } }
@@ -65,6 +68,9 @@ for _, question in Quiz.pick(one :: any, { a = 77 }, 0, roll) do
 	end
 end
 assert(sawPhoto, "uses the uploaded photo")
+for _, question in Quiz.pick(one :: any, { a = 0 }, 0, roll) do
+	assert(question.photo == 0 and question.ask ~= "photo", "describes it in words without a photo")
+end
 
 local function question(): Quiz.Question
 	return { ask = "?", photo = 0, options = { "a", "b", "c", "d" }, correct = 2, fact = "f" }

@@ -198,7 +198,7 @@ A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An
 - [ ] Try it on a cheap phone: the new look is heavier
 - [x] A daily mushroom quiz for everyone
 - [x] Quiz photos in `photos/`, with their sources in `photos/credits.md`
-- [ ] Upload the photos to Roblox and put their IDs in `src/server/QuizBank.luau`
+- [x] Upload the photos to Roblox and put their IDs in `src/server/QuizBank.luau`
 - [ ] Playtest the quiz with two or more players: ties, second place and someone leaving
 - [x] Wood and moss textures for panels and buttons
 - [x] An original "A or B" jingle and a loop for the quiz, in `audio/`

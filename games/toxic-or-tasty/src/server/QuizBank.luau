@@ -1,25 +1,25 @@
 -- Kept on the server, because players' devices can read everything in Shared.
 -- Never ask or hint whether a real mushroom can be eaten. Sources: docs/quiz-sources.md
 
--- Image IDs, 0 until uploaded. Upload with plain names: a device can look up an image's name.
+-- Image IDs, or 0 for a photo that isn't uploaded. Upload with plain names: a device can look up an image's name.
 local PHOTOS = {
-	lionsMane = 0,
-	shaggyInkCap = 0,
-	turkeyTail = 0,
-	birdsNest = 0,
-	morel = 0,
-	bleedingTooth = 0,
-	amethystDeceiver = 0,
-	orangePeel = 0,
-	candlesnuff = 0,
-	yellowStagshorn = 0,
-	hoofFungus = 0,
-	skyBlue = 0,
-	redCage = 0,
-	scarletElfCup = 0,
-	collaredEarthstar = 0,
-	octopusStinkhorn = 0,
-	commonPuffball = 0,
+	lionsMane = 133403259216869,
+	shaggyInkCap = 110503526458332,
+	turkeyTail = 86933425922329,
+	birdsNest = 139224663013176,
+	morel = 84131432700533,
+	bleedingTooth = 101118986855342,
+	amethystDeceiver = 118980466934484,
+	orangePeel = 128253292397097,
+	candlesnuff = 95045950829786,
+	yellowStagshorn = 102437346161093,
+	hoofFungus = 133649102874866,
+	skyBlue = 109426288178368,
+	redCage = 76547340858917,
+	scarletElfCup = 83359894387520,
+	collaredEarthstar = 89624784858920,
+	octopusStinkhorn = 81718506040907,
+	commonPuffball = 115761379514707,
 }
 
 local NAME = "What is this one called?"

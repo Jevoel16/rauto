@@ -33,6 +33,8 @@ local seen, used = {}, {}
 for _, question in QuizBank.QUESTIONS :: { any } do
 	assert(not seen[question.ask], `written twice: {question.ask}`)
 	seen[question.ask] = true
+	assert(not seen[question.fact], `the same fact twice: {question.fact}`)
+	seen[question.fact] = true
 	check(question.ask, 90)
 	check(question.fact, 110)
 	assert(#question.options == 4, `needs four options: {question.ask}`)
