@@ -1,7 +1,10 @@
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+
+local Riding = require(ReplicatedStorage.Shared.Riding)
 
 local Ui = require(script.Parent.Ui)
 
@@ -134,9 +137,8 @@ local function fly(root: BasePart, humanoid: Humanoid): () -> ()
 			wanted = wanted.Unit
 		end
 		wanted *= speed
-		if root.Position.Y >= ceiling and wanted.Y > 0 then
-			wanted = Vector3.new(wanted.X, 0, wanted.Z)
-		elseif root.Position.Y > ceiling + 2 then
+		-- Too high after a jump or a bump: sinks, whatever the rider presses.
+		if root.Position.Y > ceiling + 2 then
 			wanted = Vector3.new(wanted.X, -8, wanted.Z)
 		end
 		velocity = velocity:Lerp(wanted, math.min(1, delta * 5))
@@ -144,6 +146,7 @@ local function fly(root: BasePart, humanoid: Humanoid): () -> ()
 		if velocity.Y < slowest then
 			velocity = Vector3.new(velocity.X, slowest, velocity.Z)
 		end
+		velocity = Vector3.new(velocity.X, Riding.climbSpeed(velocity.Y, root.Position.Y, ceiling), velocity.Z)
 		mover.VectorVelocity = velocity
 		local heading = Vector3.new(velocity.X, 0, velocity.Z)
 		if heading.Magnitude > 2 then
