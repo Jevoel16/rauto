@@ -14,6 +14,8 @@ assert(Zones.find("GiantGrove") and not Zones.find("Camp") and not Zones.find(5)
 assert(assert(Zones.closedAt({}, -10, -480, 0)).id == "GiantGrove", "a closed zone is closed")
 assert(Zones.closedAt({ GiantGrove = true }, -10, -480, 0) == nil, "an open one isn't")
 assert(Zones.closedAt({}, 0, 0, 0) == nil, "camp is always open")
+assert(Zones.mayEnter({}, "Old Mill") and not Zones.mayEnter({}, "Giant Grove"), "far zones need their gate")
+assert(Zones.mayEnter({ GiantGrove = true }, "Giant Grove"), "and let in who opened it")
 assert(assert(Zones.nextClosed({ GiantGrove = true })).id == "LilyLake", "knows the next goal")
 
 local poor = Profile.new()
@@ -34,6 +36,7 @@ local function gap(gate, position): number
 	return math.sqrt((position.X - gate.x) ^ 2 + (position.Z - gate.z) ^ 2) - gate.radius
 end
 for index, gate in Zones.GATES do
+	assert(string.gsub(gate.id, "(%l)(%u)", "%1 %2") == gate.name, "the name fits the folder in the map")
 	for _, spot in map.Zones[gate.id].Spots:GetChildren() do
 		assert(gap(gate, spot.CFrame.Position) < -4, `every mushroom of {gate.name} is behind its hedge`)
 	end

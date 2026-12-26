@@ -9,6 +9,10 @@ local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 
 local MOST = 30
+-- Fewer while only a few zones are open, so those don't fill up.
+local MOST_PER_ZONE = 4
+-- What waits in a zone when its first visitor opens it.
+local FIRST_IN_ZONE = 3
 local GROW_EVERY = 10
 -- Long enough to cross the whole forest on foot.
 local WITHER_AFTER = 300
@@ -31,13 +35,15 @@ type Growing = {
 	withersAt: number,
 }
 
+type Zone = { name: string, spots: { BasePart } }
+
 local Field = {}
 
 local random = Random.new()
 local growing: { [BasePart]: Growing } = {}
 local warnings: Signs.Looks
 local day = 0
-local zones: { { name: string, spots: { BasePart } } } = {}
+local zones: { Zone } = {}
 local folder = Instance.new("Folder")
 local growAt, changeAt, worldGrowAt = 0, 0, 0
 local openWorlds: { { BasePart } } = {}
@@ -110,15 +116,25 @@ local function grab(player: Player, entry: Growing)
 	end
 end
 
-local function freeSpot(): (BasePart?, string)
-	local zone = zones[roll(#zones)]
+-- Where someone on this server can go. Nothing grows anywhere else.
+local function openZones(): { Zone }
+	local open = {}
+	for _, zone in zones do
+		if canReach(zone.name) then
+			table.insert(open, zone)
+		end
+	end
+	return open
+end
+
+local function freeSpot(zone: Zone): BasePart?
 	local free = {}
 	for _, spot in zone.spots do
 		if not growing[spot] then
 			table.insert(free, spot)
 		end
 	end
-	return if #free > 0 then free[roll(#free)] else nil, zone.name
+	return if #free > 0 then free[roll(#free)] else nil
 end
 
 local function growAtSpot(spot: BasePart, isInWorld: boolean?, secret: Mushroom.Mushroom?)
@@ -166,10 +182,31 @@ local function growAtSpot(spot: BasePart, isInWorld: boolean?, secret: Mushroom.
 end
 
 local function grow()
-	local spot, zone = freeSpot()
+	local open = openZones()
+	local zone = open[roll(#open)]
+	local spot = freeSpot(zone)
 	if spot then
 		growAtSpot(spot)
-		onGrown(growing[spot].mushroom.rarity, zone, placeOf(spot))
+		onGrown(growing[spot].mushroom.rarity, zone.name, placeOf(spot))
+	end
+end
+
+-- So nobody pays for a gate and finds an empty zone behind it. Not announced.
+function Field.stock(name: string)
+	for _, zone in zones do
+		if zone.name ~= name then
+			continue
+		end
+		local count = 0
+		for _, spot in zone.spots do
+			count += if growing[spot] then 1 else 0
+		end
+		for _ = count + 1, FIRST_IN_ZONE do
+			local spot = freeSpot(zone)
+			if spot then
+				growAtSpot(spot)
+			end
+		end
 	end
 end
 
@@ -224,12 +261,10 @@ function Field.growSecret()
 			return
 		end
 	end
-	for _, zone in zones do
-		if canReach(zone.name) then
-			for _, spot in zone.spots do
-				if not growing[spot] then
-					table.insert(free, spot)
-				end
+	for _, zone in openZones() do
+		for _, spot in zone.spots do
+			if not growing[spot] then
+				table.insert(free, spot)
 			end
 		end
 	end
@@ -333,7 +368,7 @@ function Field.tick()
 	end
 	if now >= growAt then
 		growAt = now + GROW_EVERY
-		if count < MOST then
+		if count < math.min(MOST, #openZones() * MOST_PER_ZONE) then
 			grow()
 		end
 	end

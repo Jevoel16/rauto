@@ -69,7 +69,7 @@ The mushroom is used up either way, so no action is a free test. Eating works an
 | Help a neighbor   | The visitor gets two minutes of what it will earn. The owner sees who helped                     |
 | Start a dance     | Anyone presses the Music Box. For 18 seconds every Capling dances, and players in the garden join in |
 | Trade potions     | Sell or give them. Only another player's potion cures poison                                     |
-| Race              | Everyone hears where a mushroom grew                                                             |
+| Race              | Everyone who can go there hears where a mushroom grew                                            |
 
 A visitor gets the same coins for a poisonous sprout, so helping never gives it away.
 
@@ -355,7 +355,8 @@ The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on
 - **Farther out:** Cloudcap Climb, Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
 - **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones a broom from a better chest.
 - **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp. `src/server/Scenery.luau` carves their walls from terrain when the game starts, and leaves room around every mushroom and portal spot. Crystal Caves has glowing crystals and stone teeth; Root Cellar has twisted roots, barrels, jars and lanterns.
-- Up to 30 mushrooms grow at once, a new one every 10 seconds. Each stays for 5 minutes.
+- Up to 30 mushrooms grow at once, a new one every 10 seconds. Each stays for 5 minutes. With few zones open it is 4 for each zone.
+- **They only grow in zones that someone on the server can enter**, and only players who can enter hear about them. A zone has 3 waiting when its gate opens.
 
 Everything goes in `Workspace.Map`:
 

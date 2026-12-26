@@ -81,6 +81,16 @@ function Zones.find(id: any): Gate?
 	return nil
 end
 
+-- Whether someone with these zones open may enter one, by its name. Zones without a gate are for everyone.
+function Zones.mayEnter(open: { [string]: boolean }, name: string): boolean
+	for _, gate in Zones.GATES do
+		if gate.name == name then
+			return open[gate.id] == true
+		end
+	end
+	return true
+end
+
 -- The closed zone around a place, if there is one. The slack lets someone lean on the hedge.
 function Zones.closedAt(open: { [string]: boolean }, x: number, z: number, slack: number): Gate?
 	for _, gate in Zones.GATES do

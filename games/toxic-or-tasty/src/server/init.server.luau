@@ -734,6 +734,7 @@ function actions.unlock(player, session, id)
 	local profile = Profile.openGate(session.profile, gate.id)
 	if profile then
 		session.profile = profile
+		Field.stock(gate.name)
 		task.spawn(save, player, session)
 		Body.pose(player, "cheer")
 		say(player, `{gate.name} is open for good!`, "good", "rare")
@@ -830,18 +831,15 @@ local function onSecret(news: string, finder: Player?)
 	})
 end
 
--- It never grows where nobody here can go.
+-- Nothing grows where nobody here can go.
 local function canAnyoneReach(zone: string): boolean
-	local id = string.gsub(zone, " ", "")
-	if not Zones.find(id) then
-		return true
-	end
 	for _, session in sessions do
-		if session.status == "playing" and session.profile.zones[id] then
+		if session.status == "playing" and Zones.mayEnter(session.profile.zones, zone) then
 			return true
 		end
 	end
-	return false
+	-- Before the first player arrives, only the zones without a gate.
+	return Zones.mayEnter({}, zone)
 end
 
 local PLACE_TALLIES = { tree = "pickedTree", high = "pickedHigh", cave = "pickedCave" }
@@ -953,7 +951,11 @@ function actions.bonk(player): boolean?
 end
 
 local function onGrown(rarity: number, zone: string, place: string)
-	Remotes.Notice:FireAllClients({ kind = "grown", rarity = rarity, zone = zone, place = place })
+	for player, session in sessions do
+		if session.status == "playing" and Zones.mayEnter(session.profile.zones, zone) then
+			Remotes.Notice:FireClient(player, { kind = "grown", rarity = rarity, zone = zone, place = place })
+		end
+	end
 end
 
 local function onChanged()
@@ -1055,6 +1057,12 @@ local function onJoin(player: Player)
 		return
 	end
 
+	for id in session.profile.zones do
+		local gate = Zones.find(id)
+		if gate then
+			Field.stock(gate.name)
+		end
+	end
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 	local coins = Instance.new("IntValue")
