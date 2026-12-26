@@ -6,7 +6,8 @@ local INK = Color3.fromRGB(34, 28, 30)
 local BOOT = Color3.fromRGB(112, 78, 54)
 local STINK = Color3.fromRGB(150, 196, 76)
 
-export type Mood = "happy" | "grumpy"
+-- "angry" has the same face as "grumpy", without the smell.
+export type Mood = "happy" | "grumpy" | "angry"
 
 -- A mushroom that woke up: the same model with a face and feet.
 local Capling = {}
@@ -41,7 +42,7 @@ function Capling.build(kind: number, looks: Signs.Looks, mood: Mood, at: CFrame)
 		add(model, "Eye", Vector3.one * 0.42, CFrame.new(side * 0.24, 1.35, -0.42), WHITE)
 		add(model, "Pupil", Vector3.one * 0.24, CFrame.new(side * 0.22, 1.33, -0.6), INK)
 		add(model, "Foot", Vector3.one * 0.6, CFrame.new(side * 0.36, 0.2, -0.2), BOOT)
-		if mood == "grumpy" then
+		if mood ~= "happy" then
 			local brow = CFrame.new(side * 0.25, 1.62, -0.6) * CFrame.Angles(0, 0, side * 0.45)
 			block(model, "Brow", Vector3.new(0.42, 0.1, 0.1), brow, INK)
 		else

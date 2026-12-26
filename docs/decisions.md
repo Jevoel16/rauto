@@ -104,3 +104,10 @@
 **Options:** collision groups on the server, one group for each zone, or a hedge that only exists on the screen of players who need it.
 **Choice:** the hedge on the screen, with the server checking every second who stands where. It also refuses picks in a closed zone.
 **Trade-off:** a cheater can look inside for up to a second before being put back.
+
+## Toxic or Tasty: the server keeps a fight, screens draw it
+
+**Problem:** a mushroom that walks, leans back and stomps has to look smooth and can't be cheated.
+**Options:** a physical character moved by the server, a fight on the player's device, or numbers on the server that every screen draws.
+**Choice:** the numbers. The server moves a point ten times a second, checks distances and counts health. Each screen moves the model smoothly toward that point.
+**Trade-off:** with a slow connection a stomp can hit just outside the ring, so the ring appears 0.8 seconds ahead.

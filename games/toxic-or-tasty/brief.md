@@ -15,7 +15,7 @@
 | Eat    | Permanent points in one stat           | Poisoned: every stat drops          |
 | Plant  | A Capling that earns coins in your garden | A Stinker: takes up a bed, earns nothing |
 | Sell   | Coins                                  | Nothing: the merchant throws it out |
-| Brew   | Nothing: it boils down to plain soup   | One potion                          |
+| Brew   | Nothing: it boils down to plain soup   | One potion with a fight stat        |
 
 The mushroom is used up either way, so no action is a free test. Eating works anywhere, planting and brewing in your own garden, and selling near the merchant. Brewing also needs a cauldron.
 
@@ -58,7 +58,7 @@ The mushroom is used up either way, so no action is a free test. Eating works an
 | Faster sprouts | 20%, 40%, then 60% less time                                  | 100, 800, 6,000                               |
 | Decoration     | fence, flowers, lanterns, giant mushrooms, crystals. Only looks | 60, 150, 400, 1,500, 5,000                    |
 
-- "Send home" on a bed frees it. Visitors can water sprouts and start the music box. They can't brew, use your pads, take coins, plant or send anyone home.
+- "Take out" on a grown one starts a fight for it (see Fights). Visitors can water sprouts and start the music box. They can't brew, use your pads, take coins, plant or take anyone out.
 - Players wake up in their garden after dying.
 
 ## Playing together
@@ -120,6 +120,35 @@ The server never sends "poisonous" to a player's device, because a cheater could
 Speed, jump and nose (how far away you can sense a mushroom). Each goes from 0 to 100.
 
 Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Poison can cut that to 10 studs, never to nothing.
+
+## Fights
+
+- Grown mushrooms like their bed. Taking one out starts a fight, one on one, in your own garden. Picking in the forest never does.
+- **Win:** the mushroom goes in your basket, to eat, sell, brew or plant again. **Lose:** it stays in its bed and keeps earning. Nothing is lost.
+- Bonk it with E, X on a gamepad, or the big button. It leans back before each stomp and a red ring shows where it lands: step out in time and it misses.
+- Running more than 40 studs away or taking longer than 90 seconds counts as losing.
+- A Stinker is still poisonous after a fight, so it always brews a potion. That makes a wrong guess useful.
+
+| Rarity    | Health | Stomp | Rest between stomps |
+| --------- | ------ | ----- | ------------------- |
+| Common    | 20     | 5     | 2 sec               |
+| Uncommon  | 45     | 9     | 1.9 sec             |
+| Rare      | 90     | 14    | 1.8 sec             |
+| Epic      | 170    | 20    | 1.6 sec             |
+| Legendary | 320    | 28    | 1.5 sec             |
+| Mythic    | 600    | 38    | 1.3 sec             |
+| Secret    | 900    | 45    | 1.2 sec             |
+
+**Only potions raise the fight stats**, for good, up to 100 each:
+
+| Stat    | At 0          | At 100                   |
+| ------- | ------------- | ------------------------ |
+| Attack  | 10 for a bonk | 60 for a bonk            |
+| Defense | full stomps   | two thirds of a stomp less |
+| Health  | 100           | 300                      |
+
+- Someone without potions beats a Rare without dodging, but not a Legendary.
+- The numbers are in `src/shared/Fight.luau`. For strong stats in Studio: `game.ReplicatedStorage.Remotes.Act:FireServer("testFight")`.
 
 ## Far zones
 
@@ -249,15 +278,15 @@ Four giant mushrooms, each taller than the last, with a course of smaller caps b
 
 Brewing plays a row of timing bars, like the careful pull. Each hit in the yellow zone makes the potion stronger: half the normal strength without a hit, one and a half times with all of them.
 
-| Rarity    | Bars | Crossing | Potion      |
-| --------- | ---- | -------- | ----------- |
-| Common    | 2    | 1.5 sec  | +5 to +15   |
-| Uncommon  | 3    | 1.4 sec  | +8 to +23   |
-| Rare      | 4    | 1.25 sec | +10 to +30  |
-| Epic      | 5    | 1.1 sec  | +15 to +45  |
-| Legendary | 6    | 1 sec    | +20 to +60  |
-| Mythic    | 7    | 0.9 sec  | +25 to +75  |
-| Secret    | 8    | 0.8 sec  | +25 to +75  |
+| Rarity    | Bars | Crossing | Adds for good |
+| --------- | ---- | -------- | ------------- |
+| Common    | 2    | 1.5 sec  | +1 to +3      |
+| Uncommon  | 3    | 1.4 sec  | +2 to +5      |
+| Rare      | 4    | 1.25 sec | +2 to +6      |
+| Epic      | 5    | 1.1 sec  | +3 to +9      |
+| Legendary | 6    | 1 sec    | +4 to +12     |
+| Mythic    | 7    | 0.9 sec  | +5 to +15     |
+| Secret    | 8    | 0.8 sec  | +5 to +15     |
 
 - Every rarity always has the same bars, so players can learn them. They are in `src/shared/Brew.luau`.
 - The mushroom goes in when the first bar starts. Whether it was poisonous only shows at the end, also for soup.
@@ -269,8 +298,8 @@ Brewing plays a row of timing bars, like the careful pull. Each hit in the yello
 - **A second poisonous mushroom while poisoned kills you.** You wake up healthy in your garden, which also ends a portal trip, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Good mushrooms raise the stats again.
 - The basket warns about it in red. In the tutorial it can't happen: the worse of the two poisons stays instead.
 - The brewer sees which mushroom a potion came from. Nobody else does, so a recipe is theirs to share. Potions from before this have no recipe.
-- A potion raises one stat for 3 minutes. Anyone can drink it.
-- Only one potion runs at a time. Drinking another ends it early, so the button asks for a second press first.
+- A brewed potion adds to attack, defense or health for good. Anyone can drink it.
+- Market potions are different: they raise speed, jump or nose for 5 minutes, one at a time. Fight stats are never sold for Robux.
 - A potion also weakens poison, **only when another player brewed it**.
 - Poison wears off by itself after 10 minutes of playing. Without this, someone alone on a server would stay poisoned.
 
@@ -342,6 +371,9 @@ A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open gr
 - [x] Playtest alone, on a computer and a phone screen
 - [x] Gardens, and a first minute without reading
 - [x] No more roles: gates to far zones, a cauldron at home, spins for passing the quiz and a secret mushroom
+- [x] Fights to take grown mushrooms out, and potions with fight stats
+- [ ] Watch real players fight, and adjust `Fight.luau`
+- [ ] Answer the maturity questions again: fights are mild cartoon violence
 - [ ] Watch how long the first gate takes real players, and adjust `Zones.luau`
 - [ ] Set the server size to 8, one garden for each player
 - [ ] Playtest gardens with two players: nobody can use another player's beds

@@ -1,3 +1,5 @@
+local Fight = require("./Fight")
+
 export type Stat = "speed" | "jump" | "nose"
 export type Kind = {
 	name: string,
@@ -5,7 +7,8 @@ export type Kind = {
 	pattern: string,
 	rarity: number,
 	eatStat: Stat,
-	brewStat: Stat,
+	-- What its potion adds, for good.
+	brewStat: Fight.Stat,
 }
 
 local STATS: { Stat } = { "speed", "jump", "nose" }
@@ -70,8 +73,8 @@ for palette, first in PALETTES do
 			pattern = pattern.id,
 			rarity = rarities[place + 1],
 			eatStat = STATS[eat + 1],
-			-- Always a different stat, so eating one doesn't give away the potion.
-			brewStat = STATS[(eat + 1 + place // 3 % 2) % 3 + 1],
+			-- Not in the same order as eating, so one doesn't give away the other.
+			brewStat = Fight.STATS[(eat + 1 + place // 3 % 2) % 3 + 1],
 		})
 	end
 end
@@ -83,7 +86,7 @@ table.insert(Kinds, {
 	pattern = "star",
 	rarity = 7,
 	eatStat = "nose",
-	brewStat = "speed",
+	brewStat = "attack",
 })
 
 return Kinds

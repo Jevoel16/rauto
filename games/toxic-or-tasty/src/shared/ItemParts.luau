@@ -15,6 +15,9 @@ local POTIONS = {
 	speed = Color3.fromRGB(240, 142, 74),
 	jump = Color3.fromRGB(112, 176, 236),
 	nose = Color3.fromRGB(190, 132, 222),
+	attack = Color3.fromRGB(222, 84, 72),
+	defense = Color3.fromRGB(96, 148, 206),
+	health = Color3.fromRGB(120, 200, 104),
 }
 
 type Add = (design: string, at: CFrame, scale: Vector3, color: Color3) -> BasePart

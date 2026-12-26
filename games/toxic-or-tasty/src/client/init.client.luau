@@ -13,6 +13,7 @@ local Rides = require(ReplicatedStorage.Shared.Rides)
 local Stations = require(ReplicatedStorage.Shared.Stations)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 
+local FightView = require(script.FightView)
 local Flight = require(script.Flight)
 local GardenView = require(script.GardenView)
 local CaseStrip = require(script.CaseStrip)
@@ -124,6 +125,7 @@ QuizPanel.setUp(gui, function()
 	Panel.show("closed")
 end)
 PullBar.setUp(gui)
+FightView.setUp(gui)
 MapPanel.setUp(gui, function()
 	Panel.show("closed")
 	QuizPanel.hide()
@@ -147,6 +149,7 @@ local function holdOpenItem()
 	local isCovered = isSmall and (Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen())
 	Hotbar.show(not CaseStrip.isOpen() and not isCovered and not isBeginning())
 	Panel.fit(isSmall)
+	FightView.refresh(isSmall)
 	Guide.cover(isCovered)
 	local side = MapPanel.fit(isSmall)
 	-- Portal worlds aren't on the map.
@@ -155,7 +158,11 @@ local function holdOpenItem()
 	Hud.fit(isSmall)
 	-- A page needs this space on a narrow screen.
 	local isInTheWay = (Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen()) and gui.AbsoluteSize.X < 1_000
-	local mayGoHome = not isBeginning() and not isAway and state.hasGarden and not Stations.isInGarden(player)
+	local mayGoHome = not isBeginning()
+		and not isAway
+		and not FightView.isOn()
+		and state.hasGarden
+		and not Stations.isInGarden(player)
 	Hud.show(state ~= nil and not isCovered and not isInTheWay and not CaseStrip.isOpen(), mayGoHome)
 	-- Above the small map, or beside it on a phone, where the right thumb needs the space below.
 	if isSmall then
@@ -165,7 +172,7 @@ local function holdOpenItem()
 		card.AnchorPoint = Vector2.one
 		card.Position = UDim2.new(1, -12, 1, if isAway then -12 else -side - 24)
 	end
-	if isCovered then
+	if isCovered or FightView.isOn() then
 		toast.Visible = false
 	end
 	-- Messages move down into the free space, clear of the signs and buttons of a page.
@@ -176,8 +183,8 @@ local function holdOpenItem()
 end
 
 local function chooseItem(id: string)
-	-- Both hands are busy while pulling a mushroom.
-	if isBeginning() or PullBar.isOn() then
+	-- Both hands are busy while pulling or fighting a mushroom.
+	if isBeginning() or PullBar.isOn() or FightView.isOn() then
 		return
 	end
 	if id == "quiz" then
@@ -329,7 +336,7 @@ end)
 Remotes.Notice.OnClientEvent:Connect(function(notice)
 	if notice.kind == "grown" then
 		-- On a phone the announcement would cover the open panel.
-		if isBeginning() or Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen() then
+		if isBeginning() or FightView.isOn() or Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen() then
 			return
 		end
 		Sounds.play(if notice.rarity >= 4 then "rare" else "announce")
@@ -512,6 +519,7 @@ while true do
 	glow.Enabled = nearest ~= nil
 	sense.Text = if nearest
 			and not Panel.isOpen()
+			and not FightView.isOn()
 			and not isBeginning()
 		then `You smell a mushroom, {math.round(best)} studs away`
 		else ""

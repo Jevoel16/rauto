@@ -68,4 +68,9 @@ function Brew.range(rarity: number): (number, number)
 	return Brew.strength(rarity, 0), Brew.strength(rarity, #BARS[rarity].zones)
 end
 
+-- Points of a fight stat that a potion adds for good.
+function Brew.gain(strength: number): number
+	return math.max(1, math.round(strength / 5))
+end
+
 return Brew

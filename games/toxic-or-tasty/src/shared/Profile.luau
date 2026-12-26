@@ -1,6 +1,7 @@
 local Brew = require("./Brew")
 local Chests = require("./Chests")
 local Equipment = require("./Equipment")
+local Fight = require("./Fight")
 local Garden = require("./Garden")
 local Health = require("./Health")
 local Kinds = require("./Kinds")
@@ -15,8 +16,10 @@ local Zones = require("./Zones")
 
 export type Potion = {
 	id: string,
-	stat: Mushroom.Stat,
+	-- A fight stat, or a movement stat when it is from the market.
+	stat: string,
 	strength: number,
+	-- Only for one from the market.
 	seconds: number,
 	brewer: number,
 	-- What other players pay for it. 0 means it isn't for sale.
@@ -33,6 +36,8 @@ export type Points = { [Mushroom.Stat]: number }
 export type Profile = {
 	coins: number,
 	points: Points,
+	-- Only potions raise these, and they are never lost.
+	fight: Fight.Stats,
 	levels: { [string]: number },
 	potions: { Potion },
 	health: Health.Health,
@@ -83,7 +88,6 @@ Profile.MAX_POINTS = 100
 Profile.MAX_COINS = 1_000_000_000
 Profile.MAX_POTIONS = 10
 Profile.MAX_PRICE = 100_000
-Profile.BOOST_SECONDS = 180
 Profile.SENSE_STUDS = 40
 Profile.MIN_SENSE_STUDS = 10
 Profile.MARKET_STRENGTH = 30
@@ -98,6 +102,7 @@ function Profile.new(): Profile
 	return {
 		coins = 0,
 		points = { speed = 0, jump = 0, nose = 0 },
+		fight = { attack = 0, defense = 0, health = 0 },
 		levels = { basket = 0, boots = 0, lens = 0, gloves = 0, can = 0, musicBox = 0, cauldron = 0 },
 		potions = {},
 		health = Health.healthy(),
@@ -210,7 +215,7 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 		id = id,
 		stat = Kinds[mushroom.kind].brewStat,
 		strength = Brew.strength(mushroom.rarity, hits),
-		seconds = Profile.BOOST_SECONDS,
+		seconds = 0,
 		brewer = userId,
 		price = 0,
 		fromMarket = false,
@@ -253,8 +258,8 @@ function Profile.thank(profile: Profile, kind: number): (Profile, number)
 	return with(after, { coins = math.min(after.coins + coins, Profile.MAX_COINS) }), coins
 end
 
-function Profile.sendHome(profile: Profile, bed: number): Profile?
-	local garden = Garden.sendHome(profile.garden, bed)
+function Profile.take(profile: Profile, bed: number): Profile?
+	local garden = Garden.take(profile.garden, bed)
 	return if garden then with(profile, { garden = garden }) else nil
 end
 
@@ -310,21 +315,29 @@ function Profile.findPotion(profile: Profile, id: string): (Potion?, number?)
 	return nil, nil
 end
 
-function Profile.drink(profile: Profile, id: string, userId: number): (Profile?, Boost?)
+-- A brewed potion adds to a fight stat for good, and the last result says how much.
+-- One from the market boosts movement for a while instead.
+function Profile.drink(profile: Profile, id: string, userId: number): (Profile?, Boost?, number?)
 	local potion, index = Profile.findPotion(profile, id)
 	if not potion then
-		return nil, nil
+		return nil, nil, nil
 	end
 	local potions = table.clone(profile.potions)
 	table.remove(potions, index)
+	if potion.fromMarket then
+		local boost = { stat = potion.stat :: any, strength = potion.strength, secondsLeft = potion.seconds }
+		return with(profile, { potions = potions }), boost, nil
+	end
 	local health = profile.health
-	if potion.brewer ~= userId and not potion.fromMarket then
+	if potion.brewer ~= userId then
 		health = Health.cure(health, potion.strength)
 	end
-	local boost = { stat = potion.stat, strength = potion.strength, secondsLeft = potion.seconds }
 	local isCured = profile.health.status == "poisoned" and health.status == "healthy"
 	local after = if isCured then Profile.tally(profile, "cured") else profile
-	return with(after, { potions = potions, health = health }), boost
+	local fight = table.clone(profile.fight) :: any
+	local before = fight[potion.stat]
+	fight[potion.stat] = math.min(before + Brew.gain(potion.strength), Fight.MOST_POINTS)
+	return with(after, { potions = potions, health = health, fight = fight }), nil, fight[potion.stat] - before
 end
 
 local function priced(potion: Potion, price: number): Potion
@@ -515,9 +528,17 @@ local function number(value: any, max: number): number
 	return math.min(value, max)
 end
 
-local function stat(value: any): Mushroom.Stat
-	assert(table.find(Mushroom.STATS, value), "save has an unknown stat")
-	return value
+-- Potions brewed before there were fights raised a movement stat.
+local OLD_STATS = { speed = "attack", jump = "defense", nose = "health" }
+
+local function potionStat(value: any, fromMarket: boolean): string
+	if fromMarket then
+		assert(table.find(Mushroom.STATS, value), "save has an unknown stat")
+		return value
+	end
+	local new = OLD_STATS[value] or value
+	assert(table.find(Fight.STATS, new), "save has an unknown stat")
+	return new
 end
 
 -- Checks a saved profile. An error means it must not be used or saved over.
@@ -535,6 +556,9 @@ function Profile.read(raw: any): Profile
 		end
 		profile.points[name] = number(points, Profile.MAX_POINTS)
 	end
+	for _, name in Fight.STATS do
+		profile.fight[name] = number((raw.fight or {})[name] or 0, Fight.MOST_POINTS)
+	end
 	for itemId, item in Equipment do
 		profile.levels[itemId] = number(raw.levels[itemId] or 0, #item.levels)
 	end
@@ -542,7 +566,7 @@ function Profile.read(raw: any): Profile
 		assert(type(potion.id) == "string", "save has a potion without an id")
 		table.insert(profile.potions, {
 			id = potion.id,
-			stat = stat(potion.stat),
+			stat = potionStat(potion.stat, potion.fromMarket == true),
 			strength = number(potion.strength, 100),
 			seconds = number(potion.seconds, 3_600),
 			-- Studio's test players have negative ids.

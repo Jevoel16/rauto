@@ -4,6 +4,7 @@ local Profile = require("../src/shared/Profile")
 local Rides = require("../src/shared/Rides")
 
 local ME, FRIEND = 1, 2
+local LOOKS = { cap = "round", spots = "none", gills = "pale", smell = "sweet" }
 
 -- A kind that gives speed when eaten.
 local SPEEDY = 0
@@ -16,7 +17,7 @@ end
 local BREW_STAT = Kinds[SPEEDY].brewStat
 
 local function mushroom(poisonous: boolean, rarity: number): any
-	return { status = "held", kind = SPEEDY, rarity = rarity, looks = {}, warnings = {}, poisonous = poisonous }
+	return { status = "held", kind = SPEEDY, rarity = rarity, looks = LOOKS, warnings = {}, poisonous = poisonous }
 end
 
 local beginner = Profile.new()
@@ -43,10 +44,11 @@ assert(#Profile.brew(new, mushroom(false, 3), ME, "a", 2).potions == 0, "a valua
 local brewer = Profile.brew(sick, mushroom(true, 3), ME, "a", 2)
 assert(#brewer.potions == 1, "a poisonous one makes a potion")
 
-local own, boost = Profile.drink(brewer, "a", ME)
-assert(own and boost, "drinks a potion")
+local own, boost, gained = Profile.drink(brewer, "a", ME)
+assert(own and not boost and gained == 4, "drinks a potion")
 assert(own.health.status == "poisoned" and #own.potions == 0, "your own potion doesn't cure you")
-assert(Profile.stat(own, BREW_STAT, boost) == 0, "your own potion still boosts")
+assert(own.fight[BREW_STAT] == 4 and brewer.fight[BREW_STAT] == 0, "it adds to a fight stat for good")
+assert(Profile.read(own).fight[BREW_STAT] == 4, "and is saved")
 
 local helper = Profile.brew(new, mushroom(true, 3), FRIEND, "a", 2)
 local gave, got = Profile.give(helper, sick, "a")
@@ -72,8 +74,6 @@ assert(bought.coins == 40 and Profile.equipment(bought, "basket") == 5, "takes t
 assert(Profile.buy(rich, "crown") == nil, "rejects an unknown item")
 rich.coins, rich.levels = 1e6, { basket = 3, boots = 0, lens = 0, gloves = 0, can = 0, musicBox = 0 }
 assert(Profile.buy(rich, "basket") == nil, "stops at the last level")
-
-assert(helper.potions[1].seconds == Profile.BOOST_SECONDS, "potions last 3 minutes")
 
 assert(Profile.senseRange(new) == 40, "senses 40 studs at the start")
 local nose: any = { stat = "nose", strength = 10, secondsLeft = 180 }
@@ -199,14 +199,14 @@ assert(first.tutorial == "wake" and #select(2, Profile.tend(first, 9, 1)) == 0, 
 first = Profile.tend(first, 10, 1)
 assert(first.tutorial == "collect" and first.garden.waiting >= 25, "coins wait when it wakes up")
 assert(Profile.buyForGarden(first, "beds") == nil, "they have to be collected first")
-local collected, gained = Profile.collect(first)
-assert(gained == 25 and collected.coins == 25 and collected.tutorial == "grow", "stepping on them collects them")
+local collected, paidOut = Profile.collect(first)
+assert(paidOut == 25 and collected.coins == 25 and collected.tutorial == "grow", "stepping on them collects them")
 local bigger = assert(Profile.buyForGarden(collected, "beds"), "and they pay for a new bed")
 assert(bigger.coins == 0 and #bigger.garden.beds == 5 and bigger.tutorial == "read", "then come the signs")
 local later = assert(Profile.plant(new, 1, mushroom(false, 1), 0), "plants after the tutorial")
 assert(later.garden.beds[1].wakesAt == 30 and later.tutorial == "done", "with the normal time")
 assert(Profile.read(bigger).garden.beds[1].status == "earning", "the garden is saved")
-local homeless = assert(Profile.sendHome(bigger, 1), "sends one home")
+local homeless = assert(Profile.take(bigger, 1), "takes one out")
 assert(homeless.garden.beds[1].status == "empty", "and has the bed back")
 assert((Profile.eat(beginner, mushroom(true, 6)).health :: any).strength == 10, "a beginner's first poison is mild")
 assert((Profile.eat(new, mushroom(true, 6)).health :: any).strength == 50, "later poison is not")
@@ -297,3 +297,13 @@ assert(merged.tallies.eaten == 3 and merged.tallies.brewed == 2, "keeps what was
 
 local weak, best2 = Profile.brew(new, mushroom(true, 3), ME, "w", 0), Profile.brew(new, mushroom(true, 3), ME, "s", 4)
 assert(weak.potions[1].strength == 10 and best2.potions[1].strength == 30, "more hits make a stronger potion")
+
+local strongest = table.clone(brewer) :: any
+strongest.fight = { attack = 99, defense = 99, health = 99 }
+local topped, _, little = Profile.drink(strongest, "a", ME)
+assert(topped and topped.fight[BREW_STAT] == 100 and little == 1, "fight stats stop at 100")
+local oldPotion = table.clone(brewer) :: any
+oldPotion.potions = { table.clone(brewer.potions[1]) }
+oldPotion.potions[1].stat, oldPotion.fight = "jump", nil
+local converted = Profile.read(oldPotion)
+assert(converted.potions[1].stat == "defense" and converted.fight.attack == 0, "old potions become fight potions")

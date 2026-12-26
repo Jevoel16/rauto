@@ -1,3 +1,4 @@
+local Fight = require("../src/shared/Fight")
 local Kinds = require("../src/shared/Kinds")
 
 assert(#Kinds == 201, "there are 200 kinds and a secret one")
@@ -6,7 +7,7 @@ for _, kind in Kinds do
 	local look = `{kind.palette} {kind.pattern}`
 	assert(not names[kind.name], `two kinds are called {kind.name}`)
 	assert(not looks[look], `two kinds look the same: {look}`)
-	assert(kind.eatStat ~= kind.brewStat, "eating never gives away the potion")
+	assert(table.find(Fight.STATS, kind.brewStat), "every potion gives a fight stat")
 	names[kind.name], looks[look] = true, true
 	perRarity[kind.rarity] += 1
 end

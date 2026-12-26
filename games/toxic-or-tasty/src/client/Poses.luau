@@ -57,6 +57,13 @@ local POSES: { [string]: Pose } = {
 			return { RightShoulder = bend(82 + tilt, 34), RightElbow = bend(92), Neck = bend(tilt) }
 		end,
 	},
+	bonk = {
+		seconds = 0.35,
+		turn = function(time)
+			local swing = math.clamp(time / 0.16, 0, 1)
+			return { RightShoulder = bend(170 - swing * 120, 0, 8), RightElbow = bend(20), Waist = bend(8 - swing * 26) }
+		end,
+	},
 	water = {
 		seconds = 1.4,
 		turn = function(time)

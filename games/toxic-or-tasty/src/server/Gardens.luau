@@ -56,7 +56,7 @@ type View = {
 
 type Handlers = {
 	plant: (Player, number) -> (),
-	sendHome: (Player, number) -> (),
+	takeOut: (Player, number) -> (),
 	buy: (Player, string) -> (),
 	collect: (Player) -> (),
 	-- Returns false when nothing was watered.
@@ -200,7 +200,7 @@ local function addBed(view: View, index: number)
 		elseif bed.status == "empty" then
 			handlers.plant(player, index)
 		else
-			handlers.sendHome(player, index)
+			handlers.takeOut(player, index)
 		end
 	end)
 	-- Other players' screens only show it for watering.
@@ -222,11 +222,11 @@ local function showBed(view: View, index: number, bed: Garden.Bed)
 	local prompt = view.soils[index]:FindFirstChild("Bed") :: ProximityPrompt
 	-- The very first one wakes up too soon to need water.
 	prompt.Enabled = bed.status ~= "sprouting" or bed.seconds > Garden.FIRST_SECONDS
-	prompt.HoldDuration = if bed.status == "earning" or bed.status == "stinking" then 1.5 else 0
+	prompt.HoldDuration = if bed.status == "earning" or bed.status == "stinking" then 0.8 else 0
 	prompt.ActionText = if bed.status == "empty"
 		then "Plant"
 		elseif bed.status == "sprouting" then "Water"
-		else "Send home"
+		else "Take out"
 	if bed.status ~= "sprouting" then
 		view.watered[index] = nil
 	end
@@ -567,6 +567,24 @@ end
 function Gardens.position(player: Player): Vector3?
 	local view = viewOf(player)
 	return if view then view.base.Position else nil
+end
+
+function Gardens.bedPosition(player: Player, index: number): Vector3?
+	local view = viewOf(player)
+	local spot = Plot.BEDS[index]
+	return if view and spot then at(view, spot, 0).Position else nil
+end
+
+-- While its mushroom fights, the bed looks empty.
+function Gardens.hideBed(player: Player, index: number, isHidden: boolean)
+	local view = viewOf(player)
+	local plant = view and view.plants[index]
+	if not view or not plant then
+		return
+	end
+	plant.Parent = if isHidden then nil else view.things
+	local prompt = view.soils[index]:FindFirstChild("Bed") :: ProximityPrompt
+	prompt.Enabled = not isHidden
 end
 
 -- Makes the plot match the garden. Only what changed is rebuilt.

@@ -4,7 +4,7 @@ local Rarities = require("./Rarities")
 local Signs = require("./Signs")
 
 export type Status = "empty" | "sprouting" | "earning" | "stinking"
-export type Event = "planted" | "wokeGood" | "wokeBad" | "sentHome"
+export type Event = "planted" | "wokeGood" | "wokeBad" | "taken"
 export type Bed =
 	{ status: "empty" }
 	| {
@@ -19,8 +19,8 @@ export type Bed =
 		-- The warnings it grew under. Not saved, because every server has its own.
 		day: number?,
 	}
-	| { status: "earning", kind: number, rarity: number }
-	| { status: "stinking", kind: number, rarity: number }
+	| { status: "earning", kind: number, rarity: number, looks: Signs.Looks }
+	| { status: "stinking", kind: number, rarity: number, looks: Signs.Looks }
 export type Garden = {
 	-- As many as the player has bought.
 	beds: { Bed },
@@ -52,8 +52,8 @@ local WATER = { 1, 0.8, 0.6, 0.4 }
 local transitions: { [Status]: { [Event]: Status } } = {
 	empty = { planted = "sprouting" },
 	sprouting = { wokeGood = "earning", wokeBad = "stinking" },
-	earning = { sentHome = "empty" },
-	stinking = { sentHome = "empty" },
+	earning = { taken = "empty" },
+	stinking = { taken = "empty" },
 }
 
 function Garden.next(status: Status, event: Event): Status?
@@ -116,9 +116,27 @@ function Garden.water(garden: Garden, index: number, now: number, percent: numbe
 	return withBed(garden, index, watered)
 end
 
-function Garden.sendHome(garden: Garden, index: number): Garden?
+-- The grown one in a bed, as it would be in a basket.
+function Garden.mushroomIn(garden: Garden, index: number): Mushroom.Mushroom?
 	local bed = garden.beds[index]
-	if not bed or not Garden.next(bed.status, "sentHome") then
+	if not bed or (bed.status ~= "earning" and bed.status ~= "stinking") then
+		return nil
+	end
+	return {
+		status = "held",
+		kind = bed.kind,
+		rarity = bed.rarity,
+		looks = bed.looks,
+		warnings = {},
+		poisonous = bed.status == "stinking",
+		-- The warnings it grew under are gone, so it teaches nothing about today's.
+		day = 0,
+	}
+end
+
+function Garden.take(garden: Garden, index: number): Garden?
+	local bed = garden.beds[index]
+	if not bed or not Garden.next(bed.status, "taken") then
 		return nil
 	end
 	return withBed(garden, index, { status = "empty" })
@@ -142,8 +160,8 @@ function Garden.tick(garden: Garden, now: number, seconds: number): (Garden, { W
 		if bed.status == "sprouting" and now >= bed.wakesAt then
 			local rarity = Kinds[bed.kind].rarity
 			local new: Bed = if bed.poisonous
-				then { status = "stinking", kind = bed.kind, rarity = rarity }
-				else { status = "earning", kind = bed.kind, rarity = rarity }
+				then { status = "stinking", kind = bed.kind, rarity = rarity, looks = bed.looks }
+				else { status = "earning", kind = bed.kind, rarity = rarity, looks = bed.looks }
 			after = withBed(after, index, new)
 			table.insert(woken, {
 				bed = index,
@@ -157,7 +175,7 @@ function Garden.tick(garden: Garden, now: number, seconds: number): (Garden, { W
 	local income = Garden.income(after)
 	if income > 0 then
 		local full = income * Garden.BASKET_MINUTES
-		-- max: sending one home must not take away coins that already wait.
+		-- max: taking one out must not take away coins that already wait.
 		local waiting = math.max(after.waiting, math.min(after.waiting + income * seconds / 60, full))
 		if waiting ~= after.waiting then
 			after = table.clone(after)
@@ -204,6 +222,9 @@ local function readLooks(raw: any): Signs.Looks
 	return looks
 end
 
+-- Beds from before mushrooms could be taken out don't know how theirs looked.
+local PLAIN = { cap = "round", spots = "none", gills = "pale", smell = "sweet" }
+
 local function readBed(raw: any): Bed
 	if raw.status == "empty" then
 		return { status = "empty" }
@@ -220,10 +241,15 @@ local function readBed(raw: any): Bed
 			seconds = number(raw.seconds, 86_400),
 		}
 	elseif raw.status == "earning" then
-		return { status = "earning", kind = raw.kind, rarity = kind.rarity }
+		return {
+			status = "earning",
+			kind = raw.kind,
+			rarity = kind.rarity,
+			looks = readLooks(raw.looks or PLAIN),
+		}
 	end
 	assert(raw.status == "stinking", "save has an unknown bed")
-	return { status = "stinking", kind = raw.kind, rarity = kind.rarity }
+	return { status = "stinking", kind = raw.kind, rarity = kind.rarity, looks = readLooks(raw.looks or PLAIN) }
 end
 
 -- Saves from before the garden have none.

@@ -46,3 +46,4 @@ for _, bad in { "1", 5, false } :: { any } do
 	assert(Brew.hits(1, bad, seconds) == 0 and Brew.hits(1, { bad, bad }, seconds) == 0, "rejects nonsense")
 end
 assert(Brew.hits(1, nil, seconds) == 0, "no answer is no hits")
+assert(Brew.gain(5) == 1 and Brew.gain(30) == 6 and Brew.gain(75) == 15, "stronger potions add more")

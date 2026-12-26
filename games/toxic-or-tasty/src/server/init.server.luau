@@ -34,6 +34,7 @@ local Boards = require(script.Boards)
 local Body = require(script.Body)
 local Carry = require(script.Carry)
 local Field = require(script.Field)
+local Fights = require(script.Fights)
 local Gardens = require(script.Gardens)
 local MeshMaker = require(script.MeshMaker)
 local Portals = require(script.Portals)
@@ -210,6 +211,7 @@ local function publish(player: Player, session: PlayerSession)
 		health = profile.health,
 		boost = boost,
 		points = profile.points,
+		fight = profile.fight,
 		zones = profile.zones,
 		income = Garden.income(profile.garden),
 		hasCauldron = Profile.equipment(profile, "cauldron") > 0,
@@ -370,7 +372,7 @@ function actions.sell(player, session, id)
 end
 
 function actions.brew(player, session, id)
-	if brews[player] or pulls[player] then
+	if brews[player] or pulls[player] or Fights.isOn(player) then
 		return
 	elseif Profile.equipment(session.profile, "cauldron") == 0 then
 		say(player, "Buy a cauldron in the shop first. It stands in your garden.", "plain")
@@ -409,7 +411,7 @@ function actions.stir(player, session, stops)
 		reveal(
 			player,
 			mushroom,
-			`{praise} You made a +{strength} {Kinds[mushroom.kind].brewStat} potion.`,
+			`{praise} You made a potion: +{Brew.gain(strength)} {Kinds[mushroom.kind].brewStat}.`,
 			true,
 			"brew"
 		)
@@ -449,7 +451,7 @@ function actions.plant(player, session, id)
 	end
 	local bed = Garden.freeBed(session.profile.garden)
 	if not bed then
-		say(player, "Every bed is taken. Buy a new one, or send someone home.", "bad")
+		say(player, "Every bed is taken. Buy a new one, or take someone out.", "bad")
 		return
 	end
 	plantInBed(player, session, id, bed)
@@ -465,18 +467,24 @@ function actions.drink(player, session, id)
 	end
 	local before = session.profile.health
 	local potion = Profile.findPotion(session.profile, id)
-	local profile, boost = Profile.drink(session.profile, id, player.UserId)
-	if not potion or not profile or not boost then
+	local profile, boost, gained = Profile.drink(session.profile, id, player.UserId)
+	if not potion or not profile then
 		return
 	end
-	session.profile, session.boost = profile, boost
+	session.profile = profile
 	Body.pose(player, "drink")
-	if before.status == "poisoned" and potion.brewer == player.UserId then
-		say(player, `+{boost.strength} {boost.stat}. Your own potion can't cure poison.`, "plain", "drink")
-	elseif before.status == "poisoned" and profile.health.status == "healthy" then
-		say(player, `Cured! +{boost.strength} {boost.stat}.`, "good", "drink")
-	else
+	if boost then
+		session.boost = boost
 		say(player, `+{boost.strength} {boost.stat} for a while.`, "good", "drink")
+		return
+	end
+	local gain = if gained == 0 then `Your {potion.stat} is already full.` else `+{gained} {potion.stat} for good.`
+	if before.status == "poisoned" and potion.brewer == player.UserId then
+		say(player, `{gain} Your own potion can't cure poison.`, "plain", "drink")
+	elseif before.status == "poisoned" and profile.health.status == "healthy" then
+		say(player, `Cured! {gain}`, "good", "drink")
+	else
+		say(player, gain, "good", "drink")
 	end
 end
 
@@ -573,6 +581,9 @@ end
 local MOUNT: { [string]: Riding.Event } = { broom = "mountBroom", boar = "mountBoar" }
 
 function actions.ride(player, session, name)
+	if Fights.isOn(player) then
+		return
+	end
 	if session.riding ~= "walking" then
 		getOff(session)
 		return
@@ -656,6 +667,14 @@ function actions.testCoins(_, session)
 	end
 end
 
+-- Lets me try fights with strong stats in Studio.
+function actions.testFight(_, session)
+	if RunService:IsStudio() then
+		session.profile = table.clone(session.profile)
+		session.profile.fight = { attack = 60, defense = 60, health = 60 }
+	end
+end
+
 -- Lets me try the secret mushroom in Studio without waiting for it.
 function actions.testSecret()
 	if RunService:IsStudio() then
@@ -714,7 +733,7 @@ end
 -- A quick way back from anywhere in the forest.
 function actions.home(player, session)
 	local place = Gardens.position(player)
-	if not place or Portals.tripOf(player) or pulls[player] or brews[player] then
+	if not place or Portals.tripOf(player) or pulls[player] or brews[player] or Fights.isOn(player) then
 		return
 	end
 	local wait = math.ceil(session.homeAgainAt - os.clock())
@@ -754,7 +773,7 @@ end)
 
 local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	local session = playing(player)
-	if not session or pulls[player] or brews[player] or not keepsPace(player, session) then
+	if not session or pulls[player] or brews[player] or Fights.isOn(player) or not keepsPace(player, session) then
 		return false
 	end
 	local isFirst = session.profile.tutorial == "find"
@@ -864,6 +883,59 @@ function actions.pull(player, session, seconds)
 	end
 end
 
+-- The way out of a lost fight. Nothing is lost.
+local function standUp(player: Player, session: PlayerSession)
+	local home = Gardens.position(player)
+	if home then
+		getOff(session)
+		Travel.move(player, CFrame.new(home + Vector3.new(0, 4, 0)))
+	end
+end
+
+-- A grown mushroom doesn't want to leave its bed. Beating it puts it in the basket.
+local function takeOut(player: Player, session: PlayerSession, bed: number)
+	local mushroom = Garden.mushroomIn(session.profile.garden, bed)
+	local at = Gardens.bedPosition(player, bed)
+	if not mushroom or not at or Fights.isOn(player) or pulls[player] or brews[player] then
+		return
+	elseif basketCount(session) >= basketSize(player, session) then
+		say(player, "Your basket is full.", "bad")
+		return
+	end
+	getOff(session)
+	local name = Kinds[mushroom.kind].name
+	-- It stays in the save until it is beaten, so leaving halfway loses nothing.
+	Gardens.hideBed(player, bed, true)
+	Fights.start(player, mushroom, at, session.profile.fight, function(isWon)
+		if playing(player) ~= session then
+			return
+		end
+		Gardens.hideBed(player, bed, false)
+		local profile = if isWon then Profile.take(session.profile, bed) else nil
+		if profile then
+			session.profile = profile
+			nextMushroomId += 1
+			session.basket[nextMushroomId] = mushroom
+			Body.pose(player, "cheer")
+			say(player, `You beat the {name}! It's in your basket.`, "good", "rare")
+		else
+			standUp(player, session)
+			say(player, `The {name} won. It stays in its bed.`, "bad")
+		end
+		publish(player, session)
+	end)
+	publish(player, session)
+end
+
+function actions.bonk(player): boolean?
+	if Fights.isOn(player) then
+		Body.pose(player, "bonk")
+		Fights.bonk(player)
+		return true
+	end
+	return nil
+end
+
 local function onGrown(rarity: number, zone: string, place: string)
 	Remotes.Notice:FireAllClients({ kind = "grown", rarity = rarity, zone = zone, place = place })
 end
@@ -895,6 +967,7 @@ local function spawnCharacter(player: Player)
 	Carry.give(player)
 	publish(player, session)
 	humanoid.Died:Once(function()
+		Fights.flee(player)
 		getOff(session)
 		task.wait(Players.RespawnTime)
 		spawnCharacter(player)
@@ -994,6 +1067,7 @@ local function onLeave(player: Player)
 		pulls[player] = nil
 	end
 	brews[player] = nil
+	Fights.flee(player)
 	if wasPlaying then
 		pendingSaves += 1
 		Saves.finish(player.UserId, session.token, session.profile)
@@ -1030,13 +1104,10 @@ Gardens.setUp({
 		plantInBed(player, session, first, bed)
 		publish(player, session)
 	end,
-	sendHome = function(player, bed)
+	takeOut = function(player, bed)
 		local session = playing(player)
-		local profile = session and Profile.sendHome(session.profile, bed)
-		if session and profile then
-			session.profile = profile
-			say(player, "It went back to the forest. The bed is free.", "plain")
-			publish(player, session)
+		if session then
+			takeOut(player, session, bed)
 		end
 	end,
 	water = function(helper, owner, bed)
@@ -1079,7 +1150,8 @@ Gardens.setUp({
 	end,
 	buy = function(player, id)
 		local session = playing(player)
-		if not session then
+		-- Dodging over a pad must not cost coins.
+		if not session or Fights.isOn(player) then
 			return
 		end
 		local profile = Profile.buyForGarden(session.profile, id)
@@ -1308,6 +1380,12 @@ task.spawn(function()
 	while true do
 		task.wait(0.2)
 		try(Gardens.step)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		try(Fights.step, task.wait(0.1))
 	end
 end)
 

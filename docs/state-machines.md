@@ -101,10 +101,22 @@ Owner: `games/toxic-or-tasty/src/shared/Garden.luau`. Saved with the player. The
 | `empty`     | `planted`  | `sprouting` |
 | `sprouting` | `wokeGood` | `earning`   |
 | `sprouting` | `wokeBad`  | `stinking`  |
-| `earning`   | `sentHome` | `empty`     |
-| `stinking`  | `sentHome` | `empty`     |
+| `earning`   | `taken`    | `empty`     |
+| `stinking`  | `taken`    | `empty`     |
 
-Any other pair is rejected, so a bed never holds two and a sprout can't be sent home. Whether a sprout is poisonous stays on the server.
+Any other pair is rejected, so a bed never holds two and a sprout can't be taken out. `taken` is only sent after a won fight. Whether a sprout is poisonous stays on the server.
+
+## Toxic or Tasty: fight
+
+Owner: `games/toxic-or-tasty/src/shared/Fight.luau`. One for each player at most, in `src/server/Fights.luau`. Not saved: leaving halfway leaves the mushroom in its bed.
+
+| State      | Event        | Next state |
+| ---------- | ------------ | ---------- |
+| `fighting` | `foeDown`    | `won`      |
+| `fighting` | `playerDown` | `lost`     |
+| `fighting` | `fled`       | `lost`     |
+
+Nothing leaves `won` or `lost`. `fled` covers running away, taking too long, dying and leaving the game.
 
 ## Toxic or Tasty: daily quiz
 

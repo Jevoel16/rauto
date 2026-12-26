@@ -78,7 +78,8 @@ function Hud.draw(state: any, isBeginning: boolean)
 	for index, stat in STATS do
 		words[index] = `{Ui.capital(stat)} {state.stats[stat]}`
 	end
-	stats.Text = table.concat(words, "   ")
+	local fight = state.fight
+	stats.Text = `{table.concat(words, "  ")}\nAttack {fight.attack}  Defense {fight.defense}  Health {fight.health}`
 	stats.Visible = not isBeginning
 	local gate = Zones.nextClosed(state.zones)
 	goal.Visible = gate ~= nil and not isBeginning
@@ -95,7 +96,7 @@ end
 
 -- Narrower on a phone, clear of the thumbstick.
 function Hud.fit(isSmall: boolean)
-	frame.Size = UDim2.fromOffset(if isSmall then 168 else 196, 0)
+	frame.Size = UDim2.fromOffset(if isSmall then 184 else 196, 0)
 	frame.Position = UDim2.new(0, 12, if isSmall then 0.42 else 0.5, 0)
 	for _, label in { income, stats, goal } do
 		label.TextSize = if isSmall then 13 else 15

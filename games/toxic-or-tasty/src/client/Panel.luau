@@ -82,7 +82,7 @@ end
 local FILTERS: { [string]: { string } } = {
 	basket = RARITY_FILTERS,
 	notebook = RARITY_FILTERS,
-	potions = { Finder.ALL, "Speed", "Jump", "Nose", "Yours", "Others'" },
+	potions = { Finder.ALL, "Attack", "Defense", "Health", "Yours", "Others'" },
 	rides = { Finder.ALL, "Brooms", "Boars" },
 	awards = { Finder.ALL, "To do", "Done" },
 }
@@ -127,7 +127,9 @@ local function effects(number: number, entry: any): string
 	local kind = Kinds[number]
 	local eat = if entry and entry.eaten then `+{Rarities[kind.rarity].points} {kind.eatStat}` else "?"
 	local weakest, strongest = Brew.range(kind.rarity)
-	local brew = if entry and entry.brewed then `+{weakest} to +{strongest} {kind.brewStat}` else "?"
+	local brew = if entry and entry.brewed
+		then `+{Brew.gain(weakest)} to +{Brew.gain(strongest)} {kind.brewStat}`
+		else "?"
 	return `Eat: {eat}   Brew: {brew}`
 end
 
@@ -332,7 +334,10 @@ local function addPotion(order: number, potion: any): Frame
 	local holder, column = pictureLine(card, 84, 96)
 	Pictures.item(holder, `{potion.stat}Potion`, 96)
 	local time = `{potion.seconds // 60}:{string.format("%02d", potion.seconds % 60)}`
-	Ui.text(column, `+{potion.strength} {potion.stat} for {time}`, { LayoutOrder = 1, TextSize = 18 })
+	local text = if potion.fromMarket
+		then `+{potion.strength} {potion.stat} for {time}`
+		else `+{Brew.gain(potion.strength)} {potion.stat}, for good`
+	Ui.text(column, text, { LayoutOrder = 1, TextSize = 18 })
 	local note, color = "Brewed by someone else. Weakens poison.", Ui.TOXIC
 	if potion.fromMarket then
 		note, color = "From the market. It can't cure poison or be passed on.", Ui.MUTED
@@ -406,7 +411,7 @@ local function drawPotions(state: any, friend: Player?)
 		end
 		shown += 1
 		local card = addPotion(index, potion)
-		local isAsking = state.boost ~= nil and replacing == potion.id
+		local isAsking = potion.fromMarket and state.boost ~= nil and replacing == potion.id
 		if isAsking then
 			Ui.text(card, `This ends your +{state.boost.strength} {state.boost.stat} potion early.`, {
 				LayoutOrder = 3,
@@ -415,7 +420,7 @@ local function drawPotions(state: any, friend: Player?)
 		end
 		local buttons = strip(card, 4)
 		Ui.button(buttons, if isAsking then "Drink anyway" else "Drink", Ui.AMBER, function()
-			if latest.boost and replacing ~= potion.id then
+			if potion.fromMarket and latest.boost and replacing ~= potion.id then
 				replacing = potion.id
 				Panel.draw(latest, latestResults)
 			else
