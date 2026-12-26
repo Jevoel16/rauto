@@ -10,7 +10,7 @@ for _, zone in Atlas.ZONES do
 	assert(across > 0 and across < 1 and down > 0 and down < 1, `{zone.name} is on the map`)
 	assert(Atlas.nameAt(zone.x, zone.z) == zone.name, `standing in {zone.name} says so`)
 end
-assert(#Atlas.ZONES == 11, "every zone is on the map")
+assert(#Atlas.ZONES == 12, "every zone is on the map")
 assert(Atlas.nameAt(0, 16) == "camp", "the spawn is in camp")
 assert(Atlas.nameAt(300, 0) == "the forest", "between zones is the forest")
 assert(Atlas.nameAt(1900, 0) == "a strange place", "a portal world is off the map")

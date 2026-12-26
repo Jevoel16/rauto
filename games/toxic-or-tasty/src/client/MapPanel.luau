@@ -16,7 +16,7 @@ local INK = Ui.WOOD_EDGE
 local YOU = Color3.fromRGB(196, 52, 44)
 local PLACES = {
 	{ place = "ground", text = "On the ground", color = Color3.fromRGB(176, 104, 28) },
-	{ place = "tree", text = "Up in the trees", color = Color3.fromRGB(58, 104, 52) },
+	{ place = "tree", text = "Up high", color = Color3.fromRGB(58, 104, 52) },
 	{ place = "cave", text = "Underground", color = Color3.fromRGB(96, 72, 130) },
 }
 

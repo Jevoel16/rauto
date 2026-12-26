@@ -891,6 +891,47 @@ local function dressCaves()
 	end
 end
 
+-- A cap whose flat top is exactly where the part's top is, so nobody floats or sinks.
+local function dressCap(part: BasePart)
+	-- The design is 0.52 thick.
+	local wide, tall = part.Size.Y / 2 / 1.6, part.Size.X / 0.52
+	local scale = Vector3.new(wide, tall, wide)
+	local at = CFrame.new(part.Position + Vector3.new(0, part.Size.X / 2 - 2.55 * tall, 0))
+	add(part.Parent :: Instance, "capFlat", at, scale, part.Color)
+	add(part.Parent :: Instance, "gillsPale", at, scale, nil)
+	hide(part)
+end
+
+-- What stands on each landing of the climb, from the lowest up.
+local LANDING_DECOR = {
+	{ design = "bush", size = 1.6, color = rgb(116, 168, 86) },
+	{ design = "bush", size = 1.4, color = rgb(226, 150, 74) },
+	{ design = "crystal", size = 3, color = rgb(178, 150, 226) },
+	{ design = "puff", size = 5, color = rgb(250, 240, 232) },
+}
+
+local function dressClimb()
+	local climb = map.Landmarks.Climb
+	for _, part in climb:GetChildren() do
+		if part.Name == "Stem" then
+			local base = CFrame.new(flat(part.Position))
+			add(climb, "stem", base, Vector3.new(part.Size.Y * 1.4, part.Size.X / 2.3, part.Size.Y * 1.4), part.Color)
+			hide(part)
+		elseif part:GetAttribute("Landing") then
+			local decor = LANDING_DECOR[part:GetAttribute("Landing")]
+			local top = CFrame.new(part.Position + Vector3.new(0, part.Size.X / 2, 0))
+			for index = 1, 5 do
+				local at = top * CFrame.Angles(0, index * math.pi * 0.4, 0) * CFrame.new(0, 0, 15.5)
+				local size = Vector3.one * decor.size * random:NextNumber(0.7, 1.2)
+				add(climb, decor.design, at, size, decor.color)
+			end
+			dressCap(part)
+		elseif part.Name == "Step" then
+			dressCap(part)
+		end
+	end
+end
+
 local function addClouds()
 	local clouds = Instance.new("Clouds")
 	clouds.Cover = 0.52
@@ -921,6 +962,7 @@ function Scenery.setUp(hasMeshes: boolean)
 	dressCamp()
 	dressSigns()
 	dressCaves()
+	dressClimb()
 	dressWorlds()
 end
 

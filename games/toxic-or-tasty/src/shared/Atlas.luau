@@ -18,6 +18,7 @@ Atlas.ZONES = {
 	{ name = "Owl Hill", x = -82, z = 117, radius = 55, place = "ground", label = "left" },
 	{ name = "Stone Arch", x = -142, z = -45, radius = 55, place = "ground", label = "left" },
 	{ name = "Giant Grove", x = -10, z = -480, radius = 95, place = "tree", label = "below" },
+	{ name = "Cloudcap Climb", x = -220, z = -360, radius = 80, place = "tree", label = "below" },
 	{ name = "Heather Moor", x = 480, z = -250, radius = 95, place = "ground", label = "below" },
 	{ name = "Crystal Caves", x = 480, z = 260, radius = 75, place = "cave", label = "below" },
 	{ name = "Lily Lake", x = 5, z = 540, radius = 95, place = "ground", label = "below" },
@@ -41,6 +42,7 @@ Atlas.TRAILS = {
 	{ { -19, 24 }, { -52, 66 }, { -82, 117 }, { -195, 138 }, { -319, 160 }, { -401, 181 }, { -450, 235 } },
 	{ { -82, 117 }, { -61, 234 }, { -36, 314 }, { -15, 430 } },
 	{ { -28, -10 }, { -79, -29 }, { -187, -72 }, { -257, -118 }, { -331, -158 }, { -430, -215 } },
+	{ { -5, -222 }, { -95, -285 }, { -160, -325 } },
 } :: { { { number } } }
 
 -- Where a spot in the world is on the map, from 0 to 1 across and down. North, away from the spawn, is up.

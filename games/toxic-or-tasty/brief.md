@@ -90,7 +90,7 @@ Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at th
 ## Map screen
 
 - A small map in the top right corner follows the player. North is up, and the red arrow shows where they face.
-- The full map shows camp, the trails and all 11 zones, each marked as on the ground, up in the trees or underground.
+- The full map shows camp, the trails and all 12 zones, each marked as on the ground, up high or underground.
 - Inside a portal the small map is hidden, because those worlds aren't on it.
 - **It never shows mushrooms or portals.** Finding them is the game.
 - It is drawn from `src/shared/Atlas.luau`, because the forest streams in and a player's device doesn't have all of it. When a zone or trail moves in Studio, change it there too.
@@ -127,9 +127,26 @@ Ready-made potions for Robux in the shop. They have no brewer, so they can't cur
 
 A stand behind the spawn shows the top 8 witches (potions brewed), foragers (good mushrooms eaten) and collectors (kinds found). It updates every 90 seconds.
 
+## Cloudcap Climb
+
+Four giant mushrooms, each taller than the last, with a course of smaller caps between them. Mushrooms grow on all four, so every one is worth reaching. Jump the caps, fly, or mix both.
+
+| Landing | Height   | Jump stat that is enough | Brooms that reach it                       |
+| ------- | -------- | ------------------------ | ------------------------------------------ |
+| 1       | 25 studs | 0                        | all                                        |
+| 2       | 46 studs | 25                       | Silver chest and up                        |
+| 3       | 66 studs | 50                       | Gilded Gale (Golden), Crystal chest and up |
+| 4       | 90 studs | 80                       | the three highest Mythic ones              |
+
+- A jump potion counts. Falling never hurts, but the climb starts again from below.
+- A broom stops at its height limit, also when caps are under it.
+- `tests/Climb.test.luau` reads the real map and checks every jump and every broom height. Run it after moving a cap.
+- Caps must stay 3 studs thick. Roblox lets characters climb over the edge of thinner ones.
+
 ## Holiday portals
 
 - On the days in `src/shared/Holidays.luau`, a portal opens 10 minutes after the server starts, then every 30 minutes.
+- The worlds are far outside the forest and only load for the player inside, mushrooms included. Nobody can see them from the top of Cloudcap Climb, and no portal opens near it.
 - Everyone hears that something strange has opened, but not where. It never glows, and it looks like something ordinary: a tree with a small door that matches the trees around it, an old well, a hollow log, a burrow, or a crack in a cave wall.
 - One player can step through. They get 10 minutes alone in one of three worlds, with about 20 mushrooms growing and 12 more basket slots. An old well next to the start takes them back sooner.
 - Portals nobody finds stay, up to 10 at once. They disappear when the holiday ends.
@@ -195,7 +212,7 @@ Roblox bans recreational drugs and showing people intoxicated. So: only made-up 
 The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on foot and 30 to 50 seconds on a ride.
 
 - **Near camp:** Thimble Dell, Old Mill, Foggy Marsh, Owl Hill, Stone Arch. New players find mushrooms here within seconds.
-- **Farther out:** Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
+- **Farther out:** Cloudcap Climb, Giant Grove, Heather Moor, Lily Lake, Redwood Heights, Crystal Caves, Root Cellar.
 - **In trees:** shelves on the giant trees hold mushrooms. In Giant Grove the shelves up to 20 studs can be climbed by jumping. Higher ones, and all of Redwood Heights, need a broom, and the top ones a broom from a better chest.
 - **Underground:** Crystal Caves and Root Cellar are caves 44 studs down, reached by a ramp. `src/server/Scenery.luau` carves their walls from terrain when the game starts, and leaves room around every mushroom and portal spot. Crystal Caves has glowing crystals and stone teeth; Root Cellar has twisted roots, barrels, jars and lanterns.
 - Up to 30 mushrooms grow at once, a new one every 10 seconds. Each stays for 5 minutes.
@@ -212,7 +229,7 @@ Zones/
     Spots/     small parts where a mushroom can grow
 ```
 
-A spot's `Place` attribute is `tree` or `cave`; without one it's open ground. An announcement names the rarity, the zone and whether to look up or down, never the exact spot. The map streams in around each player, so phones don't load all of it.
+A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open ground. An announcement names the rarity, the zone and whether to look up or down, never the exact spot. The map streams in around each player, so phones don't load all of it.
 
 ## To do
 

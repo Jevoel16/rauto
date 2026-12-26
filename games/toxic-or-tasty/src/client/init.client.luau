@@ -25,7 +25,7 @@ local Wheel = require(script.Wheel)
 
 local Remotes = ReplicatedStorage.Remotes
 local MOST_RESULTS = 12
-local WHERE = { ground = "in", tree = "up in a tree at", cave = "underground in" }
+local WHERE = { ground = "in", tree = "up in a tree at", high = "high up on", cave = "underground in" }
 local QUIZ_NEWS = {
 	opened = "The mushroom quiz starts soon. Choose Quiz to join.",
 	reminder = "One minute until the mushroom quiz. Choose Quiz to join.",
