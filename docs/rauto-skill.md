@@ -71,6 +71,9 @@ Lessons from building:
 - Studio's own shortcuts work during a playtest. Ctrl+A then Ctrl+D, easy to press while steering with Ctrl held, copies the whole world on that player's screen: mushrooms nobody can pick, a second map. When something exists on the client but not on the server, look for a second folder with the same name.
 - A `TextBox` can't get focus while Studio's window is in the background. Set its `Text` to test a search.
 - `Model:GetBoundingBox` gives its size along the first part's axes. Use the longest of all three to frame a picture.
+- A `BillboardGui` inside a `ScreenGui` isn't drawn, and one with `AlwaysOnTop` doesn't show in captures. Put it straight in `PlayerGui` with an `Adornee`.
+- `StudsOffsetWorldSpace` follows the axes of the part, and a cylinder disc lies on its side. Hang the billboard on an `Attachment` turned upright.
+- Moving a scripted character off and on a pad needs about a second each way, or the server misses the step.
 - `screen_capture` with a camera position leaves the playtest's camera fixed there. Set `CameraType` back to `Custom` before testing prompts.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
