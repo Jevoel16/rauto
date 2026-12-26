@@ -281,3 +281,25 @@ local learner = table.clone(once)
 learner.tutorial = "decide"
 local spared, none = Profile.eat(learner, mushroom(true, 1))
 assert(spared.health.status == "poisoned" and none == nil, "a beginner in the tutorial survives")
+
+-- What achievements count.
+assert(helper.potions[1].kind == SPEEDY, "a potion remembers its mushroom")
+assert(got.potions[2] == nil and got.potions[1].kind == SPEEDY, "also after it is given away")
+assert(Profile.read(helper).potions[1].kind == SPEEDY, "and after a save")
+local early: any = table.clone(helper)
+early.potions = { table.clone(helper.potions[1]) }
+early.potions[1].kind = nil
+early.tallies, early.awards = nil, nil
+local upgraded = Profile.read(early)
+assert(upgraded.potions[1].kind == nil and upgraded.tallies.brewed == 1, "reads a save from before achievements")
+early.potions[1].kind = 9_999
+assert(Profile.read(early).potions[1].kind == nil, "drops a kind that no longer exists")
+assert(fed.tallies.eaten == 1 and sick.tallies.poisoned == 1 and dead.tallies.deaths == 1, "counts meals")
+assert(dead.tallies.poisoned == 1, "a deadly one isn't survived")
+assert(helper.tallies.brewed == 1 and Profile.brew(new, mushroom(false, 1), ME, "a").tallies.soup == 1, "counts brews")
+assert(cured.tallies.cured == 1 and own.tallies.cured == nil, "counts cures")
+assert(gave.tallies.given == 1 and got.tallies.given == nil, "counts gifts for the giver")
+assert(paid.tallies.potionsSold == 1 and paid.tallies.given == nil, "a sale isn't a gift")
+assert(Profile.sell(new, mushroom(false, 2)).tallies.earned == 25, "counts coins from the merchant")
+assert(winner.tallies.quizWins == 1 and winner.tallies.quizzes == 1, "counts quizzes")
+assert(not pcall(Profile.tally, new, "typo"), "rejects an unknown tally")

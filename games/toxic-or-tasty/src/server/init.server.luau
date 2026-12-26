@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Awards = require(ReplicatedStorage.Shared.Awards)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Health = require(ReplicatedStorage.Shared.Health)
 local Chests = require(ReplicatedStorage.Shared.Chests)
@@ -134,7 +135,23 @@ end
 
 local random = Random.new()
 
+-- Every change ends in publish, so an achievement is noticed right after it is reached.
+local function collectAwards(player: Player, session: PlayerSession)
+	local new
+	session.profile, new = Awards.collect(session.profile)
+	if #new == 0 then
+		return
+	end
+	local names, coins = {}, 0
+	for index, award in new do
+		names[index] = award.name
+		coins += award.coins
+	end
+	Remotes.Notice:FireClient(player, { kind = "award", names = names, coins = coins })
+end
+
 local function publish(player: Player, session: PlayerSession)
+	collectAwards(player, session)
 	local profile, boost = session.profile, session.boost
 	local basket = {}
 	for id, mushroom in session.basket do
@@ -155,6 +172,8 @@ local function publish(player: Player, session: PlayerSession)
 			seconds = potion.seconds,
 			own = potion.brewer == player.UserId,
 			fromMarket = potion.fromMarket,
+			-- The recipe is the brewer's to share.
+			kind = if potion.brewer == player.UserId then potion.kind else nil,
 		}
 	end
 	local stats = {}
@@ -184,6 +203,7 @@ local function publish(player: Player, session: PlayerSession)
 		ride = if session.ride then session.ride.name else nil,
 		rolls = profile.rolls,
 		riding = session.riding,
+		awards = Awards.progress(profile),
 		mayBuyRolls = session.rollPolicy == "allowed",
 		notebook = if session.sentNotebook ~= profile.notebook then profile.notebook else nil,
 	})
@@ -631,6 +651,8 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	return true
 end
 
+local PLACE_TALLIES = { tree = "pickedTree", high = "pickedHigh", cave = "pickedCave" }
+
 function actions.pull(player, session, seconds)
 	local held = pulls[player]
 	if not held then
@@ -645,12 +667,20 @@ function actions.pull(player, session, seconds)
 	end
 	nextMushroomId += 1
 	session.basket[nextMushroomId] = mushroom
-	session.profile = Profile.learnStep(Profile.pick(session.profile, mushroom), "picked")
+	local profile = Profile.tally(Profile.pick(session.profile, mushroom), "picked")
+	local placeTally = PLACE_TALLIES[held.grip.place]
+	if placeTally then
+		profile = Profile.tally(profile, placeTally)
+	end
+	session.profile = Profile.learnStep(profile, "picked")
 	local name = Kinds[mushroom.kind].name
 	local believable = Pull.isBelievable(seconds, os.clock() - held.startedAt)
 	if not believable or not Pull.isCareful(held.pull, seconds) then
 		say(player, `You tore the {name} out. No clue this time.`, "plain", "pull")
-	elseif mushroom.day ~= Field.today() then
+		return
+	end
+	session.profile = Profile.tally(session.profile, "careful")
+	if mushroom.day ~= Field.today() then
 		say(player, `Careful pull! You got the {name}.`, "good", "pull")
 	else
 		Body.pose(player, "cheer")
@@ -810,7 +840,11 @@ Field.setUp(onGrown, onGrabbed, onChanged)
 Portals.setUp(function()
 	Remotes.Notice:FireAllClients({ kind = "portal" })
 end, function(player)
-	return playing(player) ~= nil
+	local session = playing(player)
+	if session then
+		session.profile = Profile.tally(session.profile, "portals")
+	end
+	return session ~= nil
 end, function(player)
 	local session = playing(player)
 	if session then

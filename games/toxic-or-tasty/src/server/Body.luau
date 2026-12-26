@@ -1,5 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Awards = require(ReplicatedStorage.Shared.Awards)
 local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rides = require(ReplicatedStorage.Shared.Rides)
@@ -63,7 +64,12 @@ function Body.update(player: Player, profile: Profile.Profile, boost: Profile.Bo
 	local label = if tag then tag:FindFirstChild("Label") :: TextLabel else addTag(head)
 	local title = if profile.role == "none" then "" else `{TITLES[profile.role]} {Profile.roleLevel(profile)}`
 	local poisoned = profile.health.status == "poisoned"
-	label.Text = if poisoned then `{title}\nPoisoned` else title
+	local done = 0
+	for _ in profile.awards do
+		done += 1
+	end
+	local rank = Awards.RANKS[Awards.rank(done)].name
+	label.Text = `{title}\n{if poisoned then "Poisoned" else rank}`
 	label.TextColor3 = if poisoned then Color3.fromRGB(164, 222, 92) else Color3.fromRGB(248, 236, 208)
 end
 

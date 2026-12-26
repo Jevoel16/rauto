@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Chests = require(ReplicatedStorage.Shared.Chests)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
+local Finder = require(ReplicatedStorage.Shared.Finder)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local Passes = require(ReplicatedStorage.Shared.Passes)
@@ -20,7 +21,9 @@ local Signs = require(ReplicatedStorage.Shared.Signs)
 local Stations = require(ReplicatedStorage.Shared.Stations)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 
+local AwardsPage = require(script.Parent.AwardsPage)
 local Chest = require(script.Parent.Chest)
+local FindBar = require(script.Parent.FindBar)
 local Pictures = require(script.Parent.Pictures)
 local Ui = require(script.Parent.Ui)
 
@@ -48,6 +51,20 @@ local TITLES = {
 	wheel = "Ride Wheel",
 	choose = "Choose your role",
 	stats = "Your stats",
+	awards = "Achievements",
+}
+local TOP = 46
+local RARITY_FILTERS = { Finder.ALL }
+for _, rarity in Rarities do
+	table.insert(RARITY_FILTERS, rarity.name)
+end
+-- The pages with a search box, and what each can be filtered by.
+local FILTERS: { [string]: { string } } = {
+	basket = RARITY_FILTERS,
+	notebook = RARITY_FILTERS,
+	potions = { Finder.ALL, "Speed", "Jump", "Nose", "Yours", "Others'" },
+	rides = { Finder.ALL, "Brooms", "Boars" },
+	awards = { Finder.ALL, "To do", "Done" },
 }
 
 export type Page =
@@ -62,6 +79,7 @@ export type Page =
 	| "wheel"
 	| "choose"
 	| "stats"
+	| "awards"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
 local Panel = {}
@@ -92,6 +110,12 @@ local function effects(number: number, entry: any): string
 	return `Eat: {eat}   Brew: {brew}`
 end
 
+-- Only what the player knows can be searched, so a search never gives an effect away.
+local function kindEntry(number: number, entry: any): Finder.Entry
+	local rarity = Rarities[Kinds[number].rarity].name
+	return { words = { Kinds[number].name, rarity, effects(number, entry) }, tags = { rarity } }
+end
+
 local function row(order: number, parent: Instance?): Frame
 	local new = Ui.make("Frame", parent or content, {
 		LayoutOrder = order,
@@ -117,6 +141,29 @@ local function strip(parent: Frame, order: number): Frame
 	local layout = Ui.list(new, 6, true)
 	layout.Wraps = true
 	return new
+end
+
+-- A picture on the left, and a column for the words and buttons next to it.
+local function pictureLine(card: Frame, width: number, height: number): (Frame, Frame)
+	local line = Ui.make("Frame", card, {
+		LayoutOrder = 1,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	})
+	local holder = Ui.make("Frame", line, { Size = UDim2.fromOffset(width, height), BackgroundTransparency = 1 })
+	local column = Ui.make("Frame", line, {
+		Position = UDim2.fromOffset(width + 12, 0),
+		Size = UDim2.new(1, -width - 12, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	})
+	Ui.list(column, 5)
+	return holder, column
+end
+
+local function sayNothingFound()
+	Ui.text(content, "Nothing here matches that search.", { LayoutOrder = 1, TextColor3 = Ui.MUTED })
 end
 
 local clues: { [string]: boolean } = {}
@@ -171,8 +218,13 @@ local function drawBasket(state: any)
 	local canBrew, canSell = Stations.isNear(player, "Cauldron"), Stations.isNear(player, "Merchant")
 	-- Smaller on a phone, so the signs and the buttons fit without scrolling.
 	local picture = if isSmall then 48 else 84
+	local shown = 0
 	for order, mushroom in state.basket do
 		local kind, entry = Kinds[mushroom.kind], state.notebook[tostring(mushroom.kind)]
+		if not Finder.keeps(FindBar.find(), kindEntry(mushroom.kind, entry)) then
+			continue
+		end
+		shown += 1
 		local card = row(order)
 		local head = Ui.make("Frame", card, {
 			LayoutOrder = 1,
@@ -214,6 +266,9 @@ local function drawBasket(state: any)
 			button.LayoutOrder = index
 		end
 	end
+	if shown == 0 and #state.basket > 0 then
+		sayNothingFound()
+	end
 end
 
 local function nearestFriend(): Player?
@@ -230,17 +285,52 @@ local function nearestFriend(): Player?
 	return nearest
 end
 
+local function recipeOf(potion: any): string?
+	local kind = potion.kind and Kinds[potion.kind]
+	return if kind then `Poisonous {kind.name} ({Rarities[kind.rarity].name})` else nil
+end
+
+local function potionEntry(potion: any): Finder.Entry
+	local stat = string.upper(string.sub(potion.stat, 1, 1)) .. string.sub(potion.stat, 2)
+	local maker = if potion.own then "Yours" else "Others'"
+	local origin = if potion.fromMarket then "market" else maker
+	return { words = { stat, origin, recipeOf(potion) or "" }, tags = { stat, maker } }
+end
+
 local function addPotion(order: number, potion: any): Frame
 	local card = row(order)
+	local holder, column = pictureLine(card, 84, 96)
+	Pictures.item(holder, `{potion.stat}Potion`, 96)
 	local time = `{potion.seconds // 60}:{string.format("%02d", potion.seconds % 60)}`
-	Ui.text(card, `+{potion.strength} {potion.stat} for {time}`, { LayoutOrder = 1, TextSize = 18 })
+	Ui.text(column, `+{potion.strength} {potion.stat} for {time}`, { LayoutOrder = 1, TextSize = 18 })
 	local note, color = "Brewed by someone else. Weakens poison.", Ui.TOXIC
 	if potion.fromMarket then
 		note, color = "From the market. It can't cure poison or be passed on.", Ui.MUTED
 	elseif potion.own then
 		note, color = "You brewed this. It can't cure your poison.", Ui.MUTED
 	end
-	Ui.text(card, note, { LayoutOrder = 2, TextColor3 = color })
+	Ui.text(column, note, { LayoutOrder = 2, TextColor3 = color })
+	local recipe = recipeOf(potion)
+	if recipe then
+		local line = Ui.make("Frame", column, {
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundTransparency = 1,
+		})
+		Pictures.mushroom(line, potion.kind, MushroomModel.PORTRAIT_LOOKS, 44).Size = UDim2.fromOffset(52, 44)
+		Ui.text(line, `Recipe: {recipe}`, {
+			AutomaticSize = Enum.AutomaticSize.None,
+			Position = UDim2.fromOffset(60, 0),
+			Size = UDim2.new(1, -60, 1, 0),
+			TextSize = 15,
+		})
+	elseif potion.own then
+		Ui.text(column, "Brewed before recipes were written down.", {
+			LayoutOrder = 3,
+			TextSize = 14,
+			TextColor3 = Ui.MUTED,
+		})
+	end
 	return card
 end
 
@@ -279,7 +369,12 @@ local function drawPotions(state: any, friend: Player?)
 			else "Set a price and other players can press E on you to buy.",
 		{ TextColor3 = Ui.MUTED }
 	)
+	local shown = 0
 	for index, potion in state.potions do
+		if not Finder.keeps(FindBar.find(), potionEntry(potion)) then
+			continue
+		end
+		shown += 1
 		local card = addPotion(index, potion)
 		local isAsking = state.boost ~= nil and replacing == potion.id
 		if isAsking then
@@ -306,6 +401,9 @@ local function drawPotions(state: any, friend: Player?)
 		if not potion.fromMarket then
 			addPricing(card, potion)
 		end
+	end
+	if shown == 0 and #state.potions > 0 then
+		sayNothingFound()
 	end
 end
 
@@ -354,9 +452,13 @@ local function drawSigns(state: any, results: { Result })
 end
 
 local function drawNotebook(state: any)
-	local found = {}
-	for key in state.notebook do
-		table.insert(found, tonumber(key) :: number)
+	local found, total = {}, 0
+	for key, entry in state.notebook do
+		local number = tonumber(key) :: number
+		total += 1
+		if Finder.keeps(FindBar.find(), kindEntry(number, entry)) then
+			table.insert(found, number)
+		end
 	end
 	table.sort(found, function(a, b)
 		if Kinds[a].rarity ~= Kinds[b].rarity then
@@ -368,9 +470,12 @@ local function drawNotebook(state: any)
 	sheet = math.clamp(sheet, 1, sheets)
 	Ui.text(
 		content,
-		`Found {#found} of {#Kinds}. Eat a good one to learn what eating does. Brew a poisonous one to learn its potion.`,
+		`Found {total} of {#Kinds}. Eat a good one to learn what eating does. Brew a poisonous one to learn its potion.`,
 		{ TextColor3 = Ui.MUTED }
 	)
+	if #found == 0 and total > 0 then
+		sayNothingFound()
+	end
 	local grid = Ui.make("Frame", content, {
 		LayoutOrder = 1,
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -456,22 +561,9 @@ local function countSpins(state: any): number
 	return state.rolls.free + (if state.mayBuyRolls then state.rolls.paid else 0)
 end
 
--- The picture on the left, and the name, stats and button next to it.
 local function addRide(card: Frame, ride: Rides.Ride, isRiding: boolean)
-	local line = Ui.make("Frame", card, {
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-	})
-	local holder = Ui.make("Frame", line, { Size = UDim2.fromOffset(122, 100), BackgroundTransparency = 1 })
+	local holder, column = pictureLine(card, 122, 100)
 	Pictures.ride(holder, ride, true, 100)
-	local column = Ui.make("Frame", line, {
-		Position = UDim2.fromOffset(134, 0),
-		Size = UDim2.new(1, -134, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-	})
-	Ui.list(column, 5)
 	Ui.text(column, ride.name, { LayoutOrder = 1, TextSize = 18 })
 	Ui.text(column, `{Rarities[ride.rarity].name}, {Chests[ride.chest].name} Chest`, {
 		LayoutOrder = 2,
@@ -487,8 +579,21 @@ local function addRide(card: Frame, ride: Rides.Ride, isRiding: boolean)
 end
 
 local function drawRides(state: any)
+	local shown = 0
 	for order, name in state.rides do
-		addRide(row(order + 1), Rides.find(name) :: Rides.Ride, state.ride == name)
+		local ride = Rides.find(name) :: Rides.Ride
+		local words = { name, ride.kind, Rarities[ride.rarity].name, Chests[ride.chest].name }
+		local tag = if ride.kind == "broom" then "Brooms" else "Boars"
+		if Finder.keeps(FindBar.find(), { words = words, tags = { tag } }) then
+			shown += 1
+			addRide(row(order + 1), ride, state.ride == name)
+		end
+	end
+	if Finder.isOn(FindBar.find()) then
+		if shown == 0 then
+			sayNothingFound()
+		end
+		return
 	end
 
 	local wheel = row(1)
@@ -704,44 +809,47 @@ local function drawShop(state: any)
 	for order, itemId in ITEMS do
 		local item, level = Equipment[itemId], state.levels[itemId]
 		local nextLevel = item.levels[level + 1]
-		local card = row(order)
-		Ui.text(card, `{item.name}, level {level}`, { LayoutOrder = 1, TextSize = 18 })
-		Ui.text(card, ABOUT[itemId], { LayoutOrder = 2, TextColor3 = Ui.MUTED })
+		local holder, column = pictureLine(row(order), 104, 104)
+		Pictures.item(holder, itemId, 104)
+		Ui.text(column, `{item.name}, level {level}`, { LayoutOrder = 1, TextSize = 18 })
+		Ui.text(column, ABOUT[itemId], { LayoutOrder = 2, TextColor3 = Ui.MUTED })
 		if nextLevel then
 			local canPay = state.coins >= nextLevel.price
 			local text = `Upgrade for {nextLevel.price} coins`
-			local button = Ui.button(card, text, if canPay then Ui.AMBER else Ui.MUTED, function()
+			local button = Ui.button(column, text, if canPay then Ui.AMBER else Ui.MUTED, function()
 				Act:FireServer("buy", itemId)
 			end)
 			button.LayoutOrder = 3
 		else
-			Ui.text(card, "Fully upgraded", { LayoutOrder = 3 })
+			Ui.text(column, "Fully upgraded", { LayoutOrder = 3 })
 		end
 	end
 	for order, name in { "speedPotion", "jumpPotion", "nosePotion" } do
 		if isSold(name) then
-			local card = row(#ITEMS + 1 + order)
+			local holder, column = pictureLine(row(#ITEMS + 1 + order), 104, 104)
+			Pictures.item(holder, name, 104)
 			local minutes = Profile.MARKET_SECONDS // 60
-			Ui.text(card, `Market potion: +{Profile.MARKET_STRENGTH} {Products[name].stat} for {minutes}:00`, {
+			Ui.text(column, `Market potion: +{Profile.MARKET_STRENGTH} {Products[name].stat} for {minutes}:00`, {
 				LayoutOrder = 1,
 				TextSize = 18,
 			})
-			Ui.text(card, "Ready to drink. It can't cure poison: only another player's potion can.", {
+			Ui.text(column, "Ready to drink. It can't cure poison: only another player's potion can.", {
 				LayoutOrder = 2,
 				TextColor3 = Ui.MUTED,
 			})
-			addPurchase(card, 3, name)
+			addPurchase(column, 3, name)
 		end
 	end
 	if Passes.bigBasket ~= 0 and not state.hasBigBasket then
-		local card = row(#ITEMS + 1)
-		Ui.text(card, "Big Basket pass", { LayoutOrder = 1, TextSize = 18 })
+		local holder, column = pictureLine(row(#ITEMS + 1), 104, 104)
+		Pictures.item(holder, "basket", 104)
+		Ui.text(column, "Big Basket pass", { LayoutOrder = 1, TextSize = 18 })
 		Ui.text(
-			card,
+			column,
 			`{Passes.bigBasketSlots} more basket slots, for good.`,
 			{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
 		)
-		local button = Ui.button(card, "See price in Robux", Ui.AMBER, function()
+		local button = Ui.button(column, "See price in Robux", Ui.AMBER, function()
 			MarketplaceService:PromptGamePassPurchase(player, Passes.bigBasket)
 		end)
 		button.LayoutOrder = 3
@@ -780,8 +888,8 @@ function Panel.setUp(gui: ScreenGui)
 	closeButton.Position = UDim2.fromScale(1, 0)
 	content = Ui.make("ScrollingFrame", frame, {
 		Name = "Content",
-		Position = UDim2.fromOffset(0, 46),
-		Size = UDim2.new(1, 0, 1, -46),
+		Position = UDim2.fromOffset(0, TOP),
+		Size = UDim2.new(1, 0, 1, -TOP),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 5,
@@ -791,6 +899,11 @@ function Panel.setUp(gui: ScreenGui)
 	})
 	Ui.list(content, 8)
 	Ui.make("UIPadding", content, { PaddingRight = UDim.new(0, 10) })
+	FindBar.setUp(frame, TOP, function()
+		sheet = 1
+		content.CanvasPosition = Vector2.zero
+		Panel.draw(latest, latestResults)
+	end)
 end
 
 -- A phone needs nearly the whole screen for a page.
@@ -831,10 +944,22 @@ local function contents(state: any, friend: Player?): any
 		return { state.coins, state.stats, state.role, state.roleLevel, state.canSwitch, switchWait(state) }
 	elseif page == "wheel" then
 		return { state.rolls, state.mayBuyRolls, state.rides, openChest }
+	elseif page == "awards" then
+		return { state.awards }
 	elseif page == "rides" then
 		return { state.rides, state.rolls, state.ride or "", state.mayBuyRolls }
 	end
 	return { state.levels, state.coins, state.hasBigBasket }
+end
+
+-- An empty basket has nothing to search.
+local function hasSearch(state: any): boolean
+	if page == "basket" or page == "potions" or page == "rides" then
+		return #state[page] > 0
+	elseif page == "notebook" then
+		return next(state.notebook) ~= nil
+	end
+	return FILTERS[page] ~= nil
 end
 
 function Panel.draw(state: any, results: { Result })
@@ -853,8 +978,13 @@ function Panel.draw(state: any, results: { Result })
 		drawn = ""
 		return
 	end
+	local isSearchable = hasSearch(state)
+	FindBar.show(isSearchable)
+	local top = TOP + (if isSearchable then FindBar.HEIGHT + 10 else 0)
+	content.Position = UDim2.fromOffset(0, top)
+	content.Size = UDim2.new(1, 0, 1, -top)
 	local friend = nearestFriend()
-	local now = page .. tostring(isSmall) .. HttpService:JSONEncode(contents(state, friend))
+	local now = page .. tostring(isSmall) .. HttpService:JSONEncode({ contents(state, friend), FindBar.find() })
 	if now == drawn then
 		return
 	end
@@ -877,6 +1007,10 @@ function Panel.draw(state: any, results: { Result })
 		drawSigns(state, results)
 	elseif page == "rides" then
 		drawRides(state)
+	elseif page == "awards" then
+		if AwardsPage.draw(row, state.awards, FindBar.find()) == 0 then
+			sayNothingFound()
+		end
 	elseif page == "wheel" then
 		drawWheel(state)
 	elseif page == "stats" then
@@ -895,6 +1029,10 @@ end
 function Panel.show(newPage: Page)
 	if newPage ~= "closed" and page ~= newPage then
 		Ui.pop(frame, 0.92)
+	end
+	if page ~= newPage then
+		FindBar.reset(FILTERS[newPage])
+		sheet = 1
 	end
 	page = newPage
 	openChest = 0

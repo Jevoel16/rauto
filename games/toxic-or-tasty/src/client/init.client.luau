@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Awards = require(ReplicatedStorage.Shared.Awards)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
@@ -92,7 +93,8 @@ end
 local toast = line("Toast", 1, 18)
 toast.Font = Ui.TITLE
 local message = line("Message", 2, 18)
-for _, label in { toast, message } do
+local award = line("Award", 3, 18)
+for _, label in { toast, message, award } do
 	label.BackgroundColor3 = Ui.WOOD
 	label.BackgroundTransparency = 0
 	label.TextStrokeTransparency = 1
@@ -100,7 +102,7 @@ for _, label in { toast, message } do
 	Ui.pad(label, 14, 8)
 	Ui.skin(label, "plank", 2)
 end
-local sense = line("Sense", 3, 16)
+local sense = line("Sense", 4, 16)
 
 Panel.setUp(gui)
 CaseStrip.setUp(gui)
@@ -237,6 +239,7 @@ local function draw()
 	Hotbar.label("basket", "Basket", `{#state.basket}/{state.basketSize}`)
 	Hotbar.label("potions", "Potions", if #state.potions > 0 then tostring(#state.potions) else "")
 	Hotbar.label("rides", if state.riding == "walking" then "Rides" else "Get off", "")
+	Hotbar.label("awards", "Awards", `{Awards.countDone(state.awards)}/{#Awards.LIST}`)
 	Panel.draw(state, results)
 	Guide.show(
 		if state.role == "none" then "done" else state.tutorial,
@@ -289,6 +292,14 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		if state then
 			draw()
 		end
+	elseif notice.kind == "award" then
+		Sounds.play("rare")
+		-- A returning player can get many at once, for what they did before achievements existed.
+		local many = #notice.names > 3
+		local what = if many
+			then `You earned {#notice.names} achievements`
+			else `Achievement: {table.concat(notice.names, ", ")}`
+		showFor(award, `{what}. +{notice.coins} coins`, Ui.AMBER, 7)
 	elseif notice.kind == "portal" then
 		Sounds.play("rare")
 		showFor(toast, "Something strange has opened, somewhere in the forest.", Ui.CREAM, 10)

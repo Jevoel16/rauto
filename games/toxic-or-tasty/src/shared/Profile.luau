@@ -21,6 +21,8 @@ export type Potion = {
 	price: number,
 	-- Bought with Robux. It can't be passed on, and it can't cure poison.
 	fromMarket: boolean,
+	-- The kind of mushroom it was brewed from. Older saves don't have it.
+	kind: number?,
 }
 export type Boost = { stat: Mushroom.Stat, strength: number, secondsLeft: number }
 -- Whether the player has seen what a kind does.
@@ -48,9 +50,34 @@ export type Profile = {
 	tutorial: Tutorial.Step,
 	-- The UTC day of the last quiz prize, from Quiz.day().
 	quizDay: number,
+	-- How often each thing happened, by its name in Profile.TALLIES.
+	tallies: { [string]: number },
+	-- The achievements already paid out, by their id.
+	awards: { [string]: boolean },
 }
 
 local Profile = {}
+
+-- Only counted for achievements. Saves use these names, so never rename one.
+Profile.TALLIES = {
+	"picked",
+	"careful",
+	"pickedTree",
+	"pickedHigh",
+	"pickedCave",
+	"eaten",
+	"poisoned",
+	"deaths",
+	"earned",
+	"brewed",
+	"soup",
+	"cured",
+	"given",
+	"potionsSold",
+	"portals",
+	"quizzes",
+	"quizWins",
+}
 
 Profile.MAX_POINTS = 100
 Profile.MAX_COINS = 1_000_000_000
@@ -87,6 +114,8 @@ function Profile.new(): Profile
 		receipts = {},
 		tutorial = "find",
 		quizDay = 0,
+		tallies = {},
+		awards = {},
 	}
 end
 
@@ -96,6 +125,13 @@ local function with(profile: Profile, changes: { [string]: any }): Profile
 		copy[key] = value
 	end
 	return copy
+end
+
+function Profile.tally(profile: Profile, name: string, by: number?): Profile
+	assert(table.find(Profile.TALLIES, name), "unknown tally")
+	local tallies = table.clone(profile.tallies)
+	tallies[name] = (tallies[name] or 0) + (by or 1)
+	return with(profile, { tallies = tallies })
 end
 
 -- Only the work of the player's own role counts toward its level.
@@ -192,9 +228,10 @@ end
 function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.Ride?): (Profile, Points?)
 	local rarity = Rarities[mushroom.rarity]
 	if Profile.wouldDie(profile, mushroom) then
-		return die(profile)
+		return die(Profile.tally(profile, "deaths"))
 	elseif mushroom.poisonous then
-		return with(profile, { health = Health.poison(profile.health, Profile.poisonFrom(profile, mushroom, ride)) })
+		local health = Health.poison(profile.health, Profile.poisonFrom(profile, mushroom, ride))
+		return with(Profile.tally(profile, "poisoned"), { health = health })
 	end
 	assert(profile.role ~= "none", "choose a role before eating")
 	local points = table.clone(profile.points)
@@ -202,7 +239,8 @@ function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.
 	points[profile.role] = mine
 	local stat = Kinds[mushroom.kind].eatStat
 	mine[stat] = math.min(mine[stat] + rarity.points, Profile.MAX_POINTS)
-	return learn(practise(with(profile, { points = points }), "forager"), mushroom.kind, "eaten")
+	local fed = with(Profile.tally(profile, "eaten"), { points = points })
+	return learn(practise(fed, "forager"), mushroom.kind, "eaten")
 end
 
 function Profile.priceOf(mushroom: Mushroom.Mushroom, ride: Rides.Ride?): number
@@ -213,8 +251,8 @@ function Profile.sell(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides
 	if mushroom.poisonous then
 		return profile
 	end
-	local coins = math.min(profile.coins + Profile.priceOf(mushroom, ride), Profile.MAX_COINS)
-	return with(profile, { coins = coins })
+	local price = Profile.priceOf(mushroom, ride)
+	return with(Profile.tally(profile, "earned", price), { coins = math.min(profile.coins + price, Profile.MAX_COINS) })
 end
 
 function Profile.canBrew(profile: Profile): boolean
@@ -224,9 +262,9 @@ end
 function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: number, id: string): Profile
 	assert(Profile.canBrew(profile), "no room for another potion")
 	if not mushroom.poisonous then
-		return profile
+		return Profile.tally(profile, "soup")
 	end
-	local brewed = practise(profile, "witch")
+	local brewed = practise(Profile.tally(profile, "brewed"), "witch")
 	local potions = table.clone(profile.potions)
 	table.insert(potions, {
 		id = id,
@@ -236,6 +274,7 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 		brewer = userId,
 		price = 0,
 		fromMarket = false,
+		kind = mushroom.kind,
 	})
 	return learn(with(brewed, { potions = potions }), mushroom.kind, "brewed")
 end
@@ -271,7 +310,9 @@ function Profile.drink(profile: Profile, id: string, userId: number): (Profile?,
 		health = Health.cure(health, potion.strength)
 	end
 	local boost = { stat = potion.stat, strength = potion.strength, secondsLeft = potion.seconds }
-	return with(profile, { potions = potions, health = health }), boost
+	local isCured = profile.health.status == "poisoned" and health.status == "healthy"
+	local after = if isCured then Profile.tally(profile, "cured") else profile
+	return with(after, { potions = potions, health = health }), boost
 end
 
 local function priced(potion: Potion, price: number): Potion
@@ -280,7 +321,7 @@ local function priced(potion: Potion, price: number): Potion
 	return copy
 end
 
-function Profile.give(from: Profile, to: Profile, id: string): (Profile?, Profile?)
+local function pass(from: Profile, to: Profile, id: string): (Profile?, Profile?)
 	local potion, index = Profile.findPotion(from, id)
 	if not potion or potion.fromMarket or not Profile.canBrew(to) then
 		return nil, nil
@@ -289,6 +330,11 @@ function Profile.give(from: Profile, to: Profile, id: string): (Profile?, Profil
 	table.remove(left, index)
 	table.insert(right, priced(potion, 0))
 	return with(from, { potions = left }), with(to, { potions = right })
+end
+
+function Profile.give(from: Profile, to: Profile, id: string): (Profile?, Profile?)
+	local left, right = pass(from, to, id)
+	return if left then Profile.tally(left, "given") else nil, right
 end
 
 function Profile.setPrice(profile: Profile, id: string, price: number): Profile?
@@ -307,11 +353,11 @@ function Profile.trade(seller: Profile, buyer: Profile, id: string, price: numbe
 	if not potion or potion.price == 0 or potion.price ~= price or buyer.coins < price then
 		return nil, nil
 	end
-	local left, right = Profile.give(seller, buyer, id)
+	local left, right = pass(seller, buyer, id)
 	if not left or not right then
 		return nil, nil
 	end
-	return with(left, { coins = math.min(left.coins + price, Profile.MAX_COINS) }),
+	return with(Profile.tally(left, "potionsSold"), { coins = math.min(left.coins + price, Profile.MAX_COINS) }),
 		with(right, { coins = right.coins - price })
 end
 
@@ -353,7 +399,9 @@ function Profile.claimQuiz(profile: Profile, prize: Quiz.Prize, now: number): Pr
 	if profile.quizDay >= today then
 		return nil
 	end
-	return with(profile, {
+	local played = Profile.tally(profile, "quizzes")
+	-- Only the winner's prize has a spin.
+	return with(if prize.rolls > 0 then Profile.tally(played, "quizWins") else played, {
 		coins = math.min(profile.coins + prize.coins, Profile.MAX_COINS),
 		rolls = { free = profile.rolls.free + prize.rolls, paid = profile.rolls.paid },
 		quizDay = today,
@@ -487,6 +535,7 @@ function Profile.read(raw: any): Profile
 			brewer = assert(tonumber(potion.brewer), "save has a bad brewer"),
 			price = number(potion.price, Profile.MAX_PRICE),
 			fromMarket = potion.fromMarket == true,
+			kind = if Kinds[potion.kind] then potion.kind else nil,
 		})
 	end
 	if raw.health.status == "poisoned" then
@@ -516,6 +565,14 @@ function Profile.read(raw: any): Profile
 	profile.tutorial = raw.tutorial
 	-- Saves from before the quiz don't have it.
 	profile.quizDay = number(raw.quizDay or 0, math.huge)
+	-- Saves from before the achievements don't have these, but do know how much was eaten and brewed.
+	local tallies = raw.tallies or { eaten = raw.counts.forager, brewed = raw.counts.witch }
+	for _, name in Profile.TALLIES do
+		profile.tallies[name] = number(tallies[name] or 0, math.huge)
+	end
+	for id in raw.awards or {} do
+		profile.awards[id] = true
+	end
 	for _, receipt in raw.receipts do
 		assert(type(receipt) == "string", "save has a bad receipt")
 		table.insert(profile.receipts, receipt)

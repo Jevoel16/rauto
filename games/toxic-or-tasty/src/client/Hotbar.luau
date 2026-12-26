@@ -3,10 +3,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
-local ItemParts = require(ReplicatedStorage.Shared.ItemParts)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Meshes = require(ReplicatedStorage.Shared.Meshes)
 
+local Pictures = require(script.Parent.Pictures)
 local Ui = require(script.Parent.Ui)
 
 local KEYS = {
@@ -17,8 +17,9 @@ local KEYS = {
 	Enum.KeyCode.Five,
 	Enum.KeyCode.Six,
 	Enum.KeyCode.Seven,
+	Enum.KeyCode.Eight,
 }
-local SLOT = Vector2.new(60, 64)
+local SLOT = Vector2.new(57, 64)
 
 local Hotbar = {}
 
@@ -47,15 +48,7 @@ local function addPicture(parent: Instance, id: string)
 		LightColor = Color3.fromRGB(255, 246, 226),
 		LightDirection = Vector3.new(-0.6, -1, -1),
 	})
-	local model = ItemParts.build(id)
-	model.Parent = view
-	local place, size = model:GetBoundingBox()
-	local middle = place.Position
-	local away = math.max(size.X, size.Y) * 2.25
-	view.CurrentCamera = Ui.make("Camera", view, {
-		FieldOfView = 30,
-		CFrame = CFrame.lookAt(middle + Vector3.new(0.35, 0.35, 1).Unit * away, middle),
-	})
+	Pictures.fill(view, id)
 end
 
 function Hotbar.setUp(gui: ScreenGui, onChoose: (string) -> ())
@@ -63,11 +56,11 @@ function Hotbar.setUp(gui: ScreenGui, onChoose: (string) -> ())
 		Name = "Hotbar",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
-		Size = UDim2.fromOffset(#Items * (SLOT.X + 5) - 5, SLOT.Y),
+		Size = UDim2.fromOffset(#Items * (SLOT.X + 4) - 4, SLOT.Y),
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 	})
-	Ui.list(bar, 5, true)
+	Ui.list(bar, 4, true)
 	local keys = Ui.make("InputContext", gui, { Name = "HotbarInput", Priority = 1_000 })
 	for index, item in Items do
 		local button = Ui.make("TextButton", bar, {

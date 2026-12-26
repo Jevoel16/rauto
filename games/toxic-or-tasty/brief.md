@@ -3,6 +3,7 @@
 - **Pitch:** A rare mushroom just grew. Everyone runs. Then someone has to decide if it's safe to eat.
 - **Players do this over and over:** hear the announcement, find the mushroom, read its signs, then eat it, sell it or brew it.
 - **Reason to come back:** permanent stats, role levels, better equipment and potions other players want.
+- **The goal:** become Keeper of the Forest, the last rank, by finishing every achievement.
 - **First five minutes:** find a common mushroom near the camp, learn one warning sign, make the first choice, and buy a bigger basket.
 - **For sale:** the Big Basket pass (5 more slots for good, suggested 99 Robux), three market potions (+30 to one stat for 5 minutes, suggested 15 Robux each) and ride wheel spins (suggested 39 Robux each).
 - **Leave out for now:** pets, weather, more maps, more passes.
@@ -48,6 +49,13 @@ The server never sends "poisonous" to a player's device, because a cheater could
 - The notebook adds a kind when you pick it. Eating a good one shows its eating stat, brewing a poisonous one shows its potion, so you need both to see both.
 - Basket and notebook pictures are small 3D views of the real model, so nothing has to be uploaded.
 
+## Achievements
+
+- 41 of them, listed in `src/shared/Awards.luau` with what they need and the coins they pay once. They cover picking, eating, brewing, trading, rides, portals and the quiz.
+- Six ranks, from Newcomer to Keeper of the Forest, depend on how many are finished. The rank shows under the role above the player's head.
+- Progress is worked out from the save where it can be, so old saves get what they already earned. The rest is counted from now on in `tallies`.
+- Every one can be reached without Robux.
+
 ## Stats
 
 Speed, jump and nose (how far away you can sense a mushroom). Each goes from 0 to 100.
@@ -71,11 +79,11 @@ Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Pois
 
 ## Controls and items
 
-Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at the bottom. Choosing one puts it in the hand, where others can see it, and opens its page. Closing the page puts it away.
+Basket, Potions, Notebook, Signs, Rides, Quiz, Stats and Awards are items in a bar at the bottom. Choosing one puts it in the hand, where others can see it, and opens its page. Closing the page puts it away.
 
 | Action            | Keyboard                        | Phone                  | Controller            |
 | ----------------- | ------------------------------- | ---------------------- | --------------------- |
-| Choose an item    | 1 to 7, or click it             | Tap it                 | not yet               |
+| Choose an item    | 1 to 8, or click it             | Tap it                 | not yet               |
 | Open the full map | M, or click the small map        | Tap the small map      | not yet               |
 | Open your stats   | E, when nothing nearby needs it | Tap Stats              | Y                     |
 | Pick, spin, buy   | E                               | Tap the prompt         | X                     |
@@ -83,6 +91,8 @@ Basket, Potions, Notebook, Signs, Rides, Quiz and Stats are items in a bar at th
 | Broom up and down | Space and Left Shift            | Up and Down buttons    | A and B               |
 
 - Coins, speed, jump, nose and the role are in Stats. Only poison, potion time and the time left in a portal show on their own.
+- The camera zooms out to 40 studs at most (`CameraMaxZoomDistance` in `default.project.json`).
+- Basket, Potions, Notebook, Rides and Awards have a search box and filters (`src/client/FindBar.luau`). Search looks at names, rarities and stats. An effect that isn't known yet can't be searched, so it gives nothing away.
 - A broom stops a little above the ground, hills included. The rider holds the front end of the handle while it moves.
 - Roblox's mouse lock also uses Left Shift, so it is turned off in `default.project.json`.
 - `src/client/Riders.luau` moves a ride and its rider with the same numbers, so they can't drift apart.
@@ -168,6 +178,7 @@ Four giant mushrooms, each taller than the last, with a course of smaller caps b
 - Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one.
 - **A second poisonous mushroom while poisoned kills you.** You wake up healthy in the middle of camp, which also ends a portal trip, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Only the active role loses. Good mushrooms raise the stats again.
 - The basket warns about it in red. In the tutorial it can't happen: the worse of the two poisons stays instead.
+- The brewer sees which mushroom a potion came from. Nobody else does, so a recipe is theirs to share. Potions from before this have no recipe.
 - A potion raises one stat for 3 minutes, or longer when a witch brewed it. Anyone can drink it.
 - Only one potion runs at a time. Drinking another ends it early, so the button asks for a second press first.
 - A potion also weakens poison, **only when another player brewed it**.

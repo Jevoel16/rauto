@@ -1,5 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ItemParts = require(ReplicatedStorage.Shared.ItemParts)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local RideParts = require(ReplicatedStorage.Shared.RideParts)
 local Rides = require(ReplicatedStorage.Shared.Rides)
@@ -43,6 +44,26 @@ function Pictures.mushroom(parent: Instance, number: number, looks: Signs.Looks,
 	local model = MushroomModel.build(number, looks, Vector3.zero)
 	model:ScaleTo(1)
 	model.Parent = view
+	return view
+end
+
+-- Puts an item from ItemParts in a view. The camera steps back until all of it fits.
+function Pictures.fill(view: ViewportFrame, id: string)
+	local model = ItemParts.build(id)
+	model.Parent = view
+	local place, size = model:GetBoundingBox()
+	-- The size follows the axes of the first part, which can be turned, so any of them can be the longest.
+	local away = math.max(size.X, size.Y, size.Z) * 2.25
+	view.CurrentCamera = Ui.make("Camera", view, {
+		FieldOfView = 30,
+		CFrame = CFrame.lookAt(place.Position + Vector3.new(0.35, 0.35, 1).Unit * away, place.Position),
+	})
+end
+
+function Pictures.item(parent: Instance, id: string, height: number): ViewportFrame
+	local view = addView(parent, height, Ui.MOSS, Vector3.zAxis, Vector3.zero)
+	view.LightDirection = Vector3.new(-0.6, -1, -1)
+	Pictures.fill(view, id)
 	return view
 end
 

@@ -70,7 +70,12 @@ local function release(entry: Growing)
 end
 
 -- What a pull can do with the mushroom it holds on to.
-export type Grip = { mushroom: Mushroom.Mushroom, pick: () -> boolean, release: () -> () }
+export type Grip = { mushroom: Mushroom.Mushroom, place: string, pick: () -> boolean, release: () -> () }
+
+-- Set in the map: "tree", "high", "cave" or nothing for open ground.
+local function placeOf(spot: BasePart): string
+	return spot:GetAttribute("Place") or "ground"
+end
 
 local function grab(player: Player, entry: Growing)
 	-- A cheater can trigger a prompt from anywhere.
@@ -79,6 +84,7 @@ local function grab(player: Player, entry: Growing)
 	end
 	local grip: Grip = {
 		mushroom = entry.mushroom,
+		place = placeOf(entry.spot),
 		pick = function()
 			if not isNear(player, entry) then
 				release(entry)
@@ -146,8 +152,7 @@ local function grow()
 	local spot, zone = freeSpot()
 	if spot then
 		growAtSpot(spot)
-		-- Set in the map: "tree", "cave" or nothing for open ground.
-		onGrown(growing[spot].mushroom.rarity, zone, spot:GetAttribute("Place") or "ground")
+		onGrown(growing[spot].mushroom.rarity, zone, placeOf(spot))
 	end
 end
 

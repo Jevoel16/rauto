@@ -7,7 +7,15 @@ local LEATHER = Color3.fromRGB(134, 78, 50)
 local STRAW = Color3.fromRGB(222, 188, 116)
 local RED = Color3.fromRGB(214, 82, 70)
 local GOLD = Color3.fromRGB(248, 200, 84)
+local GLASS = Color3.fromRGB(186, 224, 232)
 local GREEN = Color3.fromRGB(132, 206, 116)
+
+-- So a bottle shows which stat it raises. The label next to it always says it too.
+local POTIONS = {
+	speed = Color3.fromRGB(240, 142, 74),
+	jump = Color3.fromRGB(112, 176, 236),
+	nose = Color3.fromRGB(190, 132, 222),
+}
 
 type Add = (design: string, at: CFrame, scale: Vector3, color: Color3) -> BasePart
 
@@ -30,10 +38,20 @@ function shapes.basket(add)
 	add("ring", CFrame.new(0, -0.68, 0) * turn(90, 0, 0), Vector3.new(1.35, 1.1, 1.35), WICKER)
 end
 
-function shapes.potions(add)
-	add("bottle", CFrame.new(0, 0.1, 0), Vector3.new(1, 1.35, 1), GREEN)
+local function bottle(add: Add, color: Color3)
+	add("bottle", CFrame.new(0, 0.1, 0), Vector3.new(1, 1.35, 1), color)
 	add("rod", CFrame.new(0, 0.82, 0), Vector3.new(0.3, 0.3, 0.3), WOOD)
 	add("ring", CFrame.new(0, 0.5, 0), Vector3.new(0.5, 0.7, 0.5), GOLD)
+end
+
+function shapes.potions(add)
+	bottle(add, GREEN)
+end
+
+for stat, color in POTIONS do
+	shapes[`{stat}Potion`] = function(add)
+		bottle(add, color)
+	end
 end
 
 function shapes.notebook(add)
@@ -74,6 +92,31 @@ function shapes.stats(add)
 	add("ring", CFrame.new(0, 0.28, 0), Vector3.new(0.62, 1, 0.56), GOLD)
 	add("rod", CFrame.new(0, -0.25, 0.55) * turn(90, 0, 0), Vector3.new(0.62, 0.12, 0.62), GOLD)
 	add("star", CFrame.new(0, -0.25, 0.62), Vector3.new(0.4, 0.4, 0.4), CREAM)
+end
+
+-- A cup on a foot, with a star.
+function shapes.awards(add)
+	add("basketBowl", CFrame.new(0, 0.2, 0), Vector3.new(1.3, 1.3, 1.3), GOLD)
+	add("rod", CFrame.new(0, -0.35, 0), Vector3.new(0.24, 0.6, 0.24), GOLD)
+	add("rod", CFrame.new(0, -0.7, 0), Vector3.new(0.85, 0.22, 0.85), WOOD)
+	for _, side in { -1, 1 } do
+		add("ring", CFrame.new(0.72 * side, 0.32, 0) * turn(90, 0, 0), Vector3.new(0.6, 0.6, 0.6), GOLD)
+	end
+	add("star", CFrame.new(0, 0.3, 0.66), Vector3.new(0.6, 0.6, 0.6), CREAM)
+end
+
+-- The rest are only sold in the shop, never carried.
+function shapes.boots(add)
+	for _, side in { -1, 1 } do
+		add("boot", CFrame.new(0.48 * side, -0.7, 0.1 * side) * turn(0, 28, 0), Vector3.one, LEATHER)
+	end
+end
+
+function shapes.lens(add)
+	local tilt = turn(0, 0, -35)
+	add("ball", tilt * CFrame.new(0, 0.45, 0), Vector3.new(1.25, 1.25, 0.14), GLASS)
+	add("ring", tilt * CFrame.new(0, 0.45, 0) * turn(90, 0, 0), Vector3.new(1.45, 1.6, 1.45), GOLD)
+	add("rod", tilt * CFrame.new(0, -0.8, 0), Vector3.new(0.26, 1.15, 0.26), WOOD)
 end
 
 local ItemParts = {}
