@@ -36,7 +36,7 @@ The mushroom is used up either way, so no action is a free test. Eating works an
 
 ## The garden
 
-- Every player gets one of 8 gardens around camp, with 4 beds. **Set the server size to 8.** A ninth player can still play, but has no garden.
+- Every player gets one of 8 gardens around camp, with 4 beds. The server size is 8 in `default.project.json`. A ninth player can still play, but has no garden.
 - A planted mushroom sprouts, then wakes up. A good one is a Capling that hops, looks at you and earns coins. A poisonous one is a Stinker. Nothing about a sprout tells which it will be.
 - Coins wait in the basket at the front. Stepping on it collects them. It stops filling after 15 minutes of income.
 - Sprouts keep growing while the player is away. Coins don't.
@@ -89,6 +89,12 @@ Each item shows what it does now and what the next level gives. Prices are in `s
 
 - Numbers are in `src/shared/Garden.luau` and `Rarities.luau`, places in `Plot.luau`, and the look in `src/server/Gardens.luau`.
 - To try upgrades in Studio, run this in the client's command bar while playing: `game.ReplicatedStorage.Remotes.Act:FireServer("testCoins")`. It also sets every stat to 50.
+
+## The basket
+
+- Carried mushrooms are saved with the player and come back in any server. They keep their signs and stay good or poisonous.
+- Leaving in the middle of a brew gives the mushroom back.
+- Every server has its own warnings, so a mushroom from before teaches nothing about today's. A lens still marks its signs.
 
 ## Telling them apart
 
@@ -375,11 +381,13 @@ A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open gr
 - [x] No more roles: gates to far zones, a cauldron at home, spins for passing the quiz and a secret mushroom
 - [x] Fights to take grown mushrooms out, and potions with fight stats
 - [x] Playtest every system alone (2026-12-26), and give every asset the storybook look
-- [ ] Save the basket: leaving the game still loses every mushroom in it, also the secret one
+- [x] Save the basket
+- [x] Heather on Heather Moor
 - [ ] Watch real players fight, and adjust `Fight.luau`
 - [ ] Answer the maturity questions again: fights are mild cartoon violence
 - [ ] Watch how long the first gate takes real players, and adjust `Zones.luau`
-- [ ] Set the server size to 8, one garden for each player
+- [x] Set the server size to 8 in the project
+- [ ] After the next publish, check that the live game says 8 too
 - [ ] Playtest gardens with two players: nobody can use another player's beds
 - [ ] Watch a few young players try the first minute
 - [ ] After those playtests: giant mushrooms to carry home, guardians and the pollen puff

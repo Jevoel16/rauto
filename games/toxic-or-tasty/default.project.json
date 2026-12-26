@@ -76,6 +76,7 @@
     "Players": {
       "$properties": {
         "CharacterAutoLoads": false,
+        "MaxPlayersInternal": 8,
         "RespawnTime": 3
       }
     },
