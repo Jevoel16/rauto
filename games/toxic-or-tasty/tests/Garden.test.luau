@@ -29,6 +29,11 @@ assert(Garden.plant(planted, 0.5, mushroom(COMMON, false), 100, 30) == nil, "and
 assert(Garden.sendHome(planted, 1) == nil, "a sprout can't be sent home")
 assert(Garden.sendHome(new, 1) == nil, "nor can an empty bed")
 
+local watered = assert(Garden.water(planted, 1, 110, 50), "waters a sprout")
+assert(watered.beds[1].wakesAt == 120 and planted.beds[1].wakesAt == 130, "half of the 20 seconds left are gone")
+assert(assert(Garden.water(planted, 1, 500, 50)).beds[1].wakesAt == 500, "a late one just wakes up")
+assert(Garden.water(new, 1, 0, 50) == nil and Garden.water(new, 99, 0, 50) == nil, "nothing else can be watered")
+
 local early, nobody = Garden.tick(planted, 129, 1)
 assert(#nobody == 0 and early.waiting == 0, "nothing happens too early")
 local awake, woken = Garden.tick(planted, 130, 60)

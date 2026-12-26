@@ -31,7 +31,7 @@ for _, name in Profile.TALLIES do
 end
 full.counts = { witch = 250, forager = 250 }
 full.points.witch.speed = Profile.MAX_POINTS
-full.levels = { basket = 3, boots = 3, lens = 2 }
+full.levels = { basket = 3, boots = 3, lens = 2, gloves = 3, can = 3, musicBox = 1 }
 for number in Kinds do
 	full.notebook[tostring(number)] = { eaten = false, brewed = false }
 end

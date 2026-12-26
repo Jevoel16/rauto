@@ -9,9 +9,9 @@ Pull.LIMIT = 8
 -- How far the client's clock may lag behind the server's, in seconds.
 Pull.LAG = 1.5
 
--- Rarer mushrooms have a faster marker and a smaller zone.
-function Pull.new(rarity: number, roll: Signs.Roll): Pull
-	local width = 0.26 - rarity * 0.025
+-- Rarer mushrooms have a faster marker and a smaller zone. Gloves widen it by some percent.
+function Pull.new(rarity: number, roll: Signs.Roll, gloves: number): Pull
+	local width = (0.26 - rarity * 0.025) * (1 + gloves / 100)
 	return {
 		crossing = 1.5 - rarity * 0.12,
 		zoneWidth = width,

@@ -12,10 +12,11 @@ local Ui = require(script.Parent.Ui)
 local MOVE_DISTANCE = 70
 local MOST_MOVING = 14
 local LOOK_DISTANCE = 22
+local HEAR_DISTANCE = 60
 local LEAF = Color3.fromRGB(116, 168, 86)
 local STONE = Color3.fromRGB(128, 122, 112)
 
-type Creature = { model: Model, home: CFrame, phase: number, born: number, yaw: number }
+type Creature = { model: Model, home: CFrame, phase: number, born: number, yaw: number, plot: Instance? }
 
 local GardenView = {}
 
@@ -125,6 +126,7 @@ local function addCreature(model: Model)
 		phase = (home.X * 1.7 + home.Z * 0.9) % 6.28,
 		born = if isNew then os.clock() else 0,
 		yaw = 0,
+		plot = model:FindFirstAncestorOfClass("Folder") and (model.Parent :: Instance).Parent,
 	}
 	if isNew then
 		Motion.puff(home.Position + Vector3.new(0, 1.5, 0), Ui.AMBER, 22)
@@ -153,6 +155,7 @@ end
 local function moveCreatures(time: number, delta: number)
 	local character = player.Character
 	local here = if character then character:GetPivot().Position else nil
+	local serverTime = Workspace:GetServerTimeNow()
 	for _, creature in moving do
 		if not creature.model.Parent then
 			continue
@@ -163,6 +166,13 @@ local function moveCreatures(time: number, delta: number)
 		if age < 2.5 then
 			hop = math.abs(math.sin(age * 6)) * 2.2 * (1 - age / 2.5)
 		end
+		local lean = hop * 0.12
+		local isDancing = creature.plot and (creature.plot:GetAttribute("DancesUntil") or 0) > serverTime
+		if isDancing then
+			-- Two beats a second, like the music. All of them keep the same time.
+			hop = math.abs(math.sin(serverTime * math.pi * 2)) * 0.8
+			lean = math.sin(serverTime * math.pi * 2) * 0.3
+		end
 		-- A small figure eight, so it never leaves the bed.
 		local x, z = math.sin(t) * 0.9, math.sin(t * 2) * 0.5
 		local turn = math.sin(t * 0.7) * 0.9
@@ -171,9 +181,12 @@ local function moveCreatures(time: number, delta: number)
 			turn = math.atan2(-place.X, -place.Z)
 		end
 		-- The short way around.
+		if isDancing then
+			turn = serverTime * 3
+		end
 		local left = (turn - creature.yaw + math.pi) % (math.pi * 2) - math.pi
 		creature.yaw += left * math.min(1, delta * 5)
-		creature.model:PivotTo(creature.home * CFrame.new(x, hop, z) * CFrame.Angles(0, creature.yaw, hop * 0.12))
+		creature.model:PivotTo(creature.home * CFrame.new(x, hop, z) * CFrame.Angles(0, creature.yaw, lean))
 	end
 end
 
@@ -231,15 +244,33 @@ end
 
 function GardenView.setUp()
 	each("BedPrompt", function(prompt: ProximityPrompt)
-		if prompt:GetAttribute("Owner") ~= player.UserId then
-			prompt.MaxActivationDistance = 0
+		if prompt:GetAttribute("Owner") == player.UserId then
+			return
 		end
+		-- Visitors can only water.
+		local function show()
+			prompt.MaxActivationDistance = if prompt.ActionText == "Water" then 7 else 0
+		end
+		prompt:GetPropertyChangedSignal("ActionText"):Connect(show)
+		show()
 	end)
 	each("Sprout", addTimer, function(model)
 		timers[model] = nil
 	end)
 	each("Capling", addCreature, function(model)
 		creatures[model] = nil
+	end)
+	task.spawn(function()
+		for _, plot in Workspace:WaitForChild("Map"):WaitForChild("Gardens"):GetChildren() do
+			plot:GetAttributeChangedSignal("DancesUntil"):Connect(function()
+				local character = player.Character
+				local isOn = (plot:GetAttribute("DancesUntil") or 0) > Workspace:GetServerTimeNow()
+				local place = (plot :: BasePart).Position
+				if isOn and character and (character:GetPivot().Position - place).Magnitude < HEAR_DISTANCE then
+					Sounds.playDance()
+				end
+			end)
+		end
 	end)
 	local nextLook = 0
 	RunService.PreRender:Connect(function(delta)

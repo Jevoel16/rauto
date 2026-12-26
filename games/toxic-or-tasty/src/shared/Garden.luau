@@ -105,6 +105,17 @@ function Garden.plant(garden: Garden, index: number, mushroom: Mushroom.Mushroom
 	})
 end
 
+-- Takes some percent off the time that is left. Only a sprout can be watered.
+function Garden.water(garden: Garden, index: number, now: number, percent: number): Garden?
+	local bed = garden.beds[index]
+	if not bed or bed.status ~= "sprouting" then
+		return nil
+	end
+	local watered = table.clone(bed)
+	watered.wakesAt = now + math.ceil(math.max(0, bed.wakesAt - now) * (1 - percent / 100))
+	return withBed(garden, index, watered)
+end
+
 function Garden.sendHome(garden: Garden, index: number): Garden?
 	local bed = garden.beds[index]
 	if not bed or not Garden.next(bed.status, "sentHome") then

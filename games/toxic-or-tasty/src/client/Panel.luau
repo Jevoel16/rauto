@@ -34,7 +34,18 @@ local RIDE_COUNT = 0
 for _, chest in Chests do
 	RIDE_COUNT += #chest.rides
 end
-local ITEMS = { "basket", "boots", "lens" }
+local SHELVES = {
+	{ name = "For the forest", items = { "basket", "gloves", "boots", "lens" } },
+	{ name = "For gardens", items = { "can", "musicBox" } },
+}
+-- What a level gives. The music box has nothing to upgrade.
+local EFFECTS: { [string]: string } = {
+	basket = "%d slots",
+	gloves = "+%d%% yellow zone",
+	boots = "+%d speed",
+	lens = "%d signs marked",
+	can = "%d%% less to wait",
+}
 local USES = { { "Eat", "eat" }, { "Plant", "plant" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } }
 -- Where a player spends or earns, so the coins show at the top.
 local COIN_PAGES = { basket = true, shop = true, stall = true, potions = true }
@@ -42,6 +53,9 @@ local ABOUT = {
 	basket = "Carry more mushrooms.",
 	boots = "Walk faster.",
 	lens = "Marks warning signs on what you pick.",
+	gloves = "Make careful pulls easier.",
+	can = "Water sprouts so they wake up sooner. Helping in other gardens pays coins.",
+	musicBox = "Stands in your garden. Anyone can press it, and every Capling dances.",
 }
 local TITLES = {
 	basket = "Basket",
@@ -816,27 +830,44 @@ local function drawChoices()
 end
 
 local function drawShop(state: any)
-	for order, itemId in ITEMS do
-		local item, level = Equipment[itemId], state.levels[itemId]
-		local nextLevel = item.levels[level + 1]
-		local holder, column = pictureLine(row(order), 104, 104)
-		Pictures.item(holder, itemId, 104)
-		Ui.text(column, `{item.name}, level {level}`, { LayoutOrder = 1, TextSize = 18 })
-		Ui.text(column, ABOUT[itemId], { LayoutOrder = 2, TextColor3 = Ui.MUTED })
-		if nextLevel then
-			local canPay = state.coins >= nextLevel.price
-			local text = `Upgrade for {nextLevel.price} coins`
-			local button = Ui.button(column, text, if canPay then Ui.AMBER else Ui.MUTED, function()
-				Act:FireServer("buy", itemId)
-			end)
-			button.LayoutOrder = 3
-		else
-			Ui.text(column, "Fully upgraded", { LayoutOrder = 3 })
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	for _, group in SHELVES do
+		Ui.text(content, group.name, { LayoutOrder = nextOrder(), Font = Ui.TITLE, TextSize = 19 })
+		for _, itemId in group.items do
+			local item, level = Equipment[itemId], state.levels[itemId]
+			local nextLevel = item.levels[level + 1]
+			local holder, column = pictureLine(row(nextOrder()), 104, 104)
+			Pictures.item(holder, itemId, 104)
+			Ui.text(column, item.name, { LayoutOrder = 1, TextSize = 18 })
+			Ui.text(column, ABOUT[itemId], { LayoutOrder = 2, TextColor3 = Ui.MUTED })
+			local effect = EFFECTS[itemId]
+			local now = if level == 0 then item.start else item.levels[level].value
+			if effect and nextLevel then
+				Ui.text(column, `Now {string.format(effect, now)}, next {string.format(effect, nextLevel.value)}`, {
+					LayoutOrder = 3,
+				})
+			elseif effect then
+				Ui.text(column, `Now {string.format(effect, now)}, the best there is`, { LayoutOrder = 3 })
+			elseif not nextLevel then
+				Ui.text(column, "You have it", { LayoutOrder = 3 })
+			end
+			if nextLevel then
+				local canPay = state.coins >= nextLevel.price
+				local text = `{if effect then "Upgrade" else "Buy"} for {nextLevel.price} coins`
+				local button = Ui.button(column, text, if canPay then Ui.AMBER else Ui.MUTED, function()
+					Act:FireServer("buy", itemId)
+				end)
+				button.LayoutOrder = 4
+			end
 		end
 	end
-	for order, name in { "speedPotion", "jumpPotion", "nosePotion" } do
+	for _, name in { "speedPotion", "jumpPotion", "nosePotion" } do
 		if isSold(name) then
-			local holder, column = pictureLine(row(#ITEMS + 1 + order), 104, 104)
+			local holder, column = pictureLine(row(nextOrder()), 104, 104)
 			Pictures.item(holder, name, 104)
 			local minutes = Profile.MARKET_SECONDS // 60
 			Ui.text(column, `Market potion: +{Profile.MARKET_STRENGTH} {Products[name].stat} for {minutes}:00`, {
@@ -851,7 +882,7 @@ local function drawShop(state: any)
 		end
 	end
 	if Passes.bigBasket ~= 0 and not state.hasBigBasket then
-		local holder, column = pictureLine(row(#ITEMS + 1), 104, 104)
+		local holder, column = pictureLine(row(nextOrder()), 104, 104)
 		Pictures.item(holder, "basket", 104)
 		Ui.text(column, "Big Basket pass", { LayoutOrder = 1, TextSize = 18 })
 		Ui.text(

@@ -16,9 +16,12 @@ end
 
 for rarity = 1, 6 do
 	for _, rolled in { 1, 100 } do
-		local made = Pull.new(rarity, function()
+		local function roll()
 			return rolled
-		end)
+		end
+		local made, gloved = Pull.new(rarity, roll, 0), Pull.new(rarity, roll, 80)
+		assert(gloved.zoneWidth > made.zoneWidth and gloved.zoneWidth < 0.5, "gloves make it easier, not free")
+		assert(gloved.zoneStart + gloved.zoneWidth <= 0.9 + 1e-9, "the wide zone stays on the bar too")
 		assert(made.crossing > 0.5 and made.zoneWidth > 0.1, "every rarity can be done")
 		assert(made.zoneStart >= 0.2 and made.zoneStart + made.zoneWidth <= 0.9 + 1e-9, "the zone stays on the bar")
 	end

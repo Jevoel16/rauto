@@ -79,6 +79,7 @@ Profile.TALLIES = {
 	"portals",
 	"quizzes",
 	"quizWins",
+	"helped",
 }
 
 Profile.MAX_POINTS = 100
@@ -104,7 +105,7 @@ function Profile.new(): Profile
 			witch = { speed = 0, jump = 0, nose = 0 },
 			forager = { speed = 0, jump = 0, nose = 0 },
 		},
-		levels = { basket = 0, boots = 0, lens = 0 },
+		levels = { basket = 0, boots = 0, lens = 0, gloves = 0, can = 0, musicBox = 0 },
 		potions = {},
 		health = Health.healthy(),
 		role = "none",
@@ -304,6 +305,19 @@ function Profile.plant(profile: Profile, bed: number, mushroom: Mushroom.Mushroo
 		else Garden.sproutSeconds(profile.garden, mushroom.rarity)
 	local garden = Garden.plant(profile.garden, bed, mushroom, now, seconds)
 	return if garden then Profile.learnStep(with(profile, { garden = garden }), "planted") else nil
+end
+
+function Profile.water(profile: Profile, bed: number, now: number, percent: number): Profile?
+	local garden = Garden.water(profile.garden, bed, now, percent)
+	return if garden then with(profile, { garden = garden }) else nil
+end
+
+-- What a visitor gets for watering someone else's sprout: two minutes of what it will earn.
+-- The same for a poisonous one, so the coins give nothing away.
+function Profile.thank(profile: Profile, kind: number): (Profile, number)
+	local coins = Rarities[Kinds[kind].rarity].income * 2
+	local after = Profile.tally(profile, "helped")
+	return with(after, { coins = math.min(after.coins + coins, Profile.MAX_COINS) }), coins
 end
 
 function Profile.sendHome(profile: Profile, bed: number): Profile?

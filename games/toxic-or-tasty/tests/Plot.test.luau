@@ -5,7 +5,11 @@ local Garden = require("../src/shared/Garden")
 local Plot = require("../src/shared/Plot")
 
 assert(#Plot.BEDS == Garden.MOST_BEDS, "a place for every bed")
-local spots = { { spot = Plot.BASKET, width = Plot.PAD_WIDTH + 0.6 }, { spot = Plot.SPAWN, width = 1 } }
+local spots = {
+	{ spot = Plot.BASKET, width = Plot.PAD_WIDTH + 0.6 },
+	{ spot = Plot.SPAWN, width = 1 },
+	{ spot = Plot.MUSIC, width = 3 },
+}
 for _, bed in Plot.BEDS do
 	table.insert(spots, { spot = bed, width = Plot.BED_WIDTH })
 end

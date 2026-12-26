@@ -57,6 +57,28 @@ local POSES: { [string]: Pose } = {
 			return { RightShoulder = bend(82 + tilt, 34), RightElbow = bend(92), Neck = bend(tilt) }
 		end,
 	},
+	water = {
+		seconds = 1.4,
+		turn = function(time)
+			local shake = math.sin(time * 16) * 5
+			return { Waist = bend(-12), RightShoulder = bend(78 + shake, 0, 6), RightElbow = bend(18) }
+		end,
+	},
+	dance = {
+		seconds = 8,
+		turn = function(time)
+			local beat = time * math.pi * 2
+			local swing = math.sin(beat)
+			return {
+				Waist = bend(0, swing * 16, swing * 8),
+				Neck = bend(math.abs(swing) * 10),
+				RightShoulder = bend(110 + swing * 45, 0, 14),
+				LeftShoulder = bend(110 - swing * 45, 0, -14),
+				RightElbow = bend(40),
+				LeftElbow = bend(40),
+			}
+		end,
+	},
 	stir = {
 		seconds = 2.2,
 		turn = function(time)

@@ -98,6 +98,14 @@ local LIST: { Award } = {
 		count = tally("picked"),
 	},
 	{
+		id = "helped10",
+		name = "Good Neighbor",
+		about = "Water 10 sprouts in other gardens",
+		goal = 10,
+		coins = 150,
+		count = tally("helped"),
+	},
+	{
 		id = "careful10",
 		name = "Steady Hands",
 		about = "Make 10 careful pulls",

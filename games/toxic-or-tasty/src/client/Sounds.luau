@@ -9,6 +9,58 @@ type Sound = { asset: string, volume: number, notes: { number } }
 -- Made for this game with audio/jingle.py. 0 until uploaded, which keeps them silent.
 local QUIZ_JINGLE = 0
 local QUIZ_LOOP = 0
+-- Made with audio/dance.py. Until it is uploaded, the tick plays the same melody.
+local DANCE = 0
+local DANCE_BEAT = 0.5
+-- Each note as steps above the lowest one and beats. -1 is a rest.
+local MELODY = {
+	{ 5, 0.5 },
+	{ 5, 0.5 },
+	{ 9, 1 },
+	{ 7, 0.5 },
+	{ 7, 0.5 },
+	{ 12, 1 },
+	{ 10, 0.5 },
+	{ 9, 0.5 },
+	{ 7, 0.5 },
+	{ 5, 0.5 },
+	{ 4, 1 },
+	{ 0, 1 },
+	{ 5, 0.5 },
+	{ 5, 0.5 },
+	{ 9, 1 },
+	{ 12, 0.5 },
+	{ 12, 0.5 },
+	{ 17, 1 },
+	{ 16, 0.5 },
+	{ 14, 0.5 },
+	{ 12, 0.5 },
+	{ 10, 0.5 },
+	{ 12, 2 },
+	{ 14, 0.5 },
+	{ -1, 0.5 },
+	{ 14, 0.5 },
+	{ 17, 0.5 },
+	{ 12, 0.5 },
+	{ -1, 0.5 },
+	{ 12, 0.5 },
+	{ 9, 0.5 },
+	{ 10, 0.5 },
+	{ -1, 0.5 },
+	{ 10, 0.5 },
+	{ 14, 0.5 },
+	{ 9, 1 },
+	{ 5, 1 },
+	{ 7, 0.5 },
+	{ 9, 0.5 },
+	{ 10, 0.5 },
+	{ 11, 0.5 },
+	{ 12, 1 },
+	{ 4, 1 },
+	{ 5, 1 },
+	{ 12, 1 },
+	{ 5, 1 },
+}
 
 local SOUNDS: { [string]: Sound } = {
 	click = { asset = TICK, volume = 0.3, notes = { 1.4 } },
@@ -48,6 +100,31 @@ local function newPlayer(asset: string, volume: number): AudioPlayer
 	return player
 end
 
+local function playOnce(asset: string, volume: number, speed: number)
+	local player = newPlayer(asset, volume)
+	player.PlaybackSpeed = speed
+	player.Ended:Once(function()
+		player:Destroy()
+	end)
+	player:Play()
+	-- In case the file never loads and Ended never fires.
+	task.delay(MOST_SECONDS, player.Destroy, player)
+end
+
+function Sounds.playDance()
+	if DANCE ~= 0 then
+		playOnce(`rbxassetid://{DANCE}`, 0.5, 1)
+		return
+	end
+	local at = 0
+	for _, note in MELODY do
+		if note[1] >= 0 then
+			task.delay(at * DANCE_BEAT, playOnce, TICK, 0.5, 0.8 * 2 ^ (note[1] / 12))
+		end
+		at += note[2]
+	end
+end
+
 function Sounds.play(name: string)
 	local sound = SOUNDS[name]
 	if not sound or sound.asset == SILENT then
@@ -55,14 +132,7 @@ function Sounds.play(name: string)
 	end
 	for index, speed in sound.notes do
 		task.delay((index - 1) * NOTE_GAP, function()
-			local player = newPlayer(sound.asset, sound.volume)
-			player.PlaybackSpeed = speed
-			player.Ended:Once(function()
-				player:Destroy()
-			end)
-			player:Play()
-			-- In case the file never loads and Ended never fires.
-			task.delay(MOST_SECONDS, player.Destroy, player)
+			playOnce(sound.asset, sound.volume, speed)
 		end)
 	end
 end

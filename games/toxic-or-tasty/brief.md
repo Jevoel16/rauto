@@ -58,8 +58,34 @@ The mushroom is used up either way, so no action is a free test. Eating works an
 | Faster sprouts | 20%, 40%, then 60% less time                                  | 100, 800, 6,000                               |
 | Decoration     | fence, flowers, lanterns, giant mushrooms, crystals. Only looks | 60, 150, 400, 1,500, 5,000                    |
 
-- "Send home" on a bed frees it. Nobody else can use your beds, pads or coins.
+- "Send home" on a bed frees it. Visitors can water sprouts and start the music box. They can't use your pads, take coins, plant or send anyone home.
 - Players wake up in their garden after dying.
+
+## Playing together
+
+| Together          | What happens                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| Water a sprout    | It wakes up sooner. Everyone can do it once for each sprout, in any garden                       |
+| Help a neighbor   | The visitor gets two minutes of what it will earn. The owner sees who helped                     |
+| Start a dance     | Anyone presses the Music Box. For 18 seconds every Capling dances, and players in the garden join in |
+| Trade potions     | Sell or give them. Only another player's potion cures poison                                     |
+| Race              | Everyone hears where a mushroom grew                                                             |
+
+A visitor gets the same coins for a poisonous sprout, so helping never gives it away.
+
+## The shop
+
+| Shelf          | Item         | What it does                          | Prices             |
+| -------------- | ------------ | ------------------------------------- | ------------------ |
+| For the forest | Basket       | 3, 5, 8, then 12 slots                | 60, 600, 3,000     |
+| For the forest | Gloves       | Yellow zone 25%, 50%, then 80% wider  | 200, 1,500, 8,000  |
+| For the forest | Boots        | 2, 4, then 6 faster                   | 150, 900, 4,500    |
+| For the forest | Lens         | Marks 1, then 2 warning signs         | 400, 12,000        |
+| For gardens    | Watering Can | 10%, 20%, 35%, then 50% less to wait. The first is free | 100, 900, 5,000 |
+| For gardens    | Music Box    | Makes the garden dance                | 500                |
+
+Each item shows what it does now and what the next level gives. Prices are in `src/shared/Equipment.luau`.
+
 - Numbers are in `src/shared/Garden.luau` and `Rarities.luau`, places in `Plot.luau`, and the look in `src/server/Gardens.luau`.
 - To try upgrades in Studio, run this in the client's command bar while playing: `game.ReplicatedStorage.Remotes.Act:FireServer("testCoins")`.
 
@@ -83,7 +109,7 @@ The server never sends "poisonous" to a player's device, because a cheater could
 
 ## Achievements
 
-- 41 of them, listed in `src/shared/Awards.luau` with what they need and the coins they pay once. They cover picking, eating, brewing, trading, rides, portals and the quiz.
+- 42 of them, listed in `src/shared/Awards.luau` with what they need and the coins they pay once. They cover picking, eating, brewing, trading, rides, portals and the quiz.
 - Six ranks, from Newcomer to Keeper of the Forest, depend on how many are finished. The rank shows under the role above the player's head.
 - Progress is worked out from the save where it can be, so old saves get what they already earned. The rest is counted from now on in `tallies`.
 - Every one can be reached without Robux.
@@ -237,6 +263,8 @@ A cozy storybook: soft rounded shapes, warm afternoon light, waving grass.
 
 They are listed in `src/client/Sounds.luau`: Roblox's own tick sound played as short tunes, and clips from Pro Sound Effects, the library Roblox gives creators for free. Other uploads are avoided because they may belong to someone else.
 
+`audio/dance.py` makes `caplings-dance.mp3`, the tune of the Music Box, with my own melody. Until it is uploaded and its ID is in `src/client/Sounds.luau`, the tick sound plays the same melody.
+
 `audio/jingle.py` makes `a-or-b-jingle.mp3` (22 seconds, with voices) and `quiz-loop.mp3` (16 seconds, music only). The words and the tune are original, so no permission is needed. Change them at the top of the file and run it again.
 
 ## Selling potions
@@ -300,7 +328,10 @@ A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open gr
 - [ ] Playtest the quiz with two or more players: ties, second place and someone leaving
 - [x] Wood and moss textures for panels and buttons
 - [x] An original "A or B" jingle and a loop for the quiz, in `audio/`
-- [ ] Upload both to Roblox and put their IDs in `src/client/Sounds.luau`
+- [x] More to buy in the shop, watering for friends and the Music Box
+- [ ] Playtest watering and dancing with two players
+- [ ] Upload `caplings-dance.mp3` and set `DANCE` in `src/client/Sounds.luau`
+- [ ] Upload the quiz jingle and loop to Roblox and put their IDs in `src/client/Sounds.luau`
 - [ ] Listen to every sound and adjust the volumes
 - [ ] Night and weather that change the puzzle, and a creature that steals from baskets
 

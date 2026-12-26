@@ -72,7 +72,7 @@ rich.coins = 100
 local bought = assert(Profile.buy(rich, "basket"), "buys the basket")
 assert(bought.coins == 40 and Profile.equipment(bought, "basket") == 5, "takes the price and adds slots")
 assert(Profile.buy(rich, "crown") == nil, "rejects an unknown item")
-rich.coins, rich.levels = 1e6, { basket = 3, boots = 0, lens = 0 }
+rich.coins, rich.levels = 1e6, { basket = 3, boots = 0, lens = 0, gloves = 0, can = 0, musicBox = 0 }
 assert(Profile.buy(rich, "basket") == nil, "stops at the last level")
 
 local blank = Profile.new()
@@ -320,3 +320,10 @@ assert(paid.tallies.potionsSold == 1 and paid.tallies.given == nil, "a sale isn'
 assert(Profile.sell(new, mushroom(false, 2)).tallies.earned == 25, "counts coins from the merchant")
 assert(winner.tallies.quizWins == 1 and winner.tallies.quizzes == 1, "counts quizzes")
 assert(not pcall(Profile.tally, new, "typo"), "rejects an unknown tally")
+
+local thanked, thanks = Profile.thank(new, SPEEDY)
+assert(thanks > 0 and thanked.coins == new.coins + thanks and thanked.tallies.helped == 1, "thanks a helper")
+assert(Profile.equipment(new, "can") == 10, "everyone can water a little")
+local oldSave = table.clone(new) :: any
+oldSave.levels = { basket = 1, boots = 0, lens = 0 }
+assert(Profile.read(oldSave).levels.gloves == 0, "reads a save from before the new equipment")

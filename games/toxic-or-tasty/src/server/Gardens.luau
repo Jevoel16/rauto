@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local Capling = require(ReplicatedStorage.Shared.Capling)
 local Garden = require(ReplicatedStorage.Shared.Garden)
+local ItemParts = require(ReplicatedStorage.Shared.ItemParts)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local Meshes = require(ReplicatedStorage.Shared.Meshes)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
@@ -25,6 +26,8 @@ local MOST_COINS = 8
 -- How long the owner has to stand on a pad to buy, so walking past costs nothing.
 local STAND_SECONDS = 0.7
 local COLLECT_EVERY = 3
+-- As long as audio/caplings-dance.mp3.
+local DANCE_SECONDS = 18
 
 type View = {
 	base: BasePart,
@@ -44,6 +47,10 @@ type View = {
 	standing: string?,
 	standingSince: number,
 	collectsAt: number,
+	-- Who already watered each sprout. Everyone may do it once.
+	watered: { [number]: { [number]: boolean } },
+	musicBox: Model?,
+	dancesUntil: number,
 }
 
 type Handlers = {
@@ -51,6 +58,10 @@ type Handlers = {
 	sendHome: (Player, number) -> (),
 	buy: (Player, string) -> (),
 	collect: (Player) -> (),
+	-- Returns false when nothing was watered.
+	water: (helper: Player, owner: Player, bed: number) -> boolean,
+	watered: (Player) -> (),
+	dance: (Player) -> (),
 }
 
 local Gardens = {}
@@ -150,11 +161,19 @@ local function addSign(parent: Instance, base: BasePart): TextLabel
 	return label :: TextLabel
 end
 
-local function ownerOf(view: View, player: Player): boolean
+local function isHere(view: View, player: Player): boolean
 	local character = player.Character
-	return view.owner == player
-		and character ~= nil
-		and (character:GetPivot().Position - view.base.Position).Magnitude <= Plot.HALF * 2
+	return character ~= nil and (character:GetPivot().Position - view.base.Position).Magnitude <= Plot.HALF * 2
+end
+
+local function water(view: View, player: Player, index: number)
+	local helpers = view.watered[index] or {}
+	view.watered[index] = helpers
+	if helpers[player.UserId] then
+		handlers.watered(player)
+	elseif handlers.water(player, view.owner :: Player, index) then
+		helpers[player.UserId] = true
+	end
 end
 
 local function addBed(view: View, index: number)
@@ -170,7 +189,12 @@ local function addBed(view: View, index: number)
 	prompt.Triggered:Connect(function(player)
 		-- A cheater can trigger a prompt from anywhere.
 		local bed = view.shownBeds[index]
-		if not bed or not ownerOf(view, player) then
+		if not bed or not view.owner or not isHere(view, player) then
+			return
+		elseif bed.status == "sprouting" then
+			-- Visitors can help.
+			water(view, player, index)
+		elseif view.owner ~= player then
 			return
 		elseif bed.status == "empty" then
 			handlers.plant(player, index)
@@ -178,7 +202,7 @@ local function addBed(view: View, index: number)
 			handlers.sendHome(player, index)
 		end
 	end)
-	-- Other players' screens turn it off.
+	-- Other players' screens only show it for watering.
 	prompt:SetAttribute("Owner", if view.owner then view.owner.UserId else 0)
 	CollectionService:AddTag(prompt, "BedPrompt")
 	prompt.Parent = soil
@@ -195,9 +219,16 @@ local function showBed(view: View, index: number, bed: Garden.Bed)
 	end
 	view.shownBeds[index] = bed
 	local prompt = view.soils[index]:FindFirstChild("Bed") :: ProximityPrompt
-	prompt.Enabled = bed.status ~= "sprouting"
-	prompt.HoldDuration = if bed.status == "empty" then 0 else 1.5
-	prompt.ActionText = if bed.status == "empty" then "Plant" else "Send home"
+	-- The very first one wakes up too soon to need water.
+	prompt.Enabled = bed.status ~= "sprouting" or bed.seconds > Garden.FIRST_SECONDS
+	prompt.HoldDuration = if bed.status == "earning" or bed.status == "stinking" then 1.5 else 0
+	prompt.ActionText = if bed.status == "empty"
+		then "Plant"
+		elseif bed.status == "sprouting" then "Water"
+		else "Send home"
+	if bed.status ~= "sprouting" then
+		view.watered[index] = nil
+	end
 	prompt.ObjectText = if bed.status == "empty" then "" else Kinds[bed.kind].name
 	if bed.status == "empty" then
 		return
@@ -322,7 +353,44 @@ local function showLevels(view: View, garden: Garden.Garden)
 	end
 end
 
+local function dance(view: View, player: Player)
+	local now = Workspace:GetServerTimeNow()
+	if now < view.dancesUntil or not isHere(view, player) then
+		return
+	end
+	view.dancesUntil = now + DANCE_SECONDS
+	-- Every screen makes the Caplings dance until then.
+	view.base:SetAttribute("DancesUntil", view.dancesUntil)
+	for _, guest in Players:GetPlayers() do
+		if isHere(view, guest) then
+			handlers.dance(guest)
+		end
+	end
+end
+
+local function addMusicBox(view: View)
+	local model = ItemParts.build("musicBox")
+	model.Name = "MusicBox"
+	-- The bottom of the box. Without this it turns along with its tilted horn.
+	model.WorldPivot = CFrame.new(0, -0.9, 0)
+	model:ScaleTo(1.7)
+	model:PivotTo(at(view, Plot.MUSIC, 0))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Dance"
+	prompt.ObjectText = "Music Box"
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Triggered:Connect(function(player)
+		dance(view, player)
+	end)
+	prompt.Parent = model:FindFirstChildWhichIsA("BasePart")
+	model.Parent = view.things
+	view.musicBox = model
+end
+
 local function clear(view: View)
+	view.watered, view.musicBox, view.dancesUntil = {}, nil, 0
+	view.base:SetAttribute("DancesUntil", 0)
 	view.owner = nil
 	view.base:SetAttribute("Owner", 0)
 	view.sign.Text = "Free garden"
@@ -407,6 +475,9 @@ local function build(base: BasePart): View
 		standing = nil,
 		standingSince = 0,
 		collectsAt = 0,
+		watered = {},
+		musicBox = nil,
+		dancesUntil = 0,
 	}
 	clear(view)
 	return view
@@ -460,10 +531,13 @@ function Gardens.position(player: Player): Vector3?
 end
 
 -- Makes the plot match the garden. Only what changed is rebuilt.
-function Gardens.show(player: Player, garden: Garden.Garden)
+function Gardens.show(player: Player, garden: Garden.Garden, hasMusicBox: boolean)
 	local view = viewOf(player)
 	if not view then
 		return
+	end
+	if hasMusicBox and not view.musicBox then
+		addMusicBox(view)
 	end
 	if view.shownLevels ~= garden.levels then
 		showLevels(view, garden)

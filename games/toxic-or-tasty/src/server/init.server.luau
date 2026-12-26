@@ -154,6 +154,10 @@ local function collectAwards(player: Player, session: PlayerSession)
 	Remotes.Notice:FireClient(player, { kind = "award", names = names, coins = coins })
 end
 
+local function showGarden(player: Player, profile: Profile.Profile)
+	Gardens.show(player, profile.garden, Profile.equipment(profile, "musicBox") > 0)
+end
+
 local function publish(player: Player, session: PlayerSession)
 	collectAwards(player, session)
 	local profile, boost = session.profile, session.boost
@@ -214,7 +218,7 @@ local function publish(player: Player, session: PlayerSession)
 		notebook = if session.sentNotebook ~= profile.notebook then profile.notebook else nil,
 	})
 	session.sentNotebook = profile.notebook
-	Gardens.show(player, profile.garden)
+	showGarden(player, profile)
 	Body.setSelling(player, #forSale(profile) > 0)
 	Body.update(player, profile, boost, session.ride)
 	local leaderstats = player:FindFirstChild("leaderstats")
@@ -518,7 +522,12 @@ function actions.buy(player, session, itemId)
 		return
 	end
 	session.profile = profile
-	say(player, `{Equipment[itemId].name} upgraded to level {profile.levels[itemId]}.`, "good")
+	local item = Equipment[itemId]
+	if itemId == "musicBox" then
+		say(player, "The Music Box is in your garden. Anyone can start a dance.", "good")
+	else
+		say(player, `{item.name} upgraded to level {profile.levels[itemId]}.`, "good")
+	end
 end
 
 local MOUNT: { [string]: Riding.Event } = { broom = "mountBroom", boar = "mountBoar" }
@@ -685,7 +694,7 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 		say(player, "Your basket is full.", "bad")
 		return false
 	end
-	local pull = Pull.new(grip.mushroom.rarity, roll)
+	local pull = Pull.new(grip.mushroom.rarity, roll, Profile.equipment(session.profile, "gloves"))
 	pulls[player] = { grip = grip, pull = pull, startedAt = os.clock() }
 	Body.pose(player, "pull")
 	-- Nobody has to learn the timing game before anything else.
@@ -929,6 +938,44 @@ Gardens.setUp({
 			publish(player, session)
 		end
 	end,
+	water = function(helper, owner, bed)
+		local session, theirs = playing(helper), playing(owner)
+		local one = theirs and theirs.profile.garden.beds[bed]
+		if not session or not theirs or not one or one.status ~= "sprouting" then
+			return false
+		end
+		local percent = Profile.equipment(session.profile, "can")
+		local profile = Profile.water(theirs.profile, bed, os.time(), percent)
+		if not profile then
+			return false
+		end
+		theirs.profile = profile
+		Body.pose(helper, "water")
+		if helper == owner then
+			say(helper, `Watered: {percent}% less to wait.`, "good", "drink")
+		else
+			local thanked, coins = Profile.thank(session.profile, one.kind)
+			session.profile = thanked
+			say(helper, `You helped {owner.DisplayName}. +{coins} coins.`, "good", "coins")
+			say(
+				owner,
+				`{helper.DisplayName} watered your {Kinds[one.kind].name}: {percent}% less to wait.`,
+				"good",
+				"drink"
+			)
+			publish(helper, session)
+		end
+		publish(owner, theirs)
+		return true
+	end,
+	watered = function(player)
+		say(player, "You already watered this one.", "plain")
+	end,
+	dance = function(player)
+		if playing(player) then
+			Body.pose(player, "dance")
+		end
+	end,
 	buy = function(player, id)
 		local session = playing(player)
 		if not session then
@@ -1097,7 +1144,7 @@ local function tickGarden(player: Player, session: PlayerSession)
 	if #woken > 0 then
 		publish(player, session)
 	else
-		Gardens.show(player, profile.garden)
+		showGarden(player, profile)
 	end
 	if profile.tutorial == "find" or (profile.tutorial == "plant" and basketCount(session) == 0) then
 		local home = Gardens.position(player)

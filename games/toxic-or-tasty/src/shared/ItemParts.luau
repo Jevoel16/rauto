@@ -119,6 +119,39 @@ function shapes.lens(add)
 	add("rod", tilt * CFrame.new(0, -0.8, 0), Vector3.new(0.26, 1.15, 0.26), WOOD)
 end
 
+function shapes.gloves(add)
+	for _, side in { -1, 1 } do
+		local hand = CFrame.new(0.45 * side, 0, 0) * turn(0, 0, -10 * side)
+		add("ball", hand, Vector3.new(0.8, 0.85, 0.4), GREEN)
+		for step = -1, 1 do
+			add("ball", hand * CFrame.new(0.23 * step, 0.5, 0), Vector3.new(0.24, 0.62, 0.28), GREEN)
+		end
+		add(
+			"ball",
+			hand * CFrame.new(-0.42 * side, 0.1, 0) * turn(0, 0, 40 * side),
+			Vector3.new(0.24, 0.55, 0.28),
+			GREEN
+		)
+		add("rod", hand * CFrame.new(0, -0.48, 0), Vector3.new(0.68, 0.3, 0.42), CREAM)
+	end
+end
+
+function shapes.can(add)
+	add("rod", CFrame.new(0.1, 0, 0), Vector3.new(1, 0.9, 1), GLASS)
+	add("rod", CFrame.new(-0.7, 0.15, 0) * turn(0, 0, 50), Vector3.new(0.2, 1.1, 0.2), GLASS)
+	add("ball", CFrame.new(-1.15, 0.52, 0), Vector3.new(0.4, 0.4, 0.4), GOLD)
+	add("ring", CFrame.new(0.62, 0.1, 0) * turn(90, 0, 0), Vector3.new(0.7, 0.8, 0.8), GOLD)
+end
+
+-- An old player with a horn.
+function shapes.musicBox(add)
+	add("signBoard", CFrame.new(0, -0.6, 0), Vector3.new(1.4, 0.6, 1.2), WOOD)
+	add("rod", CFrame.new(0, -0.26, 0), Vector3.new(1.05, 0.08, 1.05), Color3.fromRGB(52, 44, 48))
+	add("rod", CFrame.new(0, -0.21, 0), Vector3.new(0.34, 0.08, 0.34), RED)
+	add("rod", CFrame.new(0.5, 0, 0.3), Vector3.new(0.12, 0.7, 0.12), GOLD)
+	add("cone", CFrame.new(0.3, 0.55, 0.1) * turn(130, -30, 0), Vector3.new(1.2, 1.1, 1.2), GOLD)
+end
+
 local ItemParts = {}
 
 function ItemParts.build(id: string): Model
