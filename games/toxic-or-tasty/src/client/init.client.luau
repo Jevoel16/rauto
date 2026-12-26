@@ -4,18 +4,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Awards = require(ReplicatedStorage.Shared.Awards)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
+local Stations = require(ReplicatedStorage.Shared.Stations)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 
 local Flight = require(script.Flight)
 local GardenView = require(script.GardenView)
 local CaseStrip = require(script.CaseStrip)
+local Gates = require(script.Gates)
 local Guide = require(script.Guide)
 local Hotbar = require(script.Hotbar)
+local Hud = require(script.Hud)
 local MapPanel = require(script.MapPanel)
 local Motion = require(script.Motion)
 local Panel = require(script.Panel)
@@ -72,7 +74,7 @@ local trip = Ui.text(card, "", { Name = "Trip", LayoutOrder = 3, TextSize = 14, 
 local stack = Ui.make("Frame", gui, {
 	Name = "Messages",
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -82),
+	Position = UDim2.new(0.5, 0, 1, -92),
 	Size = UDim2.fromScale(0.46, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
@@ -127,12 +129,12 @@ end)
 
 -- A new player sees only the garden and the pointer. So does everyone until their progress arrives.
 local function isBeginning(): boolean
-	return state == nil or state.role == "none" and Tutorial.isInGarden(state.tutorial)
+	return state == nil or Tutorial.isInGarden(state.tutorial)
 end
 
 -- The item in the hand is always the one whose page is open.
 local function holdOpenItem()
-	local open: string? = if QuizPanel.isOpen() then "quiz" else Panel.page()
+	local open: string? = if QuizPanel.isOpen() then "quiz" elseif Panel.isInBook() then "notebook" else Panel.page()
 	local isItem = false
 	for _, item in Items do
 		isItem = isItem or item.id == open
@@ -147,12 +149,19 @@ local function holdOpenItem()
 	local side = MapPanel.fit(isSmall)
 	-- Portal worlds aren't on the map.
 	local isAway = state ~= nil and state.tripSeconds ~= nil
-	MapPanel.showMini(state ~= nil and state.role ~= "none" and not isAway and not CaseStrip.isOpen() and not isCovered)
-	-- Under the small map, or beside it on a phone, where the right thumb needs the space below.
-	if isAway then
-		card.Position = UDim2.new(1, -12, 0, 8)
+	MapPanel.showMini(not isBeginning() and not isAway and not CaseStrip.isOpen() and not isCovered)
+	Hud.fit(isSmall)
+	-- A page needs this space on a narrow screen.
+	local isInTheWay = (Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen()) and gui.AbsoluteSize.X < 1_000
+	local mayGoHome = not isBeginning() and not isAway and state.hasGarden and not Stations.isInGarden(player)
+	Hud.show(state ~= nil and not isCovered and not isInTheWay and not CaseStrip.isOpen(), mayGoHome)
+	-- Above the small map, or beside it on a phone, where the right thumb needs the space below.
+	if isSmall then
+		card.AnchorPoint = Vector2.new(1, 0)
+		card.Position = UDim2.new(1, if isAway then -12 else -side - 20, 0, 8)
 	else
-		card.Position = if isSmall then UDim2.new(1, -side - 20, 0, 8) else UDim2.new(1, -12, 0, side + 16)
+		card.AnchorPoint = Vector2.one
+		card.Position = UDim2.new(1, -12, 1, if isAway then -12 else -side - 24)
 	end
 	if isCovered then
 		toast.Visible = false
@@ -160,13 +169,13 @@ local function holdOpenItem()
 	-- Messages move down into the free space, clear of the signs and buttons of a page.
 	-- In a low window a page reaches the item bar, so they cover the bar for a moment instead.
 	local isLow = gui.AbsoluteSize.Y < 590 and Panel.isOpen()
-	local up = if isCovered then 4 elseif isLow then 8 elseif CaseStrip.isOpen() then 24 else 82
+	local up = if isCovered then 4 elseif isLow then 8 elseif CaseStrip.isOpen() then 24 else 92
 	stack.Position = UDim2.new(0.5, 0, 1, -up)
 end
 
 local function chooseItem(id: string)
 	-- Both hands are busy while pulling a mushroom.
-	if not state or state.role == "none" or PullBar.isOn() then
+	if isBeginning() or PullBar.isOn() then
 		return
 	end
 	if id == "quiz" then
@@ -176,7 +185,7 @@ local function chooseItem(id: string)
 		Panel.show("closed")
 	else
 		QuizPanel.hide()
-		Panel.toggle(id :: any)
+		Panel.toggle(if id == "notebook" and Panel.isInBook() then Panel.page() else id :: any)
 	end
 	holdOpenItem()
 end
@@ -186,6 +195,7 @@ for _, name in { "Panel", "Quiz", "CaseStrip", "Map" } do
 		-- An announcement from before would cover the page that just opened.
 		if gui[name].Visible then
 			toast.Visible = false
+			gui.Banner.Visible = false
 			if name ~= "Map" then
 				MapPanel.hide()
 			end
@@ -194,31 +204,17 @@ for _, name in { "Panel", "Quiz", "CaseStrip", "Map" } do
 	end)
 end
 
--- E also picks, spins and buys, so it only opens the stats when there is nothing to use nearby.
-local prompts = 0
-ProximityPromptService.PromptShown:Connect(function()
-	prompts += 1
-end)
-ProximityPromptService.PromptHidden:Connect(function()
-	prompts = math.max(0, prompts - 1)
-end)
-local statsInput = Ui.make("InputContext", gui, { Name = "StatsInput", Priority = 1_000 })
-local statsAction = Ui.make("InputAction", statsInput, { Name = "Stats" })
-Ui.make("InputBinding", statsAction, { KeyCode = Enum.KeyCode.E })
-Ui.make("InputBinding", statsAction, { KeyCode = Enum.KeyCode.ButtonY })
-statsAction.Pressed:Connect(function()
-	if prompts == 0 and not UserInputService:GetFocusedTextBox() then
-		chooseItem("stats")
-	end
-end)
 local mapInput = Ui.make("InputContext", gui, { Name = "MapInput", Priority = 1_000 })
 local mapAction = Ui.make("InputAction", mapInput, { Name = "Map" })
 Ui.make("InputBinding", mapAction, { KeyCode = Enum.KeyCode.M })
 mapAction.Pressed:Connect(function()
 	local isBusy = PullBar.isOn() or CaseStrip.isOpen() or UserInputService:GetFocusedTextBox() ~= nil
-	if state and state.role ~= "none" and not isBusy then
+	if not isBeginning() and not isBusy then
 		MapPanel.toggle()
 	end
+end)
+Hud.setUp(gui, function()
+	Remotes.Act:FireServer("home")
 end)
 Guide.setUp(gui, function()
 	Remotes.Act:FireServer("tutorial", "skipped")
@@ -247,12 +243,12 @@ local function draw()
 	Hotbar.label("basket", "Basket", `{#state.basket}/{state.basketSize}`)
 	Hotbar.label("potions", "Potions", if #state.potions > 0 then tostring(#state.potions) else "")
 	Hotbar.label("rides", if state.riding == "walking" then "Rides" else "Get off", "")
-	Hotbar.label("awards", "Awards", `{Awards.countDone(state.awards)}/{#Awards.LIST}`)
+	Hotbar.label("notebook", "Book", "")
+	Hud.draw(state, isBeginning())
+	Gates.show(state)
+	MapPanel.setOpen(state.zones)
 	Panel.draw(state, results)
-	Guide.show(
-		if state.role == "none" and not isBeginning() then "done" else state.tutorial,
-		card.Position.Y.Offset + (if card.Visible then card.AbsoluteSize.Y + 8 else 0)
-	)
+	Guide.show(state.tutorial, -card.Position.Y.Offset + (if card.Visible then card.AbsoluteSize.Y + 8 else 0))
 end
 
 local shown: { [TextLabel]: number } = {}
@@ -265,6 +261,57 @@ local function showFor(label: TextLabel, text: string, color: Color3, seconds: n
 	task.delay(seconds, function()
 		if shown[label] == turn then
 			label.Visible = false
+		end
+	end)
+end
+
+-- Bigger than any other message, and at the top, because this one is rare.
+local banner = Ui.make("Frame", gui, {
+	Name = "Banner",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 14),
+	Size = UDim2.fromScale(0.6, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundColor3 = Ui.WOOD,
+	Visible = false,
+	ZIndex = 7,
+})
+Ui.make("UISizeConstraint", banner, { MaxSize = Vector2.new(520, math.huge) })
+Ui.corner(banner, 14)
+Ui.pad(banner, 18, 12)
+Ui.skin(banner, "board", 0)
+Ui.make("UIStroke", banner, {
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	Color = Colors.rarities[7],
+	Thickness = 4,
+})
+Ui.list(banner, 2)
+local bannerTitle = Ui.text(banner, "", {
+	LayoutOrder = 1,
+	Font = Ui.TITLE,
+	TextSize = 26,
+	TextColor3 = Colors.rarities[7],
+	TextXAlignment = Enum.TextXAlignment.Center,
+})
+local bannerText = Ui.text(banner, "", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center })
+local bannerCount = 0
+
+local function showBanner(heading: string, text: string)
+	Sounds.play("secret")
+	-- It would cover the top of an open page.
+	if Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen() then
+		showFor(toast, heading, Colors.rarities[7], 10)
+		return
+	end
+	bannerCount += 1
+	local turn = bannerCount
+	bannerTitle.Text, bannerText.Text = heading, text
+	bannerText.Visible = text ~= ""
+	banner.Visible = true
+	Ui.pop(banner, 0.7)
+	task.delay(10, function()
+		if bannerCount == turn then
+			banner.Visible = false
 		end
 	end)
 end
@@ -292,6 +339,16 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			Colors.rarities[notice.rarity],
 			7
 		)
+	elseif notice.kind == "secret" then
+		if isBeginning() then
+			return
+		elseif notice.news == "grew" then
+			showBanner("A secret mushroom is hiding", "It has no smell and no light. Whoever finds it keeps it.")
+		elseif notice.news == "found" then
+			showBanner(`{notice.name} found the secret mushroom!`, "")
+		else
+			showBanner("The secret mushroom is gone", "Nobody found it this time.")
+		end
 	elseif notice.kind == "changed" then
 		results, clues = {}, {}
 		Panel.setClues(clues)
@@ -423,7 +480,8 @@ while true do
 		local position = character:GetPivot().Position
 		for _, model in mushrooms:GetChildren() do
 			local distance = (model:GetPivot().Position - position).Magnitude
-			if distance <= best then
+			-- The secret one has no smell.
+			if distance <= best and not model:GetAttribute("Secret") then
 				nearest, best = model, distance
 			end
 		end

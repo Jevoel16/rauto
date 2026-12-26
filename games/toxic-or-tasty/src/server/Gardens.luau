@@ -50,6 +50,7 @@ type View = {
 	-- Who already watered each sprout. Everyone may do it once.
 	watered: { [number]: { [number]: boolean } },
 	musicBox: Model?,
+	cauldron: Model?,
 	dancesUntil: number,
 }
 
@@ -388,8 +389,45 @@ local function addMusicBox(view: View)
 	view.musicBox = model
 end
 
+local function addCauldron(view: View)
+	local model = Instance.new("Model")
+	-- The client opens the basket at a station with this name.
+	model.Name = "Cauldron"
+	local base = at(view, Plot.CAULDRON, 0)
+	local pot = piece(model, "cauldron", base * CFrame.new(0, 0.3, 0), Vector3.one * 0.46, nil)
+	local brew = disc(model, "Brew", 2.2, 0.2, base * CFrame.new(0, 2.75, 0), rgb(150, 214, 96))
+	brew.Material = Enum.Material.Neon
+	for step = 1, 5 do
+		local turn = base * CFrame.Angles(0, step * 1.256, 0) * CFrame.new(0.9, 0.35, 0)
+		local color = if step % 2 == 0 then rgb(255, 190, 92) else rgb(255, 138, 66)
+		piece(model, "flame", turn, Vector3.new(0.7, 1, 0.7), color).Material = Enum.Material.Neon
+	end
+	local steam = Instance.new("ParticleEmitter")
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Color = ColorSequence.new(rgb(196, 236, 150))
+	steam.Size = NumberSequence.new(0.7, 2.2)
+	steam.Transparency = NumberSequence.new(0.6, 1)
+	steam.Lifetime = NumberRange.new(1.5, 2.5)
+	steam.Speed = NumberRange.new(2)
+	steam.Rate = 6
+	-- The disc lies on its side.
+	steam.EmissionDirection = Enum.NormalId.Right
+	steam.Parent = brew
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Brew"
+	prompt.ObjectText = "Cauldron"
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	-- Other players' screens hide it, because only the owner can brew here.
+	prompt:SetAttribute("Owner", (view.owner :: Player).UserId)
+	CollectionService:AddTag(prompt, "BedPrompt")
+	prompt.Parent = pot
+	model.Parent = view.things
+	view.cauldron = model
+end
+
 local function clear(view: View)
-	view.watered, view.musicBox, view.dancesUntil = {}, nil, 0
+	view.watered, view.musicBox, view.cauldron, view.dancesUntil = {}, nil, nil, 0
 	view.base:SetAttribute("DancesUntil", 0)
 	view.owner = nil
 	view.base:SetAttribute("Owner", 0)
@@ -477,6 +515,7 @@ local function build(base: BasePart): View
 		collectsAt = 0,
 		watered = {},
 		musicBox = nil,
+		cauldron = nil,
 		dancesUntil = 0,
 	}
 	clear(view)
@@ -531,13 +570,16 @@ function Gardens.position(player: Player): Vector3?
 end
 
 -- Makes the plot match the garden. Only what changed is rebuilt.
-function Gardens.show(player: Player, garden: Garden.Garden, hasMusicBox: boolean)
+function Gardens.show(player: Player, garden: Garden.Garden, has: { musicBox: boolean, cauldron: boolean })
 	local view = viewOf(player)
 	if not view then
 		return
 	end
-	if hasMusicBox and not view.musicBox then
+	if has.musicBox and not view.musicBox then
 		addMusicBox(view)
+	end
+	if has.cauldron and not view.cauldron then
+		addCauldron(view)
 	end
 	if view.shownLevels ~= garden.levels then
 		showLevels(view, garden)

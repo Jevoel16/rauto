@@ -69,6 +69,7 @@ local SOUNDS: { [string]: Sound } = {
 	plain = { asset = TICK, volume = 0.35, notes = { 1 } },
 	announce = { asset = TICK, volume = 0.4, notes = { 1, 1.5 } },
 	rare = { asset = TICK, volume = 0.7, notes = { 1, 1.26, 1.5, 2 } },
+	secret = { asset = TICK, volume = 0.8, notes = { 2, 1.5, 1.26, 1, 1.26, 1.5, 2, 2.5 } },
 	pull = { asset = "rbxassetid://9114518070", volume = 0.5, notes = { 1.3 } },
 	eat = { asset = "rbxassetid://9114518070", volume = 0.6, notes = { 2 } },
 	poison = { asset = "rbxassetid://9117645587", volume = 0.7, notes = { 0.6 } },

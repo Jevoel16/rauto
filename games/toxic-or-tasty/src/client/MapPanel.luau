@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Atlas = require(ReplicatedStorage.Shared.Atlas)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 
 local GardenView = require(script.Parent.GardenView)
 local Ui = require(script.Parent.Ui)
@@ -41,6 +42,7 @@ local you: TextLabel
 local placeText: TextLabel
 local hint: TextLabel
 local homes: { Frame } = {}
+local zoneLabels: { [string]: { TextLabel } } = {}
 
 local function round(parent: Instance, x: number, z: number, radius: number, color: Color3, order: number): Frame
 	local across, down = Atlas.point(x, z)
@@ -128,7 +130,10 @@ local function drawLand(parent: Frame): { TextLabel }
 	for _, zone in Atlas.ZONES do
 		local across, down = Atlas.point(zone.x, zone.z)
 		addMark(parent, zone.place, UDim2.fromScale(across, down))
-		table.insert(labels, addLabel(parent, zone.name, zone.x, zone.z, zone.label))
+		local label = addLabel(parent, zone.name, zone.x, zone.z, zone.label)
+		zoneLabels[zone.name] = zoneLabels[zone.name] or {}
+		table.insert(zoneLabels[zone.name], label)
+		table.insert(labels, label)
 	end
 	return labels
 end
@@ -315,7 +320,10 @@ end
 
 -- Sizes both maps for the screen. Returns how wide the small one is.
 function MapPanel.fit(isSmall: boolean): number
-	local side = if isSmall then 80 else 140
+	local side = if isSmall then 80 else 150
+	-- On a computer it sits at the bottom, clear of Roblox's player list. On a phone the jump button is there.
+	mini.AnchorPoint = Vector2.new(1, if isSmall then 0 else 1)
+	mini.Position = if isSmall then UDim2.new(1, -12, 0, 8) else UDim2.new(1, -12, 1, -12)
 	mini.Size = UDim2.fromOffset(side, side)
 	for _, label in miniLabels do
 		label.Visible = not isSmall
@@ -327,6 +335,14 @@ function MapPanel.fit(isSmall: boolean): number
 	frame.Position = UDim2.new(0.5, 0, 0, if isSmall then 8 else (room.Y - 84 - height) / 2)
 	hint.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	return side
+end
+
+function MapPanel.setOpen(open: { [string]: boolean })
+	for _, gate in Zones.GATES do
+		for _, label in zoneLabels[gate.name] do
+			label.Text = if open[gate.id] then gate.name else `{gate.name} (closed)`
+		end
+	end
 end
 
 function MapPanel.showMini(isShown: boolean)

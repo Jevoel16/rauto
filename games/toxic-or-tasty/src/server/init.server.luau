@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Atlas = require(ReplicatedStorage.Shared.Atlas)
 local Awards = require(ReplicatedStorage.Shared.Awards)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Garden = require(ReplicatedStorage.Shared.Garden)
@@ -21,12 +22,12 @@ local Quiz = require(ReplicatedStorage.Shared.Quiz)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Riding = require(ReplicatedStorage.Shared.Riding)
-local Roles = require(ReplicatedStorage.Shared.Roles)
 local Session = require(ReplicatedStorage.Shared.Session)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 local Stations = require(ReplicatedStorage.Shared.Stations)
 local Trade = require(ReplicatedStorage.Shared.Trade)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 
 local Boards = require(script.Boards)
 local Body = require(script.Body)
@@ -47,6 +48,9 @@ local Remotes = ReplicatedStorage.Remotes
 local AUTOSAVE_SECONDS = 60
 local BOARD_SECONDS = 90
 local ACTION_GAP = 0.15
+local HOME_WAIT = 15
+-- How close to a gate a player has to stand to open it.
+local GATE_REACH = 24
 
 type PlayerSession = {
 	status: Session.Status,
@@ -65,6 +69,7 @@ type PlayerSession = {
 	spinsAgainAt: number,
 	-- False when every plot on the server was taken.
 	hasGarden: boolean,
+	homeAgainAt: number,
 	-- The notebook the client already has. It is big, so it is only sent when it changes.
 	sentNotebook: { [string]: Profile.Entry }?,
 }
@@ -155,7 +160,10 @@ local function collectAwards(player: Player, session: PlayerSession)
 end
 
 local function showGarden(player: Player, profile: Profile.Profile)
-	Gardens.show(player, profile.garden, Profile.equipment(profile, "musicBox") > 0)
+	Gardens.show(player, profile.garden, {
+		musicBox = Profile.equipment(profile, "musicBox") > 0,
+		cauldron = Profile.equipment(profile, "cauldron") > 0,
+	})
 end
 
 local function publish(player: Player, session: PlayerSession)
@@ -198,12 +206,11 @@ local function publish(player: Player, session: PlayerSession)
 		potions = potions,
 		health = profile.health,
 		boost = boost,
-		role = profile.role,
-		roleLevel = Profile.roleLevel(profile),
+		points = profile.points,
+		zones = profile.zones,
+		income = Garden.income(profile.garden),
+		hasCauldron = Profile.equipment(profile, "cauldron") > 0,
 		tutorial = profile.tutorial,
-		canSwitch = Profile.canEverSwitch(profile),
-		switchAt = profile.switchedAt + Roles.SWITCH_WAIT,
-		counts = profile.counts,
 		senseRange = Profile.senseRange(profile, boost, session.ride),
 		secondsToChange = Field.secondsToChange(),
 		hasBigBasket = session.hasBigBasket,
@@ -360,8 +367,11 @@ function actions.sell(player, session, id)
 end
 
 function actions.brew(player, session, id)
-	if not Stations.isNear(player, "Cauldron") then
-		say(player, "Take it to the cauldron at camp to brew it.", "plain")
+	if Profile.equipment(session.profile, "cauldron") == 0 then
+		say(player, "Buy a cauldron in the shop first. It stands in your garden.", "plain")
+		return
+	elseif not Stations.isInGarden(player) then
+		say(player, "Take it to the cauldron in your garden to brew it.", "plain")
 		return
 	end
 	if not Profile.canBrew(session.profile) then
@@ -523,7 +533,9 @@ function actions.buy(player, session, itemId)
 	end
 	session.profile = profile
 	local item = Equipment[itemId]
-	if itemId == "musicBox" then
+	if itemId == "cauldron" then
+		say(player, "The cauldron is in your garden. Brew poisonous mushrooms in it.", "good")
+	elseif itemId == "musicBox" then
 		say(player, "The Music Box is in your garden. Anyone can start a dance.", "good")
 	else
 		say(player, `{item.name} upgraded to level {profile.levels[itemId]}.`, "good")
@@ -607,11 +619,19 @@ function actions.testPurchase(player, session, product)
 	end
 end
 
--- Lets me try the garden upgrades in Studio.
+-- Lets me try the garden upgrades and the gates in Studio.
 function actions.testCoins(_, session)
 	if RunService:IsStudio() then
 		session.profile = table.clone(session.profile)
 		session.profile.coins = math.min(session.profile.coins + 100_000, Profile.MAX_COINS)
+		session.profile.points = { speed = 50, jump = 50, nose = 50 }
+	end
+end
+
+-- Lets me try the secret mushroom in Studio without waiting for it.
+function actions.testSecret()
+	if RunService:IsStudio() then
+		Field.growSecret()
 	end
 end
 
@@ -637,27 +657,51 @@ function actions.testQuiz()
 	end
 end
 
-function actions.chooseRole(player, session, choice)
-	local profile = Profile.chooseRole(session.profile, choice)
+function actions.unlock(player, session, id)
+	local gate = Zones.find(id)
+	local character = player.Character
+	if not gate or not character then
+		return
+	end
+	local x, z = Zones.entrance(gate, Atlas.TRAILS)
+	local at = character:GetPivot().Position
+	if (at.X - x) ^ 2 + (at.Z - z) ^ 2 > GATE_REACH ^ 2 then
+		return
+	end
+	local profile = Profile.openGate(session.profile, gate.id)
 	if profile then
 		session.profile = profile
-		say(player, if choice == "witch" then "You're a Witch." else "You're a Forager.", "good")
+		task.spawn(save, player, session)
+		Body.pose(player, "cheer")
+		say(player, `{gate.name} is open for good!`, "good", "rare")
+	elseif session.profile.zones[gate.id] then
+		return
+	elseif not Profile.canOpen(session.profile, gate) then
+		say(player, `You need {gate.need} {gate.stat}. Eat good mushrooms to raise it.`, "bad")
+	else
+		say(player, `You need {gate.price - session.profile.coins} more coins.`, "bad")
 	end
 end
 
-function actions.switchRole(player, session)
-	local now = os.time()
-	local profile = Profile.switchRole(session.profile, now)
-	if profile then
-		session.profile = profile
-		local name = if profile.role == "witch" then "Witch" else "Forager"
-		say(player, `You're a {name} now, level {Profile.roleLevel(profile)}.`, "good")
-	elseif not Profile.canEverSwitch(session.profile) then
-		say(player, `Reach level {Roles.SWITCH_LEVEL} to unlock switching.`, "plain")
-	else
-		local minutes = math.ceil(Profile.switchWait(session.profile, now) / 60)
-		say(player, `You can switch again in {minutes} min.`, "plain")
+-- A quick way back from anywhere in the forest.
+function actions.home(player, session)
+	local place = Gardens.position(player)
+	if not place or Portals.tripOf(player) or pulls[player] then
+		return
 	end
+	local wait = math.ceil(session.homeAgainAt - os.clock())
+	if wait > 0 then
+		say(player, `You can go home again in {wait} s.`, "plain")
+		return
+	end
+	session.homeAgainAt = os.clock() + HOME_WAIT
+	if session.riding ~= "walking" then
+		getOff(session)
+	end
+	pcall(function()
+		player:RequestStreamAroundAsync(place, 5)
+	end)
+	Travel.move(player, CFrame.new(place + Vector3.new(0, 4, 0)))
 end
 
 Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
@@ -666,8 +710,8 @@ Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
 	if not session or not action or os.clock() - session.lastAction < ACTION_GAP then
 		return
 	end
-	-- Until a role is chosen, only the garden works.
-	if session.profile.role == "none" and name ~= "chooseRole" and name ~= "tutorial" then
+	-- At the very start, only the garden works.
+	if Tutorial.isInGarden(session.profile.tutorial) and name ~= "tutorial" then
 		return
 	end
 	session.lastAction = os.clock()
@@ -686,8 +730,8 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 		return false
 	end
 	local isFirst = session.profile.tutorial == "find"
-	if session.profile.role == "none" and not Tutorial.isInGarden(session.profile.tutorial) then
-		say(player, "Choose a role first.", "plain")
+	local at = player.Character and player.Character:GetPivot().Position
+	if not at or Zones.closedAt(session.profile.zones, at.X, at.Z, 0) then
 		return false
 	end
 	if basketCount(session) >= basketSize(player, session) then
@@ -698,7 +742,7 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	pulls[player] = { grip = grip, pull = pull, startedAt = os.clock() }
 	Body.pose(player, "pull")
 	-- Nobody has to learn the timing game before anything else.
-	if isFirst or session.profile.role == "none" then
+	if Tutorial.isInGarden(session.profile.tutorial) then
 		if isFirst then
 			Field.makeSafe(grip.mushroom)
 		end
@@ -712,6 +756,29 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	end
 	Remotes.Notice:FireClient(player, { kind = "pull", pull = pull })
 	return true
+end
+
+-- Everyone hears about the secret mushroom, but never where it is.
+local function onSecret(news: string, finder: Player?)
+	Remotes.Notice:FireAllClients({
+		kind = "secret",
+		news = news,
+		name = if finder then finder.DisplayName else nil,
+	})
+end
+
+-- It never grows where nobody here can go.
+local function canAnyoneReach(zone: string): boolean
+	local id = string.gsub(zone, " ", "")
+	if not Zones.find(id) then
+		return true
+	end
+	for _, session in sessions do
+		if session.status == "playing" and session.profile.zones[id] then
+			return true
+		end
+	end
+	return false
 end
 
 local PLACE_TALLIES = { tree = "pickedTree", high = "pickedHigh", cave = "pickedCave" }
@@ -737,6 +804,10 @@ function actions.pull(player, session, seconds)
 	end
 	session.profile = Profile.learnStep(profile, "picked")
 	local name = Kinds[mushroom.kind].name
+	if mushroom.rarity == Mushroom.SECRET then
+		onSecret("found", player)
+		task.spawn(save, player, session)
+	end
 	if seconds == nil then
 		say(player, `You got the {name}!`, "good", "pull")
 		return
@@ -835,6 +906,7 @@ local function onJoin(player: Player)
 		lastAction = 0,
 		spinsAgainAt = 0,
 		hasGarden = false,
+		homeAgainAt = 0,
 		sentNotebook = nil,
 	}
 	sessions[player] = session
@@ -921,7 +993,7 @@ Gardens.setUp({
 		if count == 0 then
 			say(player, "Pick a mushroom first, then plant it here.", "plain")
 			return
-		elseif count > 1 and session.profile.role ~= "none" then
+		elseif count > 1 and not Tutorial.isInGarden(session.profile.tutorial) then
 			-- Which one to plant is the player's choice.
 			Remotes.Notice:FireClient(player, { kind = "choosePlant" })
 			return
@@ -1004,7 +1076,7 @@ Gardens.setUp({
 		end
 	end,
 })
-Field.setUp(onGrown, onGrabbed, onChanged)
+Field.setUp(onGrown, onGrabbed, onChanged, onSecret, canAnyoneReach)
 
 Portals.setUp(function()
 	Remotes.Notice:FireAllClients({ kind = "portal" })
@@ -1032,7 +1104,7 @@ Quizzes.setUp(function(player, placing)
 		return
 	end
 	local prize = Quiz.prize(placing)
-	local profile = Profile.claimQuiz(session.profile, prize, os.time())
+	local profile = Profile.claimQuiz(session.profile, prize, placing.isWinner, os.time())
 	if not profile then
 		say(player, "You already had today's quiz prize. This one was for fun.", "plain")
 		return
@@ -1041,6 +1113,9 @@ Quizzes.setUp(function(player, placing)
 	if placing.isWinner then
 		Body.pose(player, "cheer")
 		say(player, `You won the quiz! +{prize.coins} coins and a free spin on the ride wheel.`, "good", "coins")
+	elseif prize.rolls > 0 then
+		Body.pose(player, "cheer")
+		say(player, `You passed! +{prize.coins} coins and a free spin on the ride wheel.`, "good", "coins")
 	elseif prize.coins > 0 then
 		say(player, `{placing.correct} right: +{prize.coins} coins.`, "good", "coins")
 	end
@@ -1154,8 +1229,26 @@ local function tickGarden(player: Player, session: PlayerSession)
 	end
 end
 
+-- The hedge only exists on the player's own screen, so this stops someone who gets past it.
+local function keepOut(player: Player, session: PlayerSession)
+	local character = player.Character
+	local at = character and character:GetPivot().Position
+	local gate = at and Zones.closedAt(session.profile.zones, at.X, at.Z, 6)
+	if not at or not gate then
+		return
+	end
+	local away = Vector3.new(at.X - gate.x, 0, at.Z - gate.z)
+	local side = if away.Magnitude > 1 then away.Unit else Vector3.xAxis
+	local edge = Vector3.new(gate.x, 12, gate.z) + side * (gate.radius + 8)
+	getOff(session)
+	Travel.move(player, CFrame.new(edge))
+	say(player, `The gate to {gate.name} is still closed.`, "plain")
+	publish(player, session)
+end
+
 local function tickPlayer(player: Player, session: PlayerSession)
 	keepsPace(player, session)
+	keepOut(player, session)
 	tickGarden(player, session)
 	local boost = session.boost
 	if boost or session.profile.health.status == "poisoned" or Portals.tripOf(player) then

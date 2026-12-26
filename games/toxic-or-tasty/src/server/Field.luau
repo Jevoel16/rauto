@@ -15,6 +15,10 @@ local WITHER_AFTER = 300
 local PICK_DISTANCE = 16
 local CHANGE_WARNINGS_AFTER = 900
 local WORLD_MOST = 20
+-- The secret mushroom: how long until the first one, the least and most time between them, and how long it stays.
+local SECRET_FIRST = 480
+local SECRET_EVERY = NumberRange.new(1_200, 2_100)
+local SECRET_STAYS = 600
 -- How close to their garden a new player finds the first one.
 local NEAR_HOME = 75
 local WORLD_GROW_EVERY = 4
@@ -41,6 +45,9 @@ local openWorlds: { { BasePart } } = {}
 local onGrown: (rarity: number, zone: string, place: string) -> ()
 local onGrabbed: (Player, any) -> boolean
 local onChanged: () -> ()
+local onSecret: (news: string) -> ()
+local canReach: (zone: string) -> boolean
+local secretAt = 0
 
 local function roll(most: number): number
 	return random:NextInteger(1, most)
@@ -66,7 +73,7 @@ local function isNear(player: Player, entry: Growing): boolean
 end
 
 local function release(entry: Growing)
-	if send(entry, "released") and entry.mushroom.day ~= day then
+	if send(entry, "released") and entry.mushroom.day ~= day and entry.mushroom.rarity ~= Mushroom.SECRET then
 		send(entry, "withered")
 	end
 end
@@ -114,12 +121,13 @@ local function freeSpot(): (BasePart?, string)
 	return if #free > 0 then free[roll(#free)] else nil, zone.name
 end
 
-local function growAtSpot(spot: BasePart, isInWorld: boolean?)
-	local mushroom = Mushroom.grow(warnings, roll, day)
+local function growAtSpot(spot: BasePart, isInWorld: boolean?, secret: Mushroom.Mushroom?)
+	local mushroom = secret or Mushroom.grow(warnings, roll, day)
 	local model = MushroomModel.build(mushroom.kind, mushroom.looks, spot.Position)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick"
-	prompt.ObjectText = `{Kinds[mushroom.kind].name} ({Rarities[mushroom.rarity].name})`
+	-- A name from far away would give it away.
+	prompt.ObjectText = if secret then "" else `{Kinds[mushroom.kind].name} ({Rarities[mushroom.rarity].name})`
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -128,14 +136,19 @@ local function growAtSpot(spot: BasePart, isInWorld: boolean?)
 		model = model,
 		prompt = prompt,
 		spot = spot,
-		withersAt = os.clock() + WITHER_AFTER,
+		withersAt = os.clock() + (if secret then SECRET_STAYS else WITHER_AFTER),
 	}
 	prompt.Triggered:Connect(function(player)
 		grab(player, entry)
 	end)
 	prompt.Parent = model.PrimaryPart
 
-	if mushroom.rarity >= 3 then
+	if secret then
+		-- Smaller than a common one, and players don't smell it.
+		model:ScaleTo(0.7)
+		model:SetAttribute("Secret", true)
+		prompt.MaxActivationDistance = 7
+	elseif mushroom.rarity >= 3 then
 		local light = Instance.new("PointLight")
 		light.Color = Colors.rarities[mushroom.rarity]
 		light.Range = 8 + mushroom.rarity * 2
@@ -145,7 +158,9 @@ local function growAtSpot(spot: BasePart, isInWorld: boolean?)
 
 	-- Sent to every player, so a good nose works past the streaming distance.
 	-- Not from a portal world: that stays secret, also to someone looking out from high up.
-	model.ModelStreamingMode = if isInWorld then Enum.ModelStreamingMode.Atomic else Enum.ModelStreamingMode.Persistent
+	model.ModelStreamingMode = if isInWorld or secret
+		then Enum.ModelStreamingMode.Atomic
+		else Enum.ModelStreamingMode.Persistent
 	growing[spot] = entry
 	model.Parent = folder
 end
@@ -195,12 +210,44 @@ local function changeWarnings()
 	day += 1
 	changeAt = os.clock() + CHANGE_WARNINGS_AFTER
 	for _, entry in table.clone(growing) do
-		send(entry, "withered")
+		if entry.mushroom.rarity ~= Mushroom.SECRET then
+			send(entry, "withered")
+		end
 	end
 end
 
-function Field.setUp(grown: typeof(onGrown), grabbed: typeof(onGrabbed), changed: typeof(onChanged))
-	onGrown, onGrabbed, onChanged = grown, grabbed, changed
+-- Grows in any zone that someone here can enter. Only one at a time.
+function Field.growSecret()
+	local free = {}
+	for _, entry in growing do
+		if entry.mushroom.rarity == Mushroom.SECRET then
+			return
+		end
+	end
+	for _, zone in zones do
+		if canReach(zone.name) then
+			for _, spot in zone.spots do
+				if not growing[spot] then
+					table.insert(free, spot)
+				end
+			end
+		end
+	end
+	if #free > 0 then
+		growAtSpot(free[roll(#free)], false, Mushroom.growSecret(warnings, roll, day))
+		onSecret("grew")
+	end
+end
+
+function Field.setUp(
+	grown: typeof(onGrown),
+	grabbed: typeof(onGrabbed),
+	changed: typeof(onChanged),
+	secret: typeof(onSecret),
+	reach: typeof(canReach)
+)
+	onGrown, onGrabbed, onChanged, onSecret, canReach = grown, grabbed, changed, secret, reach
+	secretAt = os.clock() + SECRET_FIRST
 	local map = Workspace:WaitForChild("Map")
 	for _, zone in map:WaitForChild("Zones"):GetChildren() do
 		local spots = zone:WaitForChild("Spots"):GetChildren()
@@ -262,9 +309,13 @@ function Field.tick()
 		onChanged()
 	end
 	for _, entry in table.clone(growing) do
-		if now >= entry.withersAt then
-			send(entry, "withered")
+		if now >= entry.withersAt and send(entry, "withered") and entry.mushroom.rarity == Mushroom.SECRET then
+			onSecret("gone")
 		end
+	end
+	if now >= secretAt then
+		secretAt = now + random:NextNumber(SECRET_EVERY.Min, SECRET_EVERY.Max)
+		Field.growSecret()
 	end
 	if now >= worldGrowAt then
 		worldGrowAt = now + WORLD_GROW_EVERY

@@ -7,8 +7,6 @@ local Rides = require(ReplicatedStorage.Shared.Rides)
 
 local RideModel = require(script.Parent.RideModel)
 
-local TITLES = { witch = "Witch", forager = "Forager" }
-
 local Body = {}
 
 -- How long the bites in Meals.luau take.
@@ -16,8 +14,8 @@ Body.EAT_SECONDS = 1.9
 
 local function addTag(head: Instance): TextLabel
 	local tag = Instance.new("BillboardGui")
-	tag.Name = "RoleTag"
-	tag.Size = UDim2.fromOffset(160, 40)
+	tag.Name = "RankTag"
+	tag.Size = UDim2.fromOffset(180, 24)
 	tag.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
 	tag.MaxDistance = 70
 	local label = Instance.new("TextLabel")
@@ -60,16 +58,12 @@ function Body.update(player: Player, profile: Profile.Profile, boost: Profile.Bo
 	character:SetAttribute("Ride", if ride then ride.kind else nil)
 	humanoid.JumpHeight = Profile.jumpHeight(profile, boost)
 
-	local tag = head:FindFirstChild("RoleTag")
+	local tag = head:FindFirstChild("RankTag")
 	local label = if tag then tag:FindFirstChild("Label") :: TextLabel else addTag(head)
-	local title = if profile.role == "none" then "" else `{TITLES[profile.role]} {Profile.roleLevel(profile)}`
 	local poisoned = profile.health.status == "poisoned"
-	local done = 0
-	for _ in profile.awards do
-		done += 1
-	end
+	local done = Awards.countDone(Awards.progress(profile))
 	local rank = Awards.RANKS[Awards.rank(done)].name
-	label.Text = `{title}\n{if poisoned then "Poisoned" else rank}`
+	label.Text = if poisoned then "Poisoned" else rank
 	label.TextColor3 = if poisoned then Color3.fromRGB(164, 222, 92) else Color3.fromRGB(248, 236, 208)
 end
 

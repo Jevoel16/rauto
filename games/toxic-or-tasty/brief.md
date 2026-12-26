@@ -2,9 +2,9 @@
 
 - **Pitch:** A rare mushroom just grew. Everyone runs. Then someone has to decide if it's safe to eat, or plant it at home and see who wakes up.
 - **Players do this over and over:** hear the announcement, find the mushroom, read its signs, then eat it, plant it, sell it or brew it.
-- **Reason to come back:** a garden that fills up, permanent stats, role levels, better equipment and potions other players want.
+- **Reason to come back:** a garden that fills up, far zones to open, permanent stats, better equipment and potions other players want.
 - **The goal:** become Keeper of the Forest, the last rank, by finishing every achievement.
-- **First five minutes:** plant the first mushroom, watch it wake up, buy a new bed with its coins, choose a role, learn one warning sign and make the first choice.
+- **First five minutes:** plant the first mushroom, watch it wake up, buy a new bed with its coins, learn one warning sign and make the first choice.
 - **For sale:** the Big Basket pass (5 more slots for good, suggested 99 Robux), three market potions (+30 to one stat for 5 minutes, suggested 15 Robux each) and ride wheel spins (suggested 39 Robux each).
 - **Leave out for now:** pets, weather, more maps, more passes.
 
@@ -17,7 +17,7 @@
 | Sell   | Coins                                  | Nothing: the merchant throws it out |
 | Brew   | Nothing: it boils down to plain soup   | One potion                          |
 
-The mushroom is used up either way, so no action is a free test. Eating works anywhere, planting in your own garden, selling near the merchant, and brewing within 13 studs of the cauldron.
+The mushroom is used up either way, so no action is a free test. Eating works anywhere, planting and brewing in your own garden, and selling near the merchant. Brewing also needs a cauldron.
 
 ## The careful pull
 
@@ -31,7 +31,7 @@ The mushroom is used up either way, so no action is a free test. Eating works an
 
 - A new player starts in their garden and sees only a line with a pointer: "Pick it!", "Plant it!", "Wait...", "Step on the coins!", "Step here!". The item bar, small map and announcements stay hidden until then.
 - The first mushroom is never poisonous, needs no careful pull and wakes up in 10 seconds with 25 coins. That pays for the first new bed.
-- Choosing a role comes after that. Then the guide covers reading the signs and deciding with the next mushroom. All of it can be skipped.
+- After that the whole screen shows up, and the guide covers reading the signs and deciding with the next mushroom. All of it can be skipped.
 - Until the guide is done, poison is never worse than 10 points.
 
 ## The garden
@@ -58,7 +58,7 @@ The mushroom is used up either way, so no action is a free test. Eating works an
 | Faster sprouts | 20%, 40%, then 60% less time                                  | 100, 800, 6,000                               |
 | Decoration     | fence, flowers, lanterns, giant mushrooms, crystals. Only looks | 60, 150, 400, 1,500, 5,000                    |
 
-- "Send home" on a bed frees it. Visitors can water sprouts and start the music box. They can't use your pads, take coins, plant or send anyone home.
+- "Send home" on a bed frees it. Visitors can water sprouts and start the music box. They can't brew, use your pads, take coins, plant or send anyone home.
 - Players wake up in their garden after dying.
 
 ## Playing together
@@ -81,13 +81,14 @@ A visitor gets the same coins for a poisonous sprout, so helping never gives it 
 | For the forest | Gloves       | Yellow zone 25%, 50%, then 80% wider  | 200, 1,500, 8,000  |
 | For the forest | Boots        | 2, 4, then 6 faster                   | 150, 900, 4,500    |
 | For the forest | Lens         | Marks 1, then 2 warning signs         | 400, 12,000        |
+| For gardens    | Cauldron     | Brews poisonous mushrooms, only for its owner | 150        |
 | For gardens    | Watering Can | 10%, 20%, 35%, then 50% less to wait. The first is free | 100, 900, 5,000 |
 | For gardens    | Music Box    | Makes the garden dance                | 500                |
 
 Each item shows what it does now and what the next level gives. Prices are in `src/shared/Equipment.luau`.
 
 - Numbers are in `src/shared/Garden.luau` and `Rarities.luau`, places in `Plot.luau`, and the look in `src/server/Gardens.luau`.
-- To try upgrades in Studio, run this in the client's command bar while playing: `game.ReplicatedStorage.Remotes.Act:FireServer("testCoins")`.
+- To try upgrades in Studio, run this in the client's command bar while playing: `game.ReplicatedStorage.Remotes.Act:FireServer("testCoins")`. It also sets every stat to 50.
 
 ## Telling them apart
 
@@ -110,7 +111,7 @@ The server never sends "poisonous" to a player's device, because a cheater could
 ## Achievements
 
 - 42 of them, listed in `src/shared/Awards.luau` with what they need and the coins they pay once. They cover picking, eating, brewing, trading, rides, portals and the quiz.
-- Six ranks, from Newcomer to Keeper of the Forest, depend on how many are finished. The rank shows under the role above the player's head.
+- Six ranks, from Newcomer to Keeper of the Forest, depend on how many are finished. The rank shows above the player's head.
 - Progress is worked out from the save where it can be, so old saves get what they already earned. The rest is counted from now on in `tallies`.
 - Every one can be reached without Robux.
 
@@ -120,37 +121,49 @@ Speed, jump and nose (how far away you can sense a mushroom). Each goes from 0 t
 
 Everyone senses mushrooms within 40 studs, plus 1 stud for each nose point. Poison can cut that to 10 studs, never to nothing.
 
-## Roles
+## Far zones
 
-| Role    | Levels up with                       | Perk for each level              |
-| ------- | ------------------------------------ | -------------------------------- |
-| Witch   | Potions brewed as a witch            | Brewed potions last 10% longer   |
-| Forager | Valuable mushrooms eaten as a forager | Senses mushrooms 10% farther     |
+Seven zones are closed behind a hedge. Opening one takes a stat first, then coins once. It stays open for good, also when the stat drops, and the stat isn't used up.
 
-- A new player chooses a role before anything else.
-- Both roles can eat, sell and brew. Only the work of the active role counts toward a level.
-- Reaching level 5 in either role unlocks switching for good. After a switch there is a 10-minute wait.
-- **Each role has its own level and its own speed, jump and nose stats.** Switching back brings the old ones back. Coins, equipment, potions, the notebook, won rides and poison are shared.
-- There are 10 levels, at 1, 5, 12, 25, 45, 70, 100, 140, 190 and 250.
-- Mistakes don't count: eating a poisonous mushroom or brewing plain soup adds nothing.
-- The active role and its level show above the player's head, such as "Witch 3".
+| Zone            | Stat      | Coins  |
+| --------------- | --------- | ------ |
+| Giant Grove     | 5 jump    | 300    |
+| Lily Lake       | 8 speed   | 800    |
+| Heather Moor    | 12 nose   | 2,000  |
+| Cloudcap Climb  | 18 jump   | 5,000  |
+| Crystal Caves   | 25 speed  | 12,000 |
+| Root Cellar     | 32 nose   | 25,000 |
+| Redwood Heights | 40 jump   | 60,000 |
+
+- Thimble Dell, Old Mill, Foggy Marsh, Owl Hill and Stone Arch are always open.
+- Only permanent points count. A potion doesn't help and poison doesn't hurt.
+- The hedge is only on the screen of players who haven't opened it. The server puts anyone who gets past it back outside, and refuses their picks.
+- The next gate is always shown under the coins, and closed zones say so on the map.
+- The list is in `src/shared/Zones.luau`. `tests/Zones.test.luau` checks that every mushroom of a zone is behind its hedge.
+
+## The secret mushroom
+
+- The Moonlit Whisper grows 8 minutes after a server starts, then every 20 to 35 minutes, and stays for 10. It grows only in zones that someone on the server can enter.
+- A big banner tells everyone that it's hiding, but never where. It is small, has no light and no smell, and its prompt shows no name.
+- It is always good: 25,000 coins at the merchant, +40 nose, or a Capling that earns 600 a minute.
+- Everyone hears who found it, or that nobody did.
+- To try it in Studio: `game.ReplicatedStorage.Remotes.Act:FireServer("testSecret")`.
 
 ## Controls and items
 
-Basket, Potions, Notebook, Signs, Rides, Quiz, Stats and Awards are items in a bar at the bottom. Choosing one puts it in the hand, where others can see it, and opens its page. Closing the page puts it away.
+Basket, Potions, Rides, Quiz and Book are items in a bar at the bottom. The book has the mushrooms, signs and awards. Choosing one puts it in the hand, where others can see it, and opens its page. Closing the page puts it away.
 
 | Action            | Keyboard                        | Phone                  | Controller            |
 | ----------------- | ------------------------------- | ---------------------- | --------------------- |
-| Choose an item    | 1 to 8, or click it             | Tap it                 | not yet               |
+| Choose an item    | 1 to 5, or click it             | Tap it                 | not yet               |
 | Open the full map | M, or click the small map        | Tap the small map      | not yet               |
-| Open your stats   | E, when nothing nearby needs it | Tap Stats              | Y                     |
 | Pick, spin, buy   | E                               | Tap the prompt         | X                     |
 | Steer a ride      | WASD                            | Thumbstick             | Left stick            |
 | Broom up and down | Space and Left Shift            | Up and Down buttons    | A and B               |
 
-- Coins, speed, jump, nose and the role are in Stats. Only poison, potion time and the time left in a portal show on their own.
+- Coins, income, stats and the next gate are always on the left side. "Go home" under them takes you to your garden, every 15 seconds at most.
 - The camera zooms out to 40 studs at most (`CameraMaxZoomDistance` in `default.project.json`).
-- Basket, Potions, Notebook, Rides and Awards have a search box and filters (`src/client/FindBar.luau`). Search looks at names, rarities and stats. An effect that isn't known yet can't be searched, so it gives nothing away.
+- Basket, Potions, Rides and the book have a search box and filters (`src/client/FindBar.luau`). Search looks at names, rarities and stats. An effect that isn't known yet can't be searched, so it gives nothing away.
 - A broom stops a little above the ground, hills included. The rider holds the front end of the handle while it moves.
 - Roblox's mouse lock also uses Left Shift, so it is turned off in `default.project.json`.
 - `src/client/Riders.luau` moves a ride and its rider with the same numbers, so they can't drift apart.
@@ -167,7 +180,7 @@ Basket, Potions, Notebook, Signs, Rides, Quiz, Stats and Awards are items in a b
 ## Rides
 
 - Brooms fly, with a capped speed and height. Boars are faster, stay on the ground and smell mushrooms farther away.
-- Role levels give no rides. Every ride comes from the Ride Wheel in the middle of camp. A spin wins a chest, and the chest opens with one ride. Won rides work in any role.
+- Every ride comes from the Ride Wheel in the middle of camp. A spin wins a chest, and the chest opens with one ride.
 
 | Chest   | Chance  | Rides inside | Extra stats while riding                    | Coins for a repeat |
 | ------- | ------- | ------------ | ------------------------------------------- | ------------------ |
@@ -183,7 +196,7 @@ Basket, Potions, Notebook, Signs, Rides, Quiz, Stats and Awards are items in a b
 - A ride that isn't won yet shows only its silhouette, rarity and exact chance. Its name and colours appear when it is won.
 - **Spinning** works like opening a case: a strip of chests slides past a marker, then a strip of the rides inside. The passing cards are drawn with the real odds, so the strip never fakes a near miss.
 - You can only spin at the wheel. Everyone can spin at once, and the wheel in camp shows the first player's spin. The prize is saved before anything moves, so leaving halfway loses nothing.
-- A spin costs Robux, or is free for winning the daily quiz and for every 25 potions brewed and good mushrooms eaten.
+- A spin is free for passing the daily quiz, or costs Robux.
 - Chests, names, colours and odds are in `src/shared/Chests.luau`, stats in `src/shared/Rides.luau`, and shapes in `src/shared/RideParts.luau`. A test checks that the real odds match the ones on screen.
 - **Rules from Roblox:** the odds are shown above the buy button. Players in countries that ban paid random items can't buy spins, but still get free ones.
 
@@ -193,7 +206,7 @@ Ready-made potions for Robux in the shop. They have no brewer, so they can't cur
 
 ## Leaderboards
 
-A stand behind the spawn shows the top 8 witches (potions brewed), foragers (good mushrooms eaten) and collectors (kinds found). It updates every 90 seconds.
+A stand behind the spawn shows the top 8 gardens (coins a minute), brewers (potions brewed) and collectors (kinds found). It updates every 90 seconds.
 
 ## Cloudcap Climb
 
@@ -224,7 +237,8 @@ Four giant mushrooms, each taller than the last, with a course of smaller caps b
 - Every day at 12:00 UTC (8 PM in Manila, 7 or 8 AM in New York), on every server at once. The doors open 5 minutes before, with a message then and one minute before the start.
 - Anyone can join with the Quiz item, also after it started. Questions they missed count as wrong. Players can hide the quiz and come back.
 - 20 questions, 15 seconds each, with four answers. A question closes early once everyone has answered. Then the right answer and a fun fact show for 5 seconds.
-- **Most right answers wins** 500 coins and a free spin on the ride wheel, with at least 10 of the 20 right. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win.
+- **10 of the 20 right is a pass**, and everyone who passes gets a free spin on the ride wheel.
+- Most right answers also wins 500 coins, with at least a pass. On a tie, everyone in first place gets the whole prize, so a slow connection never costs a win.
 - Everyone else gets 10 coins for each right answer. Never Robux.
 - One prize per player per UTC day, saved in the profile, so changing servers can't pay twice. Winners are per server. Leaving before the end gives nothing.
 - 8 questions are about photos and 12 are text. Each day takes the next ones in the bank, so none comes back the next day. Until a photo has an ID, its question describes the mushroom instead.
@@ -234,10 +248,10 @@ Four giant mushrooms, each taller than the last, with a course of smaller caps b
 ## Poison and potions
 
 - Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one.
-- **A second poisonous mushroom while poisoned kills you.** You wake up healthy in your garden, which also ends a portal trip, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Only the active role loses. Good mushrooms raise the stats again.
+- **A second poisonous mushroom while poisoned kills you.** You wake up healthy in your garden, which also ends a portal trip, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Good mushrooms raise the stats again.
 - The basket warns about it in red. In the tutorial it can't happen: the worse of the two poisons stays instead.
 - The brewer sees which mushroom a potion came from. Nobody else does, so a recipe is theirs to share. Potions from before this have no recipe.
-- A potion raises one stat for 3 minutes, or longer when a witch brewed it. Anyone can drink it.
+- A potion raises one stat for 3 minutes. Anyone can drink it.
 - Only one potion runs at a time. Drinking another ends it early, so the button asks for a second press first.
 - A potion also weakens poison, **only when another player brewed it**.
 - Poison wears off by itself after 10 minutes of playing. Without this, someone alone on a server would stay poisoned.
@@ -291,7 +305,7 @@ The forest is 1,560 studs across. Crossing it takes about 1 minute 40 seconds on
 Everything goes in `Workspace.Map`:
 
 ```
-Camp/          Spawn, Merchant, Cauldron, Shop, Leaderboards
+Camp/          Spawn, Merchant, Shop, Leaderboards
 Ground/  Landmarks/  Trees/  FarTrees/  Undergrowth/  FarUndergrowth/
 Gardens/       Plot1 to Plot8, flat parts that mark each garden, turned toward camp
 PortalSpots/   small parts where a portal can open
@@ -309,6 +323,8 @@ A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open gr
 - [x] Server, screens, map and 200 mushroom models
 - [x] Playtest alone, on a computer and a phone screen
 - [x] Gardens, and a first minute without reading
+- [x] No more roles: gates to far zones, a cauldron at home, spins for passing the quiz and a secret mushroom
+- [ ] Watch how long the first gate takes real players, and adjust `Zones.luau`
 - [ ] Set the server size to 8, one garden for each player
 - [ ] Playtest gardens with two players: nobody can use another player's beds
 - [ ] Watch a few young players try the first minute

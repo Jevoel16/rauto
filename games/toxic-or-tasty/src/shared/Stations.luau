@@ -3,7 +3,7 @@ local Workspace = game:GetService("Workspace")
 local Plot = require("./Plot")
 
 -- How close, in studs, a player has to stand to use each one.
-local DISTANCES = { Merchant = 18, Shop = 18, Wheel = 18, Cauldron = 13 }
+local DISTANCES = { Merchant = 18, Shop = 18, Wheel = 18 }
 
 local Stations = {}
 

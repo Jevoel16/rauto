@@ -64,14 +64,6 @@ function shapes.notebook(add)
 	add("dome", CFrame.new(0.05, 0.68, 0.2), Vector3.new(0.72, 0.46, 0.12), RED)
 end
 
-function shapes.signs(add)
-	add("rod", CFrame.new(0, 0.1, 0), Vector3.new(0.18, 1.9, 0.18), WOOD)
-	add("signBoard", CFrame.new(0, 0.85, 0.08), Vector3.new(1.6, 1.05, 0.18), STRAW)
-	-- A warning mark.
-	add("cone", CFrame.new(0, 0.98, 0.2) * turn(180, 0, 0), Vector3.new(0.3, 0.6, 0.12), RED)
-	add("ball", CFrame.new(0, 0.52, 0.2), Vector3.new(0.2, 0.2, 0.12), RED)
-end
-
 function shapes.rides(add)
 	local tilt = turn(0, 0, -28)
 	add("rod", tilt * CFrame.new(0, 0.2, 0), Vector3.new(0.17, 2.3, 0.17), WOOD)
@@ -85,24 +77,13 @@ function shapes.quiz(add)
 	add("star", CFrame.new(0, 1.15, 0), Vector3.new(1.4, 1.4, 1.2), GOLD)
 end
 
--- A coin purse.
+-- A coin purse, next to the coins on the screen.
 function shapes.stats(add)
 	add("ball", CFrame.new(0, -0.25, 0), Vector3.new(1.35, 1.2, 1.1), LEATHER)
 	add("bristles", CFrame.new(0, 0.5, 0) * turn(180, 0, 0), Vector3.new(0.85, 0.6, 0.75), LEATHER)
 	add("ring", CFrame.new(0, 0.28, 0), Vector3.new(0.62, 1, 0.56), GOLD)
 	add("rod", CFrame.new(0, -0.25, 0.55) * turn(90, 0, 0), Vector3.new(0.62, 0.12, 0.62), GOLD)
 	add("star", CFrame.new(0, -0.25, 0.62), Vector3.new(0.4, 0.4, 0.4), CREAM)
-end
-
--- A cup on a foot, with a star.
-function shapes.awards(add)
-	add("basketBowl", CFrame.new(0, 0.2, 0), Vector3.new(1.3, 1.3, 1.3), GOLD)
-	add("rod", CFrame.new(0, -0.35, 0), Vector3.new(0.24, 0.6, 0.24), GOLD)
-	add("rod", CFrame.new(0, -0.7, 0), Vector3.new(0.85, 0.22, 0.85), WOOD)
-	for _, side in { -1, 1 } do
-		add("ring", CFrame.new(0.72 * side, 0.32, 0) * turn(90, 0, 0), Vector3.new(0.6, 0.6, 0.6), GOLD)
-	end
-	add("star", CFrame.new(0, 0.3, 0.66), Vector3.new(0.6, 0.6, 0.6), CREAM)
 end
 
 -- The rest are only sold in the shop, never carried.
@@ -141,6 +122,13 @@ function shapes.can(add)
 	add("rod", CFrame.new(-0.7, 0.15, 0) * turn(0, 0, 50), Vector3.new(0.2, 1.1, 0.2), GLASS)
 	add("ball", CFrame.new(-1.15, 0.52, 0), Vector3.new(0.4, 0.4, 0.4), GOLD)
 	add("ring", CFrame.new(0.62, 0.1, 0) * turn(90, 0, 0), Vector3.new(0.7, 0.8, 0.8), GOLD)
+end
+
+function shapes.cauldron(add)
+	add("cauldron", CFrame.new(0, -1, 0), Vector3.one * 0.34, Color3.new(1, 1, 1))
+	add("rod", CFrame.new(0, 0.8, 0), Vector3.new(1.75, 0.12, 1.75), GREEN)
+	add("ball", CFrame.new(0.3, 0.95, 0.2), Vector3.new(0.4, 0.4, 0.4), GREEN)
+	add("ball", CFrame.new(-0.35, 0.92, -0.1), Vector3.new(0.26, 0.26, 0.26), GREEN)
 end
 
 -- An old player with a horn.

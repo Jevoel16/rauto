@@ -90,3 +90,17 @@
 **Options:** `Touched` events, prompts, or the server looking at where owners stand.
 **Choice:** the server looks five times a second and buys after 0.7 seconds of standing. It needs no request from the player's device, so there is nothing to fake.
 **Trade-off:** buying feels a moment slower than touching.
+
+## Toxic or Tasty: no more roles
+
+**Problem:** the game became a tycoon, and choosing between Witch and Forager split stats and progress in two.
+**Options:** keep roles as a side system, turn their levels into a garden level, or remove them.
+**Choice:** remove them. Stats and coins now open far zones, so eating, selling and planting all lead to the same goal.
+**Trade-off:** potions no longer last longer with practice. Old saves keep the better of their two sets of stats.
+
+## Toxic or Tasty: hedges on the player's screen
+
+**Problem:** the same zone is open for one player and closed for another.
+**Options:** collision groups on the server, one group for each zone, or a hedge that only exists on the screen of players who need it.
+**Choice:** the hedge on the screen, with the server checking every second who stands where. It also refuses picks in a closed zone.
+**Trade-off:** a cheater can look inside for up to a second before being put back.

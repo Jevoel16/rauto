@@ -22,6 +22,8 @@ local Mushroom = {}
 
 Mushroom.STATS = { "speed", "jump", "nose" } :: { Stat }
 Mushroom.POISON_PERCENT = 40
+-- The place of the secret one in Rarities.
+Mushroom.SECRET = 7
 
 local transitions: { [Status]: { [Event]: Status } } = {
 	growing = { grabbed = "pulled", withered = "gone" },
@@ -70,6 +72,20 @@ function Mushroom.grow(warnings: Signs.Looks, roll: Signs.Roll, day: number): Mu
 		looks = looks,
 		warnings = Signs.found(looks, warnings),
 		poisonous = poisonous,
+		day = day,
+	}
+end
+
+-- Always good, because finding it is hard enough.
+function Mushroom.growSecret(warnings: Signs.Looks, roll: Signs.Roll, day: number): Mushroom
+	local looks = Signs.lookFor(false, warnings, roll)
+	return {
+		status = "growing",
+		kind = Mushroom.pickKind(Mushroom.SECRET, roll),
+		rarity = Mushroom.SECRET,
+		looks = looks,
+		warnings = Signs.found(looks, warnings),
+		poisonous = false,
 		day = day,
 	}
 end

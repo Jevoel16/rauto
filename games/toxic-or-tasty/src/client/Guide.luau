@@ -99,7 +99,8 @@ function Guide.setUp(gui: ScreenGui, onSkip: () -> ())
 	end
 end
 
-function Guide.show(newStep: string, below: number)
+-- On a computer it stands above the small map.
+function Guide.show(newStep: string, above: number)
 	step = newStep
 	card.Visible = step ~= "done" and not isCovered
 	-- On a phone the right side is full, and the chat that fills the left on a computer is closed.
@@ -107,8 +108,8 @@ function Guide.show(newStep: string, below: number)
 		card.AnchorPoint = Vector2.zero
 		card.Position = UDim2.fromOffset(12, 8)
 	else
-		card.AnchorPoint = Vector2.new(1, 0)
-		card.Position = UDim2.new(1, -12, 0, below)
+		card.AnchorPoint = Vector2.one
+		card.Position = UDim2.new(1, -12, 1, -above)
 	end
 	if card.Visible then
 		label.Text = TEXT[step] or ""
@@ -129,7 +130,7 @@ local function nearestMushroom(mushrooms: Instance, position: Vector3): Vector3?
 	for _, model in mushrooms:GetChildren() do
 		local place = (model :: Model):GetPivot().Position
 		local distance = (place - position).Magnitude
-		if math.abs(place.Y) < 3 and distance < best then
+		if math.abs(place.Y) < 3 and distance < best and not model:GetAttribute("Secret") then
 			nearest, best = place, distance
 		end
 	end

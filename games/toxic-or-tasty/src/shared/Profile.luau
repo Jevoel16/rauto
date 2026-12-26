@@ -8,9 +8,9 @@ local Products = require("./Products")
 local Quiz = require("./Quiz")
 local Rarities = require("./Rarities")
 local Rides = require("./Rides")
-local Roles = require("./Roles")
 local Signs = require("./Signs")
 local Tutorial = require("./Tutorial")
+local Zones = require("./Zones")
 
 export type Potion = {
 	id: string,
@@ -31,16 +31,10 @@ export type Entry = { eaten: boolean, brewed: boolean }
 export type Points = { [Mushroom.Stat]: number }
 export type Profile = {
 	coins: number,
-	-- Each role has its own stats, so switching back brings the old ones back.
-	points: { witch: Points, forager: Points },
+	points: Points,
 	levels: { [string]: number },
 	potions: { Potion },
 	health: Health.Health,
-	role: Roles.Role,
-	-- When the role last changed, from os.time().
-	switchedAt: number,
-	-- Potions brewed as a witch and valuable mushrooms eaten as a forager.
-	counts: { witch: number, forager: number },
 	-- Every kind picked so far, by its number as text.
 	notebook: { [string]: Entry },
 	-- The names of the rides won so far.
@@ -56,6 +50,8 @@ export type Profile = {
 	-- The achievements already paid out, by their id.
 	awards: { [string]: boolean },
 	garden: Garden.Garden,
+	-- The far zones that are open, by their id in Zones.
+	zones: { [string]: boolean },
 }
 
 local Profile = {}
@@ -89,7 +85,6 @@ Profile.MAX_PRICE = 100_000
 Profile.BOOST_SECONDS = 180
 Profile.SENSE_STUDS = 40
 Profile.MIN_SENSE_STUDS = 10
-Profile.FREE_ROLL_EVERY = 25
 Profile.MARKET_STRENGTH = 30
 Profile.MARKET_SECONDS = 300
 -- What a paid roll becomes for a player whose country bans paid random items.
@@ -101,16 +96,10 @@ Profile.DEATH_PART = 10
 function Profile.new(): Profile
 	return {
 		coins = 0,
-		points = {
-			witch = { speed = 0, jump = 0, nose = 0 },
-			forager = { speed = 0, jump = 0, nose = 0 },
-		},
-		levels = { basket = 0, boots = 0, lens = 0, gloves = 0, can = 0, musicBox = 0 },
+		points = { speed = 0, jump = 0, nose = 0 },
+		levels = { basket = 0, boots = 0, lens = 0, gloves = 0, can = 0, musicBox = 0, cauldron = 0 },
 		potions = {},
 		health = Health.healthy(),
-		role = "none",
-		switchedAt = 0,
-		counts = { witch = 0, forager = 0 },
 		notebook = {},
 		rides = {},
 		rolls = { free = 0, paid = 0 },
@@ -120,6 +109,7 @@ function Profile.new(): Profile
 		tallies = {},
 		awards = {},
 		garden = Garden.new(),
+		zones = {},
 	}
 end
 
@@ -136,54 +126,6 @@ function Profile.tally(profile: Profile, name: string, by: number?): Profile
 	local tallies = table.clone(profile.tallies)
 	tallies[name] = (tallies[name] or 0) + (by or 1)
 	return with(profile, { tallies = tallies })
-end
-
--- Only the work of the player's own role counts toward its level.
-local function practise(profile: Profile, role: Roles.Role): Profile
-	if profile.role ~= role then
-		return profile
-	end
-	local counts = table.clone(profile.counts)
-	counts[role] += 1
-	local rolls = profile.rolls
-	if (counts.witch + counts.forager) % Profile.FREE_ROLL_EVERY == 0 then
-		rolls = { free = rolls.free + 1, paid = rolls.paid }
-	end
-	return with(profile, { counts = counts, rolls = rolls })
-end
-
-function Profile.chooseRole(profile: Profile, choice: string): Profile?
-	local event: Roles.Event? = if choice == "witch"
-		then "choseWitch"
-		elseif choice == "forager" then "choseForager"
-		else nil
-	local role = event and Roles.next(profile.role, event)
-	return if role then Profile.learnStep(with(profile, { role = role }), "chose") else nil
-end
-
-function Profile.canEverSwitch(profile: Profile): boolean
-	local best = math.max(Roles.level(profile.counts.witch), Roles.level(profile.counts.forager))
-	return best >= Roles.SWITCH_LEVEL
-end
-
-function Profile.switchWait(profile: Profile, now: number): number
-	return math.max(0, profile.switchedAt + Roles.SWITCH_WAIT - now)
-end
-
-function Profile.switchRole(profile: Profile, now: number): Profile?
-	local role = Roles.next(profile.role, "switched")
-	if not role or not Profile.canEverSwitch(profile) or Profile.switchWait(profile, now) > 0 then
-		return nil
-	end
-	return with(profile, { role = role, switchedAt = now })
-end
-
-function Profile.roleLevel(profile: Profile): number
-	return if profile.role == "none" then 0 else Roles.level(profile.counts[profile.role])
-end
-
-local function perk(profile: Profile, role: Roles.Role): number
-	return if profile.role == role then Roles.perk(Profile.roleLevel(profile)) else 1
 end
 
 local function learn(profile: Profile, kind: number, seen: "picked" | "eaten" | "brewed"): Profile
@@ -215,17 +157,14 @@ function Profile.wouldDie(profile: Profile, mushroom: Mushroom.Mushroom): boolea
 	return mushroom.poisonous and profile.health.status == "poisoned" and profile.tutorial == "done"
 end
 
--- A tenth of every stat of the active role is gone for good, and at least 1 of what there is.
+-- A tenth of every stat is gone for good, and at least 1 of what there is.
 local function die(profile: Profile): (Profile, Points)
-	assert(profile.role ~= "none", "choose a role before eating")
-	local points = table.clone(profile.points)
 	local left, lost = {}, {}
-	for stat, value in points[profile.role] do
+	for stat, value in profile.points do
 		lost[stat] = math.ceil(value / Profile.DEATH_PART)
 		left[stat] = value - lost[stat]
 	end
-	points[profile.role] = left
-	return with(profile, { points = points, health = Health.healthy() }), lost
+	return with(profile, { points = left, health = Health.healthy() }), lost
 end
 
 -- Also returns the lost stats when it was deadly.
@@ -237,14 +176,10 @@ function Profile.eat(profile: Profile, mushroom: Mushroom.Mushroom, ride: Rides.
 		local health = Health.poison(profile.health, Profile.poisonFrom(profile, mushroom, ride))
 		return with(Profile.tally(profile, "poisoned"), { health = health })
 	end
-	assert(profile.role ~= "none", "choose a role before eating")
 	local points = table.clone(profile.points)
-	local mine = table.clone(points[profile.role])
-	points[profile.role] = mine
 	local stat = Kinds[mushroom.kind].eatStat
-	mine[stat] = math.min(mine[stat] + rarity.points, Profile.MAX_POINTS)
-	local fed = with(Profile.tally(profile, "eaten"), { points = points })
-	return learn(practise(fed, "forager"), mushroom.kind, "eaten")
+	points[stat] = math.min(points[stat] + rarity.points, Profile.MAX_POINTS)
+	return learn(with(Profile.tally(profile, "eaten"), { points = points }), mushroom.kind, "eaten")
 end
 
 function Profile.priceOf(mushroom: Mushroom.Mushroom, ride: Rides.Ride?): number
@@ -268,13 +203,13 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 	if not mushroom.poisonous then
 		return Profile.tally(profile, "soup")
 	end
-	local brewed = practise(Profile.tally(profile, "brewed"), "witch")
+	local brewed = Profile.tally(profile, "brewed")
 	local potions = table.clone(profile.potions)
 	table.insert(potions, {
 		id = id,
 		stat = Kinds[mushroom.kind].brewStat,
 		strength = Rarities[mushroom.rarity].potion,
-		seconds = math.round(Profile.BOOST_SECONDS * perk(brewed, "witch")),
+		seconds = Profile.BOOST_SECONDS,
 		brewer = userId,
 		price = 0,
 		fromMarket = false,
@@ -292,9 +227,6 @@ function Profile.learnStep(profile: Profile, event: Tutorial.Event): Profile
 	if event == "woke" then
 		after.garden = table.clone(profile.garden)
 		after.garden.waiting += Tutorial.REWARD
-	elseif step == "role" and profile.role ~= "none" then
-		-- A returning player already has one.
-		return Profile.learnStep(after, "chose")
 	end
 	return after
 end
@@ -351,6 +283,21 @@ function Profile.buyForGarden(profile: Profile, id: string): Profile?
 	end
 	local garden = Garden.upgrade(profile.garden, id)
 	return Profile.learnStep(with(profile, { garden = garden, coins = profile.coins - price }), "bought")
+end
+
+function Profile.canOpen(profile: Profile, gate: Zones.Gate): boolean
+	return profile.points[gate.stat] >= gate.need
+end
+
+-- A gate stays open for good, also when a stat drops later. The stat itself isn't used up.
+function Profile.openGate(profile: Profile, id: string): Profile?
+	local gate = Zones.find(id)
+	if not gate or profile.zones[id] or not Profile.canOpen(profile, gate) or profile.coins < gate.price then
+		return nil
+	end
+	local zones = table.clone(profile.zones)
+	zones[id] = true
+	return with(profile, { zones = zones, coins = profile.coins - gate.price })
 end
 
 function Profile.findPotion(profile: Profile, id: string): (Potion?, number?)
@@ -458,14 +405,13 @@ function Profile.grant(profile: Profile, product: string, receipt: string, mayRo
 end
 
 -- One quiz prize a day, so changing servers can't pay twice. Returns nil when today's was already given.
-function Profile.claimQuiz(profile: Profile, prize: Quiz.Prize, now: number): Profile?
+function Profile.claimQuiz(profile: Profile, prize: Quiz.Prize, isWinner: boolean, now: number): Profile?
 	local today = Quiz.day(now)
 	if profile.quizDay >= today then
 		return nil
 	end
 	local played = Profile.tally(profile, "quizzes")
-	-- Only the winner's prize has a spin.
-	return with(if prize.rolls > 0 then Profile.tally(played, "quizWins") else played, {
+	return with(if isWinner then Profile.tally(played, "quizWins") else played, {
 		coins = math.min(profile.coins + prize.coins, Profile.MAX_COINS),
 		rolls = { free = profile.rolls.free + prize.rolls, paid = profile.rolls.paid },
 		quizDay = today,
@@ -493,7 +439,6 @@ function Profile.roll(profile: Profile, mayUsePaid: boolean, roll: Signs.Roll): 
 	return with(profile, { rolls = rolls, rides = rides }), ride, true
 end
 
--- A won ride works in any role.
 function Profile.mayRide(profile: Profile, ride: Rides.Ride): boolean
 	return profile.rides[ride.name] == true
 end
@@ -539,7 +484,7 @@ end
 
 -- Can go below 0 while poisoned, so a beginner feels it too.
 function Profile.stat(profile: Profile, stat: Mushroom.Stat, boost: Boost?): number
-	local value = if profile.role == "none" then 0 else profile.points[profile.role][stat]
+	local value = profile.points[stat]
 	if boost and boost.stat == stat then
 		value += boost.strength
 	end
@@ -552,7 +497,7 @@ end
 -- How far away, in studs, the player can sense a mushroom.
 function Profile.senseRange(profile: Profile, boost: Boost?, ride: Rides.Ride?): number
 	local studs = Profile.SENSE_STUDS + Profile.stat(profile, "nose", boost)
-	return math.max(studs, Profile.MIN_SENSE_STUDS) * perk(profile, "forager") * (if ride then ride.smell else 1)
+	return math.max(studs, Profile.MIN_SENSE_STUDS) * (if ride then ride.smell else 1)
 end
 
 function Profile.walkSpeed(profile: Profile, boost: Boost?): number
@@ -582,8 +527,12 @@ function Profile.read(raw: any): Profile
 	end
 	profile.coins = number(raw.coins, Profile.MAX_COINS)
 	for _, name in Mushroom.STATS do
-		profile.points.witch[name] = number(raw.points.witch[name], Profile.MAX_POINTS)
-		profile.points.forager[name] = number(raw.points.forager[name], Profile.MAX_POINTS)
+		local points = raw.points[name]
+		if raw.points.witch then
+			-- From when each role had its own stats. The better one stays.
+			points = math.max(raw.points.witch[name], raw.points.forager[name])
+		end
+		profile.points[name] = number(points, Profile.MAX_POINTS)
 	end
 	for itemId, item in Equipment do
 		profile.levels[itemId] = number(raw.levels[itemId] or 0, #item.levels)
@@ -609,11 +558,6 @@ function Profile.read(raw: any): Profile
 			secondsLeft = number(raw.health.secondsLeft, Health.POISON_SECONDS),
 		}
 	end
-	assert(raw.role == "none" or raw.role == "witch" or raw.role == "forager", "save has an unknown role")
-	profile.role = raw.role
-	profile.switchedAt = number(raw.switchedAt, math.huge)
-	profile.counts.witch = number(raw.counts.witch, math.huge)
-	profile.counts.forager = number(raw.counts.forager, math.huge)
 	for key, entry in raw.notebook do
 		if Kinds[tonumber(key)] then
 			profile.notebook[key] = { eaten = entry.eaten == true, brewed = entry.brewed == true }
@@ -625,12 +569,14 @@ function Profile.read(raw: any): Profile
 	end
 	profile.rolls.free = number(raw.rolls.free, math.huge)
 	profile.rolls.paid = number(raw.rolls.paid, math.huge)
-	assert(Tutorial.isStep(raw.tutorial), "save has an unknown tutorial step")
-	profile.tutorial = raw.tutorial
+	-- Choosing a role used to be a step.
+	local step = if raw.tutorial == "role" then "read" else raw.tutorial
+	assert(Tutorial.isStep(step), "save has an unknown tutorial step")
+	profile.tutorial = step
 	-- Saves from before the quiz don't have it.
 	profile.quizDay = number(raw.quizDay or 0, math.huge)
 	-- Saves from before the achievements don't have these, but do know how much was eaten and brewed.
-	local tallies = raw.tallies or { eaten = raw.counts.forager, brewed = raw.counts.witch }
+	local tallies: any = raw.tallies or { eaten = raw.counts.forager, brewed = raw.counts.witch }
 	for _, name in Profile.TALLIES do
 		profile.tallies[name] = number(tallies[name] or 0, math.huge)
 	end
@@ -638,6 +584,9 @@ function Profile.read(raw: any): Profile
 		profile.awards[id] = true
 	end
 	profile.garden = Garden.read(raw.garden)
+	for id in raw.zones or {} do
+		profile.zones[id] = true
+	end
 	for _, receipt in raw.receipts do
 		assert(type(receipt) == "string", "save has a bad receipt")
 		table.insert(profile.receipts, receipt)

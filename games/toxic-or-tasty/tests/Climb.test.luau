@@ -32,8 +32,7 @@ assert(#landings == 4 and #steps == 20, "the whole course is in the map")
 
 local function jumpHeight(stat: number): number
 	local profile = Profile.new()
-	profile.role = "witch"
-	profile.points.witch.jump = stat
+	profile.points.jump = stat
 	return Profile.jumpHeight(profile)
 end
 

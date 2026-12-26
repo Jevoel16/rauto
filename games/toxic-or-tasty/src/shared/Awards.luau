@@ -1,9 +1,8 @@
 local Equipment = require("./Equipment")
 local Kinds = require("./Kinds")
-local Mushroom = require("./Mushroom")
 local Profile = require("./Profile")
 local Rides = require("./Rides")
-local Roles = require("./Roles")
+local Zones = require("./Zones")
 
 export type Award = {
 	-- Saved, so never change one.
@@ -36,11 +35,17 @@ local function kindsFound(rarity: number): (Profile.Profile) -> number
 end
 
 local function bestStat(profile: Profile.Profile): number
-	local best = 0
-	for _, stat in Mushroom.STATS do
-		best = math.max(best, profile.points.witch[stat], profile.points.forager[stat])
+	return math.max(profile.points.speed, profile.points.jump, profile.points.nose)
+end
+
+local function gatesOpen(profile: Profile.Profile): number
+	local total = 0
+	for _, gate in Zones.GATES do
+		if profile.zones[gate.id] then
+			total += 1
+		end
 	end
-	return best
+	return total
 end
 
 local function upgrades(profile: Profile.Profile): number
@@ -56,14 +61,6 @@ for _, item in Equipment do
 	allUpgrades += #item.levels
 end
 
-local function bestLevel(profile: Profile.Profile): number
-	return math.max(Roles.level(profile.counts.witch), Roles.level(profile.counts.forager))
-end
-
-local function lowestLevel(profile: Profile.Profile): number
-	return math.min(Roles.level(profile.counts.witch), Roles.level(profile.counts.forager))
-end
-
 local function ridesFrom(chest: number): (Profile.Profile) -> number
 	return function(profile)
 		local total = 0
@@ -76,8 +73,6 @@ local function ridesFrom(chest: number): (Profile.Profile) -> number
 		return total
 	end
 end
-
-local TOP_LEVEL = #Roles.LEVELS
 
 local LIST: { Award } = {
 	{ id = "pick1", name = "First Find", about = "Pick a mushroom", goal = 1, coins = 25, count = tally("picked") },
@@ -165,8 +160,8 @@ local LIST: { Award } = {
 	{
 		id = "kinds200",
 		name = "The Whole Forest",
-		about = `Find all {#Kinds} kinds`,
-		goal = #Kinds,
+		about = `Find {#Kinds - 1} kinds`,
+		goal = #Kinds - 1,
 		coins = 20_000,
 		count = kindsFound(1),
 	},
@@ -303,28 +298,28 @@ local LIST: { Award } = {
 		count = upgrades,
 	},
 	{
-		id = "level5",
-		name = "Knows the Trade",
-		about = "Reach level 5 in a role",
-		goal = 5,
-		coins = 500,
-		count = bestLevel,
+		id = "gate1",
+		name = "Farther Afield",
+		about = "Open a gate to a far zone",
+		goal = 1,
+		coins = 200,
+		count = gatesOpen,
 	},
 	{
-		id = "level10",
-		name = "Master of One",
-		about = "Reach level 10 in a role",
-		goal = TOP_LEVEL,
-		coins = 2_500,
-		count = bestLevel,
-	},
-	{
-		id = "bothLevel10",
-		name = "Two Hats",
-		about = "Reach level 10 as Witch and as Forager",
-		goal = TOP_LEVEL,
+		id = "gateAll",
+		name = "No More Fences",
+		about = "Open the gate to every far zone",
+		goal = #Zones.GATES,
 		coins = 10_000,
-		count = lowestLevel,
+		count = gatesOpen,
+	},
+	{
+		id = "secret1",
+		name = "Our Little Secret",
+		about = "Find the secret mushroom",
+		goal = 1,
+		coins = 5_000,
+		count = kindsFound(7),
 	},
 	{ id = "ride1", name = "Off Your Feet", about = "Win a ride", goal = 1, coins = 100, count = ridesFrom(1) },
 	{

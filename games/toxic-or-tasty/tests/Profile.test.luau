@@ -19,22 +19,20 @@ local function mushroom(poisonous: boolean, rarity: number): any
 	return { status = "held", kind = SPEEDY, rarity = rarity, looks = {}, warnings = {}, poisonous = poisonous }
 end
 
-local beginner = assert(Profile.chooseRole(Profile.new(), "forager"), "chooses a role")
+local beginner = Profile.new()
 -- Everyone else here has finished the tutorial.
 local new = Profile.learnStep(beginner, "skipped")
-local newWitch =
-	Profile.learnStep(assert(Profile.chooseRole(Profile.new(), "witch"), "chooses the other role"), "skipped")
 
 local fed = Profile.eat(new, mushroom(false, 3))
-assert(fed.points.forager.speed == 4 and new.points.forager.speed == 0, "a valuable one adds points to a copy")
+assert(fed.points.speed == 4 and new.points.speed == 0, "a valuable one adds points to a copy")
 local full = new
 for _ = 1, 10 do
 	full = Profile.eat(full, mushroom(false, 6))
 end
-assert(full.points.forager.speed == Profile.MAX_POINTS, "points stop at the maximum")
+assert(full.points.speed == Profile.MAX_POINTS, "points stop at the maximum")
 
 local sick = Profile.eat(fed, mushroom(true, 3))
-assert(sick.points.forager.speed == 4, "poison keeps permanent points")
+assert(sick.points.speed == 4, "poison keeps permanent points")
 assert(Profile.stat(sick, "speed") == -16, "poison lowers the stat")
 assert(Profile.stat(sick, "jump") == -20, "poison lowers every stat")
 
@@ -50,7 +48,7 @@ assert(own and boost, "drinks a potion")
 assert(own.health.status == "poisoned" and #own.potions == 0, "your own potion doesn't cure you")
 assert(Profile.stat(own, BREW_STAT, boost) == 0, "your own potion still boosts")
 
-local helper = Profile.brew(newWitch, mushroom(true, 3), FRIEND, "a")
+local helper = Profile.brew(new, mushroom(true, 3), FRIEND, "a")
 local gave, got = Profile.give(helper, sick, "a")
 assert(gave and got and #gave.potions == 0 and #got.potions == 1, "gives the potion away")
 local cured = Profile.drink(got, "a", ME)
@@ -58,7 +56,7 @@ assert(cured and cured.health.status == "healthy", "a friend's potion cures")
 assert(Profile.drink(new, "a", ME) == nil, "can't drink a potion you don't have")
 assert(Profile.give(new, sick, "a") == nil, "can't give a potion you don't have")
 
-local stocked = newWitch
+local stocked = new
 for _ = 1, Profile.MAX_POTIONS do
 	stocked = Profile.brew(stocked, mushroom(true, 1), ME, "a")
 end
@@ -75,42 +73,9 @@ assert(Profile.buy(rich, "crown") == nil, "rejects an unknown item")
 rich.coins, rich.levels = 1e6, { basket = 3, boots = 0, lens = 0, gloves = 0, can = 0, musicBox = 0 }
 assert(Profile.buy(rich, "basket") == nil, "stops at the last level")
 
-local blank = Profile.new()
-assert(blank.role == "none" and Profile.roleLevel(blank) == 0, "starts without a role")
-assert(not pcall(Profile.eat, blank, mushroom(false, 1)), "can't eat before choosing")
-assert(Profile.chooseRole(blank, "wizard") == nil, "rejects an unknown role")
-assert(Profile.chooseRole(new, "witch") == nil, "can't choose twice")
-assert(fed.counts.forager == 1 and Profile.roleLevel(fed) == 1, "eating levels a forager")
-assert(sick.counts.forager == 1, "a poisonous one doesn't count")
-assert(helper.counts.witch == 1, "brewing levels a witch")
-assert(brewer.counts.witch == 0 and #brewer.potions == 1, "a forager can brew, but it doesn't level the witch")
-assert(Profile.eat(newWitch, mushroom(false, 1)).counts.forager == 0, "a witch can eat without levelling the forager")
-assert(stocked.counts.witch == 10 and Profile.roleLevel(stocked) == 2, "levels up from 5 potions")
-
-assert(Profile.switchRole(fed, 1e9) == nil, "can't switch before level 5")
-local ready = table.clone(fed)
-ready.counts = { witch = 0, forager = 45 }
-local witch = assert(Profile.switchRole(ready, 10_000), "switches at level 5")
-assert(witch.role == "witch" and Profile.stat(witch, "speed") == 0, "a new role starts with its own stats")
-assert(Profile.roleLevel(witch) == 0, "a new role starts at level 0")
-assert(Profile.switchRole(witch, 10_599) == nil, "has to wait 10 minutes")
-local back = assert(Profile.switchRole(witch, 10_600), "switches back after the wait")
-assert(back.role == "forager" and Profile.stat(back, "speed") == 4, "the old stats come back")
-assert(Profile.roleLevel(back) == 5, "the old level comes back")
-local sickReady = Profile.eat(ready, mushroom(true, 1))
-assert((Profile.switchRole(sickReady, 10_000) :: any).health.status == "poisoned", "switching doesn't cure poison")
-
-assert(helper.potions[1].seconds == 198, "a level 1 witch brews 10% longer potions")
-assert(brewer.potions[1].seconds == 180, "a forager brews normal potions")
-local _, long = Profile.drink(got, "a", ME)
-assert(long and long.secondsLeft == 198, "the longer time stays after giving it away")
-local master = table.clone(helper)
-master.potions, master.counts = {}, { witch = 1_500, forager = 0 }
-assert(Profile.brew(master, mushroom(true, 1), ME, "a").potions[1].seconds == 360, "level 10 doubles the time")
+assert(helper.potions[1].seconds == Profile.BOOST_SECONDS, "potions last 3 minutes")
 
 assert(Profile.senseRange(new) == 40, "senses 40 studs at the start")
-assert(math.abs(Profile.senseRange(fed) - 44) < 1e-6, "a level 1 forager senses 10% farther")
-assert(Profile.senseRange(witch) == 40, "the forager perk is off while a witch")
 local nose: any = { stat = "nose", strength = 10, secondsLeft = 180 }
 assert(Profile.senseRange(new, nose) == 50, "a nose potion adds range")
 local poisoned = Profile.eat(new, mushroom(true, 6))
@@ -122,9 +87,9 @@ assert(Profile.walkSpeed(full) == 28, "full speed points add 12")
 
 assert(Profile.read(nil).coins == 0, "a new player starts fresh")
 local loaded: any = Profile.read(brewer)
-assert(loaded.health.strength == 20 and loaded.counts.forager == 1, "keeps poison and progress")
+assert(loaded.health.strength == 20 and loaded.points.speed == 4, "keeps poison and progress")
 assert(#loaded.potions == 1 and loaded.potions[1].brewer == ME, "keeps potions and who brewed them")
-for key, bad in { coins = -1, role = "wizard", points = {} } :: any do
+for key, bad in { coins = -1, tutorial = "fly", points = {} } :: any do
 	local broken: any = table.clone(new)
 	broken[key] = bad
 	assert(not pcall(Profile.read, broken), `rejects a broken {key}`)
@@ -194,7 +159,7 @@ assert(Profile.roll(new, true, rolls(1)) == nil, "can't spin without a spin")
 assert(Profile.roll(paidRoll, false, rolls(1)) == nil, "a restricted player can't use a paid spin")
 local rolled, won, isNew = Profile.roll(paidRoll, true, rolls(1))
 assert(rolled and won and won.name == "Twig Sweeper" and isNew and rolled.rides["Twig Sweeper"], "wins a ride")
-assert(Profile.mayRide(rolled, won) and not Profile.mayRide(new, won), "a won ride works without a role")
+assert(Profile.mayRide(rolled, won) and not Profile.mayRide(new, won), "only a won ride can be used")
 local again = Profile.grant(rolled, "rideRoll", "r4", true)
 local repeated, _, newAgain = Profile.roll(again, true, rolls(1))
 assert(repeated and not newAgain and repeated.coins == 100, "a repeat becomes coins")
@@ -203,16 +168,8 @@ local mythic = Profile.roll(paidRoll, true, function(most)
 end)
 assert(mythic and mythic.rides["The First Boar"], "the highest numbers win the rarest ride")
 
-local practised = new
-for _ = 1, 25 do
-	practised = Profile.eat(practised, mushroom(false, 1))
-end
-assert(practised.rolls.free == 1, "25 good mushrooms earn a free roll")
-assert(Profile.roll(practised, false, rolls(1)), "anyone can use a free roll")
 local best = Rides.find("The First Boar")
-local expert = table.clone(practised)
-expert.counts = { witch = 0, forager = 250 }
-assert(#Profile.ridesOf(expert) == 0, "level 10 gives no free ride")
+local expert = table.clone(new)
 assert(Profile.senseRange(expert, nil, best) > Profile.senseRange(expert), "a boar smells farther")
 assert(Profile.rideSpeed(Profile.eat(expert, mushroom(true, 3)), best) == best.speed - 4, "poison slows a ride")
 local reloaded = Profile.read(rolled)
@@ -235,7 +192,7 @@ assert(beginner.tutorial == "find" and started.tutorial == "plant", "picking mov
 assert(Profile.learnStep(beginner, "skipped").garden.waiting == 0, "skipping pays nothing")
 assert(Profile.read(started).tutorial == "plant", "keeps the tutorial step")
 
--- The first minute of a new player, before choosing a role.
+-- The first minute of a new player.
 local first = Profile.learnStep(Profile.new(), "picked")
 first = assert(Profile.plant(first, 1, mushroom(false, 1), 0), "plants the first one")
 assert(first.tutorial == "wake" and #select(2, Profile.tend(first, 9, 1)) == 0, "it sprouts for a moment")
@@ -245,10 +202,7 @@ assert(Profile.buyForGarden(first, "beds") == nil, "they have to be collected fi
 local collected, gained = Profile.collect(first)
 assert(gained == 25 and collected.coins == 25 and collected.tutorial == "grow", "stepping on them collects them")
 local bigger = assert(Profile.buyForGarden(collected, "beds"), "and they pay for a new bed")
-assert(bigger.coins == 0 and #bigger.garden.beds == 5 and bigger.tutorial == "role", "then comes the role")
-assert(assert(Profile.chooseRole(bigger, "witch")).tutorial == "read", "and then the signs")
-collected.role = "witch"
-assert(assert(Profile.buyForGarden(collected, "beds")).tutorial == "read", "a returning player keeps their role")
+assert(bigger.coins == 0 and #bigger.garden.beds == 5 and bigger.tutorial == "read", "then come the signs")
 local later = assert(Profile.plant(new, 1, mushroom(false, 1), 0), "plants after the tutorial")
 assert(later.garden.beds[1].wakesAt == 30 and later.tutorial == "done", "with the normal time")
 assert(Profile.read(bigger).garden.beds[1].status == "earning", "the garden is saved")
@@ -258,11 +212,13 @@ assert((Profile.eat(beginner, mushroom(true, 6)).health :: any).strength == 10, 
 assert((Profile.eat(new, mushroom(true, 6)).health :: any).strength == 50, "later poison is not")
 
 local NOON = 20_000 * 86_400 + 12 * 3_600
-local winner = assert(Profile.claimQuiz(new, { coins = 500, rolls = 1 }, NOON), "pays the quiz prize")
+local winner = assert(Profile.claimQuiz(new, { coins = 500, rolls = 1 }, true, NOON), "pays the quiz prize")
 assert(winner.coins == new.coins + 500 and winner.rolls.free == new.rolls.free + 1, "coins and a free roll")
 assert(#Profile.ridesOf(Profile.roll(winner, false, rolls(1))) == 1, "the quiz spin wins a ride")
-assert(Profile.claimQuiz(winner, { coins = 500, rolls = 1 }, NOON + 600) == nil, "once a day")
-assert(Profile.claimQuiz(winner, { coins = 30, rolls = 0 }, NOON + 86_400), "again tomorrow")
+assert(Profile.claimQuiz(winner, { coins = 500, rolls = 1 }, true, NOON + 600) == nil, "once a day")
+local passed = assert(Profile.claimQuiz(winner, { coins = 100, rolls = 1 }, false, NOON + 86_400), "again tomorrow")
+assert(passed.rolls.free == winner.rolls.free + 1, "passing is enough for a spin")
+assert(passed.tallies.quizWins == 1 and passed.tallies.quizzes == 2, "but it isn't a win")
 assert(Profile.read(winner).quizDay == 20_000, "the day is saved")
 local old: any = table.clone(winner)
 old.quizDay = nil
@@ -271,21 +227,19 @@ assert(Profile.read(old).quizDay == 0, "reads a save from before the quiz")
 -- A second poisonous mushroom while poisoned is deadly.
 local strong = table.clone(new)
 strong.tutorial = "done"
-strong.role = "forager"
-strong.points = { witch = { speed = 50, jump = 50, nose = 50 }, forager = { speed = 40, jump = 5, nose = 0 } }
+strong.points = { speed = 40, jump = 5, nose = 0 }
 local once, nothing = Profile.eat(strong, mushroom(true, 2))
 assert(once.health.status == "poisoned" and nothing == nil, "the first one only poisons")
-assert(once.points.forager.speed == 40, "and takes nothing for good")
+assert(once.points.speed == 40, "and takes nothing for good")
 assert(
 	Profile.wouldDie(once, mushroom(true, 1)) and not Profile.wouldDie(once, mushroom(false, 1)),
 	"only poison is deadly"
 )
 local dead, lost = Profile.eat(once, mushroom(true, 1))
 assert(lost and lost.speed == 4 and lost.jump == 1 and lost.nose == 0, "loses a tenth, at least 1 of what there is")
-assert(dead.points.forager.speed == 36 and dead.points.forager.jump == 4, "for good")
-assert(dead.points.witch.speed == 50, "the other role keeps its stats")
+assert(dead.points.speed == 36 and dead.points.jump == 4, "for good")
 assert(dead.health.status == "healthy", "and comes back without poison")
-assert(once.points.forager.speed == 40, "the old profile isn't changed")
+assert(once.points.speed == 40, "the old profile isn't changed")
 local fedAgain = dead
 for _ = 1, 40 do
 	fedAgain = Profile.eat(fedAgain, mushroom(false, 1))
@@ -293,7 +247,7 @@ end
 local function sum(points: any): number
 	return points.speed + points.jump + points.nose
 end
-assert(sum(fedAgain.points.forager) == sum(dead.points.forager) + 40, "good mushrooms raise the stats again")
+assert(sum(fedAgain.points) == sum(dead.points) + 40, "good mushrooms raise the stats again")
 local learner = table.clone(once)
 learner.tutorial = "decide"
 local spared, none = Profile.eat(learner, mushroom(true, 1))
@@ -306,7 +260,7 @@ assert(Profile.read(helper).potions[1].kind == SPEEDY, "and after a save")
 local early: any = table.clone(helper)
 early.potions = { table.clone(helper.potions[1]) }
 early.potions[1].kind = nil
-early.tallies, early.awards = nil, nil
+early.tallies, early.awards, early.counts = nil, nil, { witch = 1, forager = 0 }
 local upgraded = Profile.read(early)
 assert(upgraded.potions[1].kind == nil and upgraded.tallies.brewed == 1, "reads a save from before achievements")
 early.potions[1].kind = 9_999
@@ -327,3 +281,13 @@ assert(Profile.equipment(new, "can") == 10, "everyone can water a little")
 local oldSave = table.clone(new) :: any
 oldSave.levels = { basket = 1, boots = 0, lens = 0 }
 assert(Profile.read(oldSave).levels.gloves == 0, "reads a save from before the new equipment")
+
+-- A save from when there were roles.
+local withRoles = table.clone(new) :: any
+withRoles.points = { witch = { speed = 3, jump = 9, nose = 0 }, forager = { speed = 7, jump = 2, nose = 1 } }
+withRoles.role, withRoles.switchedAt, withRoles.counts = "witch", 5, { witch = 2, forager = 3 }
+withRoles.tutorial, withRoles.zones, withRoles.tallies = "role", nil, nil
+local merged = Profile.read(withRoles)
+assert(merged.points.speed == 7 and merged.points.jump == 9 and merged.points.nose == 1, "keeps the best stats")
+assert(merged.tutorial == "read" and next(merged.zones) == nil, "goes on after the role step")
+assert(merged.tallies.eaten == 3 and merged.tallies.brewed == 2, "keeps what was eaten and brewed")

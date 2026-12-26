@@ -1,7 +1,7 @@
 local Kinds = require("../src/shared/Kinds")
 
-assert(#Kinds == 200, "there are 200 kinds")
-local names, looks, perRarity = {}, {}, { 0, 0, 0, 0, 0, 0 }
+assert(#Kinds == 201, "there are 200 kinds and a secret one")
+local names, looks, perRarity = {}, {}, { 0, 0, 0, 0, 0, 0, 0 }
 for _, kind in Kinds do
 	local look = `{kind.palette} {kind.pattern}`
 	assert(not names[kind.name], `two kinds are called {kind.name}`)
@@ -10,4 +10,4 @@ for _, kind in Kinds do
 	names[kind.name], looks[look] = true, true
 	perRarity[kind.rarity] += 1
 end
-assert(table.concat(perRarity, " ") == "60 50 40 25 15 10", "rarer groups have fewer kinds")
+assert(table.concat(perRarity, " ") == "60 50 40 25 15 10 1", "rarer groups have fewer kinds")

@@ -2,16 +2,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Awards = require(ReplicatedStorage.Shared.Awards)
 local Finder = require(ReplicatedStorage.Shared.Finder)
+local commas = require(ReplicatedStorage.Shared.commas)
 
 local Ui = require(script.Parent.Ui)
 
 local AwardsPage = {}
-
-local function commas(value: number): string
-	local text = string.reverse(tostring(value))
-	text = string.gsub(text, "(%d%d%d)", "%1,")
-	return (string.gsub(string.reverse(text), "^,", ""))
-end
 
 local function addBar(parent: Instance, order: number, share: number)
 	local back = Ui.make("Frame", parent, {

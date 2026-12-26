@@ -4,12 +4,9 @@ export type Item = { id: string, name: string }
 local Items: { Item } = {
 	{ id = "basket", name = "Basket" },
 	{ id = "potions", name = "Potions" },
-	{ id = "notebook", name = "Notebook" },
-	{ id = "signs", name = "Signs" },
 	{ id = "rides", name = "Rides" },
 	{ id = "quiz", name = "Quiz" },
-	{ id = "stats", name = "Stats" },
-	{ id = "awards", name = "Awards" },
+	{ id = "notebook", name = "Book" },
 }
 
 return Items

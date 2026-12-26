@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Garden = require(ReplicatedStorage.Shared.Garden)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local ROWS = 8
@@ -18,23 +19,24 @@ local function kindsFound(profile: Profile.Profile): number
 	return count
 end
 
+-- "part" is the name of the board in the map.
 local BOARDS = {
 	{
 		part = "Witches",
-		title = "Top witches",
-		unit = "potions",
-		store = "TopWitches",
+		title = "Top gardens",
+		unit = "a minute",
+		store = "TopGardens",
 		score = function(profile: Profile.Profile)
-			return profile.counts.witch
+			return Garden.income(profile.garden)
 		end,
 	},
 	{
 		part = "Foragers",
-		title = "Top foragers",
-		unit = "eaten",
-		store = "TopForagers",
+		title = "Top brewers",
+		unit = "potions",
+		store = "TopBrewers",
 		score = function(profile: Profile.Profile)
-			return profile.counts.forager
+			return profile.tallies.brewed or 0
 		end,
 	},
 	{ part = "Collectors", title = "Top collectors", unit = "kinds", store = "TopCollectors", score = kindsFound },

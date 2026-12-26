@@ -1,6 +1,7 @@
 local Awards = require("../src/shared/Awards")
 local Kinds = require("../src/shared/Kinds")
 local Profile = require("../src/shared/Profile")
+local Zones = require("../src/shared/Zones")
 
 assert(#Awards.LIST >= 30, "at least 30 achievements")
 local ids, names = {}, {}
@@ -25,13 +26,14 @@ assert(#select(2, Awards.collect(Profile.read(paid))) == 0, "and not again after
 
 -- Everything at its highest, to prove that each achievement can be reached.
 local full = Profile.new()
-full.role = "witch"
 for _, name in Profile.TALLIES do
 	full = Profile.tally(full, name, 1_000_000)
 end
-full.counts = { witch = 250, forager = 250 }
-full.points.witch.speed = Profile.MAX_POINTS
-full.levels = { basket = 3, boots = 3, lens = 2, gloves = 3, can = 3, musicBox = 1 }
+for _, gate in Zones.GATES do
+	full.zones[gate.id] = true
+end
+full.points.speed = Profile.MAX_POINTS
+full.levels = { basket = 3, boots = 3, lens = 2, gloves = 3, can = 3, musicBox = 1, cauldron = 1 }
 for number in Kinds do
 	full.notebook[tostring(number)] = { eaten = false, brewed = false }
 end
@@ -48,7 +50,7 @@ assert(#all == #Awards.LIST, `only {#all} of {#Awards.LIST} can be reached`)
 assert(Awards.countDone(Awards.progress(done)) == #Awards.LIST, "all count as done")
 
 -- Dying can take a stat below its goal again.
-done.points.witch.speed = 0
+done.points.speed = 0
 assert(Awards.countDone(Awards.progress(done)) == #Awards.LIST, "a finished one stays finished")
 assert(Awards.countDone(Awards.progress(full)) == 0, "nothing counts as done before it is paid")
 

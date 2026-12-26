@@ -3,7 +3,6 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Chests = require(ReplicatedStorage.Shared.Chests)
 local Colors = require(ReplicatedStorage.Shared.Colors)
@@ -16,11 +15,10 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
-local Roles = require(ReplicatedStorage.Shared.Roles)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 local Stations = require(ReplicatedStorage.Shared.Stations)
 local Trade = require(ReplicatedStorage.Shared.Trade)
-local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
+local commas = require(ReplicatedStorage.Shared.commas)
 
 local AwardsPage = require(script.Parent.AwardsPage)
 local Chest = require(script.Parent.Chest)
@@ -36,9 +34,9 @@ for _, chest in Chests do
 end
 local SHELVES = {
 	{ name = "For the forest", items = { "basket", "gloves", "boots", "lens" } },
-	{ name = "For gardens", items = { "can", "musicBox" } },
+	{ name = "For gardens", items = { "cauldron", "can", "musicBox" } },
 }
--- What a level gives. The music box has nothing to upgrade.
+-- What a level gives. The cauldron and the music box have nothing to upgrade.
 local EFFECTS: { [string]: string } = {
 	basket = "%d slots",
 	gloves = "+%d%% yellow zone",
@@ -46,7 +44,7 @@ local EFFECTS: { [string]: string } = {
 	lens = "%d signs marked",
 	can = "%d%% less to wait",
 }
-local USES = { { "Eat", "eat" }, { "Plant", "plant" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } }
+local USES = { { "Plant", "plant" }, { "Eat", "eat" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } }
 -- Where a player spends or earns, so the coins show at the top.
 local COIN_PAGES = { basket = true, shop = true, stall = true, potions = true }
 local ABOUT = {
@@ -55,6 +53,7 @@ local ABOUT = {
 	lens = "Marks warning signs on what you pick.",
 	gloves = "Make careful pulls easier.",
 	can = "Water sprouts so they wake up sooner. Helping in other gardens pays coins.",
+	cauldron = "Stands in your garden. Turns poisonous mushrooms into potions.",
 	musicBox = "Stands in your garden. Anyone can press it, and every Capling dances.",
 }
 local TITLES = {
@@ -65,11 +64,15 @@ local TITLES = {
 	shop = "Shop",
 	rides = "Rides",
 	wheel = "Ride Wheel",
-	choose = "Choose your role",
-	stats = "Your stats",
 	awards = "Achievements",
 }
 local TOP = 46
+-- The pages of the book, next to each other at the top.
+local TABS = {
+	{ page = "notebook", name = "Mushrooms" },
+	{ page = "signs", name = "Signs" },
+	{ page = "awards", name = "Awards" },
+}
 local RARITY_FILTERS = { Finder.ALL }
 for _, rarity in Rarities do
 	table.insert(RARITY_FILTERS, rarity.name)
@@ -93,8 +96,6 @@ export type Page =
 	| "shop"
 	| "rides"
 	| "wheel"
-	| "choose"
-	| "stats"
 	| "awards"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
@@ -109,6 +110,8 @@ local title: TextLabel
 local content: ScrollingFrame
 local closeButton: TextButton
 local purse: TextLabel
+local tabs: { [string]: TextButton } = {}
+local tabRow: Frame
 local latest: any
 local latestResults: { Result } = {}
 local stall: any = { sellerId = 0, sellerName = "", potions = {} }
@@ -232,7 +235,7 @@ local function drawBasket(state: any)
 		Ui.text(content, "Nothing here yet. Listen for an announcement, then hold E or tap a mushroom to pick it.")
 	end
 	local isHome = Stations.isInGarden(player)
-	local canBrew, canSell = Stations.isNear(player, "Cauldron"), Stations.isNear(player, "Merchant")
+	local canBrew, canSell = isHome and state.hasCauldron, Stations.isNear(player, "Merchant")
 	-- Smaller on a phone, so the signs and the buttons fit without scrolling.
 	local picture = if isSmall then 48 else 84
 	local shown = 0
@@ -266,13 +269,14 @@ local function drawBasket(state: any)
 			if choice[2] == "plant" and not state.hasGarden then
 				continue
 			end
-			local color = if choice[2] == "drop" then Ui.MUTED else Ui.AMBER
+			-- Planting is the main choice, so only that one stands out.
+			local color = if choice[2] == "plant" then Ui.AMBER elseif choice[2] == "drop" then Ui.MUTED else Ui.CREAM
 			if choice[2] == "eat" and isRisky then
 				color = Ui.RED
 			end
 			local label = choice[1]
 			if choice[2] == "brew" and not canBrew then
-				label, color = "Brew at the cauldron", Ui.MUTED
+				label, color = if state.hasCauldron then "Brew at home" else "Needs a cauldron", Ui.MUTED
 			elseif choice[2] == "sell" and not canSell then
 				label, color = "Sell at the merchant", Ui.MUTED
 			elseif choice[2] == "plant" and not isHome then
@@ -315,7 +319,7 @@ local function recipeOf(potion: any): string?
 end
 
 local function potionEntry(potion: any): Finder.Entry
-	local stat = string.upper(string.sub(potion.stat, 1, 1)) .. string.sub(potion.stat, 2)
+	local stat = Ui.capital(potion.stat)
 	local maker = if potion.own then "Yours" else "Others'"
 	local origin = if potion.fromMarket then "market" else maker
 	return { words = { stat, origin, recipeOf(potion) or "" }, tags = { stat, maker } }
@@ -389,7 +393,7 @@ local function drawPotions(state: any, friend: Player?)
 	Ui.text(
 		content,
 		if #state.potions == 0
-			then "No potions. Brew a poisonous mushroom at the cauldron to make one."
+			then "No potions. Buy a cauldron for your garden and brew a poisonous mushroom."
 			else "Set a price and other players can press E on you to buy.",
 		{ TextColor3 = Ui.MUTED }
 	)
@@ -628,7 +632,7 @@ local function drawRides(state: any)
 	)
 	Ui.text(
 		wheel,
-		"Spin the wheel in the middle of camp for chests with rides inside. Winning the daily quiz gives you a free spin.",
+		"Spin the wheel in the middle of camp for chests with rides inside. Passing the daily quiz gives you a free spin.",
 		{ LayoutOrder = 2, TextColor3 = Ui.MUTED }
 	)
 end
@@ -741,92 +745,10 @@ local function drawWheel(state: any)
 		end
 		addChestTile(grid, index, won)
 	end
-	Ui.text(
-		chests,
-		`You get a free spin for every {Profile.FREE_ROLL_EVERY} potions brewed or good mushrooms eaten.`,
-		{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
-	)
+	Ui.text(chests, "Pass the daily quiz to get a free spin.", { LayoutOrder = 3, TextColor3 = Ui.MUTED })
 	if state.mayBuyRolls and isSold("rideRoll") then
 		addPurchase(row(3), 1, "rideRoll")
 	end
-end
-
-local STAT_ABOUT = { speed = "Walking speed", jump = "Jumping height", nose = "How far you smell mushrooms" }
-
-local function clockText(seconds: number): string
-	return `{seconds // 60}:{string.format("%02d", seconds % 60)}`
-end
-
-local function switchWait(state: any): number
-	return math.max(0, math.ceil(state.switchAt - Workspace:GetServerTimeNow()))
-end
-
-local function drawStats(state: any)
-	local numbers = row(1)
-	Ui.text(numbers, `{state.coins} coins`, { LayoutOrder = 1, Font = Ui.TITLE, TextSize = 22, TextColor3 = Ui.AMBER })
-	for order, stat in { "speed", "jump", "nose" } do
-		local name = string.upper(string.sub(stat, 1, 1)) .. string.sub(stat, 2)
-		Ui.text(numbers, `{name}: {state.stats[stat]}`, { LayoutOrder = order * 2, TextSize = 18 })
-		Ui.text(numbers, STAT_ABOUT[stat], { LayoutOrder = order * 2 + 1, TextSize = 14, TextColor3 = Ui.MUTED })
-	end
-
-	local role = row(2)
-	local name = if state.role == "witch" then "Witch" else "Forager"
-	local other = if state.role == "witch" then "Forager" else "Witch"
-	Ui.text(role, `{name}, level {state.roleLevel}`, { LayoutOrder = 1, TextSize = 18 })
-	if not state.canSwitch then
-		Ui.text(role, `Reach level {Roles.SWITCH_LEVEL} to unlock the {other} too.`, {
-			LayoutOrder = 2,
-			TextColor3 = Ui.MUTED,
-		})
-		return
-	end
-	local wait = switchWait(state)
-	local label = if wait > 0 then `Switch in {clockText(wait)}` else `Switch to {other}`
-	local button = Ui.button(role, label, if wait > 0 then Ui.MUTED else Ui.CREAM, function()
-		Act:FireServer("switchRole")
-	end)
-	button.LayoutOrder = 2
-end
-
-local CHOICES = {
-	{
-		id = "witch",
-		name = "Witch",
-		about = "Levels up by brewing poisonous mushrooms. Your potions last longer with each level.",
-	},
-	{
-		id = "forager",
-		name = "Forager",
-		about = "Levels up by eating good mushrooms. Each level lets you smell farther.",
-	},
-}
-
-local function drawChoices()
-	-- Side by side, so a phone shows both without scrolling.
-	local pair = Ui.make("Frame", content, {
-		LayoutOrder = 1,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Size = UDim2.fromScale(1, 0),
-		BackgroundTransparency = 1,
-	})
-	Ui.list(pair, 8, true)
-	for order, choice in CHOICES do
-		local card = row(order, pair)
-		card.Size = UDim2.new(0.5, -4, 0, 0)
-		Ui.text(card, choice.name, { LayoutOrder = 1, TextSize = 20, Font = Ui.TITLE })
-		Ui.text(card, choice.about, { LayoutOrder = 2 })
-		local button = Ui.button(card, `Be a {choice.name}`, Ui.AMBER, function()
-			Act:FireServer("chooseRole", choice.id)
-		end)
-		button.LayoutOrder = 3
-	end
-	Ui.text(
-		content,
-		`Both roles can eat, plant, sell and brew. Reach level {Roles.SWITCH_LEVEL} to unlock the other role. `
-			.. "Each role keeps its own level and stats while you play the other.",
-		{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
-	)
 end
 
 local function drawShop(state: any)
@@ -857,7 +779,7 @@ local function drawShop(state: any)
 			end
 			if nextLevel then
 				local canPay = state.coins >= nextLevel.price
-				local text = `{if effect then "Upgrade" else "Buy"} for {nextLevel.price} coins`
+				local text = `{if effect then "Upgrade" else "Buy"} for {commas(nextLevel.price)} coins`
 				local button = Ui.button(column, text, if canPay then Ui.AMBER else Ui.MUTED, function()
 					Act:FireServer("buy", itemId)
 				end)
@@ -922,6 +844,15 @@ function Panel.setUp(gui: ScreenGui)
 		TextColor3 = Ui.AMBER,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
+	tabRow = Ui.make("Frame", frame, { Size = UDim2.new(1, -90, 0, 40), BackgroundTransparency = 1, Visible = false })
+	Ui.list(tabRow, 6, true)
+	for index, tab in TABS do
+		local button = Ui.button(tabRow, tab.name, Ui.MUTED, function()
+			Panel.show(tab.page :: any)
+		end)
+		button.LayoutOrder = index
+		tabs[tab.page] = button
+	end
 	closeButton = Ui.button(frame, "Close", Ui.CREAM, function()
 		Panel.show("closed")
 	end)
@@ -968,7 +899,7 @@ local function contents(state: any, friend: Player?): any
 			clues,
 			state.tutorial,
 			state.health.status,
-			Stations.isNear(player, "Cauldron"),
+			state.hasCauldron,
 			Stations.isNear(player, "Merchant"),
 			Stations.isInGarden(player),
 			state.hasFreeBed,
@@ -981,10 +912,6 @@ local function contents(state: any, friend: Player?): any
 		return { state.notebook, sheet }
 	elseif page == "signs" then
 		return { latestResults, clues, math.ceil(state.secondsToChange / 60) }
-	elseif page == "choose" then
-		return {}
-	elseif page == "stats" then
-		return { state.coins, state.stats, state.role, state.roleLevel, state.canSwitch, switchWait(state) }
 	elseif page == "wheel" then
 		return { state.rolls, state.mayBuyRolls, state.rides, openChest }
 	elseif page == "awards" then
@@ -1007,16 +934,14 @@ end
 
 function Panel.draw(state: any, results: { Result })
 	latest, latestResults = state, results
-	-- After the garden, a new player has to choose before anything else opens.
-	if state and state.role == "none" and not Tutorial.isInGarden(state.tutorial) then
-		page = "choose"
-	elseif page == "choose" then
-		page = "closed"
-	end
-	closeButton.Visible = page ~= "choose"
 	frame.Visible = page ~= "closed" and state ~= nil
+	tabRow.Visible = tabs[page] ~= nil
+	title.Visible = not tabRow.Visible
+	for name, button in tabs do
+		button.BackgroundColor3 = if name == page then Ui.AMBER else Ui.MUTED
+	end
 	purse.Visible = COIN_PAGES[page] == true
-	purse.Text = if state then `{state.coins} coins` else ""
+	purse.Text = if state then `{commas(state.coins)} coins` else ""
 	if not frame.Visible then
 		drawn = ""
 		return
@@ -1056,10 +981,6 @@ function Panel.draw(state: any, results: { Result })
 		end
 	elseif page == "wheel" then
 		drawWheel(state)
-	elseif page == "stats" then
-		drawStats(state)
-	elseif page == "choose" then
-		drawChoices()
 	else
 		drawShop(state)
 	end
@@ -1085,6 +1006,11 @@ function Panel.show(newPage: Page)
 	end
 	content.CanvasPosition = Vector2.zero
 	Panel.draw(latest, latestResults)
+end
+
+-- Whether the page belongs to the book.
+function Panel.isInBook(): boolean
+	return tabs[page] ~= nil
 end
 
 function Panel.page(): Page
@@ -1116,7 +1042,7 @@ function Panel.refresh()
 		then
 			Panel.show("closed")
 		end
-	elseif page == "potions" or page == "stats" or page == "basket" then
+	elseif page == "potions" or page == "basket" then
 		Panel.draw(latest, latestResults)
 	end
 end

@@ -13,6 +13,7 @@ return {
 		rgb(168, 98, 196),
 		rgb(240, 164, 52),
 		rgb(232, 78, 88),
+		rgb(196, 208, 255),
 	},
 	-- In the same order as the palette names in Kinds.
 	palettes = {
@@ -41,5 +42,7 @@ return {
 		{ cap = rgb(96, 168, 234), accent = rgb(250, 250, 240), stem = rgb(222, 236, 246), material = M.Marble },
 		{ cap = rgb(190, 112, 66), accent = rgb(70, 158, 140), stem = rgb(232, 200, 170), material = M.Metal },
 		{ cap = rgb(238, 232, 224), accent = rgb(190, 150, 206), stem = rgb(250, 248, 242), material = M.Marble },
+		-- Only the secret mushroom.
+		{ cap = rgb(58, 60, 112), accent = rgb(214, 224, 255), stem = rgb(206, 212, 236), material = M.Marble },
 	},
 }

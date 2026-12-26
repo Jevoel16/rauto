@@ -76,4 +76,14 @@ for palette, first in PALETTES do
 	end
 end
 
+-- Never grows by chance: see Field.growSecret.
+table.insert(Kinds, {
+	name = "Moonlit Whisper",
+	palette = #PALETTES + 1,
+	pattern = "star",
+	rarity = 7,
+	eatStat = "nose",
+	brewStat = "speed",
+})
+
 return Kinds

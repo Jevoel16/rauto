@@ -9,6 +9,7 @@ local spots = {
 	{ spot = Plot.BASKET, width = Plot.PAD_WIDTH + 0.6 },
 	{ spot = Plot.SPAWN, width = 1 },
 	{ spot = Plot.MUSIC, width = 3 },
+	{ spot = Plot.CAULDRON, width = 3.6 },
 }
 for _, bed in Plot.BEDS do
 	table.insert(spots, { spot = bed, width = Plot.BED_WIDTH })

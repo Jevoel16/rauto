@@ -141,8 +141,10 @@ assert(tied[1].place == 1 and tied[2].place == 1 and tied[1].isWinner and tied[2
 assert(tied[3].place == 3 and not tied[3].isWinner, "the next one is third")
 assert(Quiz.prize(tied[2]).rolls == 1 and Quiz.prize(tied[2]).coins == 500, "both get the whole top prize")
 assert(Quiz.prize(tied[3]).coins == 70 and Quiz.prize(tied[3]).rolls == 0, "others are paid for each right answer")
-assert(Quiz.rank({ entrant("A", Quiz.LEAST_TO_WIN) })[1].isWinner, "enough right answers win alone")
-local short = Quiz.rank({ entrant("A", Quiz.LEAST_TO_WIN - 1) })[1]
+assert(Quiz.rank({ entrant("A", Quiz.LEAST_TO_PASS) })[1].isWinner, "enough right answers win alone")
+local short = Quiz.rank({ entrant("A", Quiz.LEAST_TO_PASS - 1) })[1]
 assert(short.place == 1 and not short.isWinner, "first place with too few doesn't win")
 assert(Quiz.prize(short).coins == 90 and Quiz.prize(short).rolls == 0, "but is still paid for each right answer")
 assert(Quiz.COINS_EACH * Quiz.QUESTIONS < Quiz.TOP_PRIZE.coins, "winning always pays more")
+local passed = Quiz.prize({ userId = 1, name = "A", correct = Quiz.LEAST_TO_PASS, place = 2, isWinner = false })
+assert(passed.rolls == 1 and passed.coins == 100, "everyone who passes gets a spin")

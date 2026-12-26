@@ -10,7 +10,8 @@ export type Rarity = {
 	sprout: number,
 }
 
--- Weights add up to 1000, so a weight of 5 is a 0.5% chance.
+-- Weights add up to 1000, and the secret one has none because it never grows by chance.
+-- So a weight of 5 is a 0.5% chance.
 local Rarities: { Rarity } = {
 	{ name = "Common", weight = 500, price = 10, points = 1, poison = 10, potion = 10, income = 2, sprout = 30 },
 	{ name = "Uncommon", weight = 270, price = 25, points = 2, poison = 15, potion = 15, income = 4, sprout = 60 },
@@ -27,6 +28,16 @@ local Rarities: { Rarity } = {
 		sprout = 420,
 	},
 	{ name = "Mythic", weight = 5, price = 5_000, points = 30, poison = 50, potion = 50, income = 300, sprout = 600 },
+	{
+		name = "Secret",
+		weight = 0,
+		price = 25_000,
+		points = 40,
+		poison = 50,
+		potion = 50,
+		income = 600,
+		sprout = 900,
+	},
 }
 
 return Rarities

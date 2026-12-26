@@ -549,41 +549,6 @@ local function dressCamp()
 		local beam = base * CFrame.new(0, 8.5, -2) * CFrame.Angles(0, 0, math.pi / 2)
 		add(stall, "log", beam, Vector3.new(0.55, 10.5, 0.55), nil)
 	end
-	local cauldron = camp.Cauldron
-	local pot = cauldron.Pot
-	hide(pot)
-	cauldron.Rim:Destroy()
-	add(cauldron, "cauldron", CFrame.new(flat(pot.Position) + Vector3.new(0, 0.6, 0)), Vector3.one, nil)
-	cauldron.Brew.CFrame = CFrame.new(flat(pot.Position) + Vector3.new(0, 6, 0)) * cauldron.Brew.CFrame.Rotation
-	for _, part in cauldron:GetChildren() do
-		if part.Name == "Log" then
-			hide(part)
-			local at = part.CFrame * CFrame.Angles(0, 0, math.pi / 2)
-			add(cauldron, "log", at, Vector3.new(1.1, 4.4, 1.1), nil)
-		end
-	end
-	for step = 1, 5 do
-		local turn = CFrame.new(flat(pot.Position)) * CFrame.Angles(0, step / 5 * math.pi * 2, 0)
-		local color = if step % 2 == 0 then rgb(255, 190, 92) else rgb(255, 138, 66)
-		local fire = add(cauldron, "flame", turn * CFrame.new(1.5, 1, 0), Vector3.new(1.3, 1.9, 1.3), color)
-		fire.Material = Enum.Material.Neon
-	end
-	-- Steam and bubbles, so the cauldron looks like it's cooking.
-	local steam = Instance.new("ParticleEmitter")
-	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	steam.Color = ColorSequence.new(rgb(196, 236, 150))
-	steam.Size = NumberSequence.new(1.2, 4)
-	steam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.2, 0.6),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	steam.Lifetime = NumberRange.new(2, 3.5)
-	steam.Speed = NumberRange.new(2.5)
-	steam.Rate = 9
-	steam.EmissionDirection = Enum.NormalId.Right
-	steam.Parent = cauldron.Brew
-
 	-- A ring of lanterns on posts around camp.
 	for step = 1, 8 do
 		local turn = step / 8 * math.pi * 2 + 0.2

@@ -27,7 +27,8 @@ Plot.BEDS = {
 
 Plot.PADS = { beds = { x = -5, z = -9 }, water = { x = -10, z = -9 }, decor = { x = 5, z = -9 } } :: { [string]: Spot }
 Plot.BASKET = { x = 0, z = -7 } :: Spot
--- Only there once it is bought.
+-- Only there once they are bought.
+Plot.CAULDRON = { x = -6, z = 11 } :: Spot
 Plot.MUSIC = { x = 10, z = -9 } :: Spot
 Plot.SPAWN = { x = 0, z = 3 } :: Spot
 

@@ -49,19 +49,6 @@ Owner: `games/toxic-or-tasty/src/shared/Health.luau`. Strength and time left exi
 
 In the tutorial a second `poison` never kills. The worse of the two strengths stays, with a new timer.
 
-## Toxic or Tasty: role
-
-Owner: `games/toxic-or-tasty/src/shared/Roles.luau`
-
-| State     | Event          | Next state |
-| --------- | -------------- | ---------- |
-| `none`    | `choseWitch`   | `witch`    |
-| `none`    | `choseForager` | `forager`  |
-| `witch`   | `switched`     | `forager`  |
-| `forager` | `switched`     | `witch`    |
-
-Any other pair is rejected. `Profile.switchRole` also rejects a switch before level 5 or within 10 minutes of the last one.
-
 ## Toxic or Tasty: riding
 
 Owner: `games/toxic-or-tasty/src/shared/Riding.luau`
@@ -97,14 +84,13 @@ Owner: `games/toxic-or-tasty/src/shared/Tutorial.luau`. Saved with the player.
 | `plant`   | `planted`   | `wake`     |
 | `wake`    | `woke`      | `collect`  |
 | `collect` | `collected` | `grow`     |
-| `grow`    | `bought`    | `role`     |
-| `role`    | `chose`     | `read`     |
+| `grow`    | `bought`    | `read`     |
 | `read`    | `opened`    | `decide`   |
 | `read`    | `used`      | `done`     |
 | `decide`  | `used`      | `done`     |
 | any       | `skipped`   | `done`     |
 
-Any other pair is rejected, and nothing leaves `done`. A player can only send `opened` and `skipped`; the server sends the rest. Someone who already has a role goes through `role` at once.
+Any other pair is rejected, and nothing leaves `done`. A player can only send `opened` and `skipped`; the server sends the rest.
 
 ## Toxic or Tasty: garden bed
 

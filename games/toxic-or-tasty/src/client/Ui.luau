@@ -108,6 +108,10 @@ function Ui.pop(target: GuiObject, from: number)
 	TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end
 
+function Ui.capital(word: string): string
+	return string.upper(string.sub(word, 1, 1)) .. string.sub(word, 2)
+end
+
 function Ui.corner(parent: GuiObject, radius: number)
 	Ui.make("UICorner", parent, { CornerRadius = UDim.new(0, radius) })
 end

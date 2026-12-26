@@ -2,7 +2,7 @@ export type Level = { price: number, value: number }
 export type Item = { name: string, start: number, levels: { Level } }
 
 -- basket: slots. boots: extra walking speed. lens: warnings it marks.
--- gloves: percent added to the yellow zone. can: percent of the time left that watering saves. musicBox: 1 is owned.
+-- gloves: percent added to the yellow zone. can: percent of the time left that watering saves. cauldron and musicBox: 1 is owned.
 local Equipment: { [string]: Item } = {
 	basket = {
 		name = "Basket",
@@ -30,6 +30,11 @@ local Equipment: { [string]: Item } = {
 		name = "Watering Can",
 		start = 10,
 		levels = { { price = 100, value = 20 }, { price = 900, value = 35 }, { price = 5_000, value = 50 } },
+	},
+	cauldron = {
+		name = "Cauldron",
+		start = 0,
+		levels = { { price = 150, value = 1 } },
 	},
 	musicBox = {
 		name = "Music Box",

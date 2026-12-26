@@ -50,3 +50,14 @@ for _ = 1, 5000 do
 	assert(#view.marked <= 1, "a level 1 lens marks one warning at most")
 end
 assert(poisonous > 1800 and poisonous < 2200, "about 40% are poisonous")
+
+local secret = Mushroom.growSecret({ cap = "flat", spots = "large" }, function()
+	return 1
+end, 3)
+assert(secret.rarity == Mushroom.SECRET and not secret.poisonous and secret.day == 3, "the secret one is always good")
+assert(#secret.warnings < 2, "and its signs say so")
+for rolled = 1, 1000 do
+	assert(Mushroom.pickRarity(function()
+		return rolled
+	end) < Mushroom.SECRET, "it never grows by chance")
+end

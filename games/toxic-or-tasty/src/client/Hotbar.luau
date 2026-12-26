@@ -15,11 +15,8 @@ local KEYS = {
 	Enum.KeyCode.Three,
 	Enum.KeyCode.Four,
 	Enum.KeyCode.Five,
-	Enum.KeyCode.Six,
-	Enum.KeyCode.Seven,
-	Enum.KeyCode.Eight,
 }
-local SLOT = Vector2.new(57, 64)
+local SLOT = Vector2.new(72, 74)
 
 local Hotbar = {}
 
@@ -42,7 +39,7 @@ end
 local function addPicture(parent: Instance, id: string)
 	local view = Ui.make("ViewportFrame", parent, {
 		Position = UDim2.fromOffset(3, 3),
-		Size = UDim2.new(1, -6, 1, -20),
+		Size = UDim2.new(1, -6, 1, -21),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(180, 176, 170),
 		LightColor = Color3.fromRGB(255, 246, 226),
@@ -93,7 +90,7 @@ function Hotbar.setUp(gui: ScreenGui, onChoose: (string) -> ())
 				ZIndex = 2,
 			})
 		end
-		local name = label(UDim2.new(0, 4, 1, -18), Enum.TextXAlignment.Center, 13)
+		local name = label(UDim2.new(0, 4, 1, -18), Enum.TextXAlignment.Center, 15)
 		name.Text = item.name
 		local number = label(UDim2.fromOffset(5, 3), Enum.TextXAlignment.Left, 12)
 		number.Text = tostring(index)

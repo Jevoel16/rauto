@@ -1,14 +1,13 @@
-export type Step = "find" | "plant" | "wake" | "collect" | "grow" | "role" | "read" | "decide" | "done"
-export type Event = "picked" | "planted" | "woke" | "collected" | "bought" | "chose" | "opened" | "used" | "skipped"
+export type Step = "find" | "plant" | "wake" | "collect" | "grow" | "read" | "decide" | "done"
+export type Event = "picked" | "planted" | "woke" | "collected" | "bought" | "opened" | "used" | "skipped"
 
--- The garden comes first, because it needs no reading. The signs follow once a role is chosen.
+-- The garden comes first, because it needs no reading. The signs follow with the next mushroom.
 local transitions: { [Step]: { [Event]: Step } } = {
 	find = { picked = "plant", skipped = "done" },
 	plant = { planted = "wake", skipped = "done" },
 	wake = { woke = "collect", skipped = "done" },
 	collect = { collected = "grow", skipped = "done" },
-	grow = { bought = "role", skipped = "done" },
-	role = { chose = "read", skipped = "done" },
+	grow = { bought = "read", skipped = "done" },
 	read = { opened = "decide", used = "done", skipped = "done" },
 	decide = { used = "done", skipped = "done" },
 	done = {},
@@ -31,7 +30,7 @@ function Tutorial.isStep(value: any): boolean
 	return type(value) == "string" and (transitions :: any)[value] ~= nil
 end
 
--- The steps before a role has to be chosen.
+-- The steps before the rest of the game shows up.
 function Tutorial.isInGarden(step: Step): boolean
 	return GARDEN_STEPS[step] == true
 end
