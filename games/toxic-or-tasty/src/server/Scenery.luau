@@ -4,6 +4,7 @@ local Workspace = game:GetService("Workspace")
 
 local Meshes = require(ReplicatedStorage.Shared.Meshes)
 local Plot = require(ReplicatedStorage.Shared.Plot)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 
 local Scenery = {}
 
@@ -353,11 +354,57 @@ end
 -- The shelves in the giant trees are bracket mushrooms.
 local SHELVES = { GiantTree = rgb(226, 160, 92), Redwood = rgb(240, 200, 146) }
 
+local HEATHER = { rgb(255, 255, 255), rgb(255, 226, 236), rgb(226, 220, 255), rgb(255, 244, 224) }
+
+-- Drifts of heather with open grass between them. Clear of the mushrooms, the trail and the stones.
+local function plantHeather()
+	local moor = assert(Zones.find("HeatherMoor"), "the moor is a zone")
+	-- Clear of its hedge.
+	local middle, reach = Vector3.new(moor.x, 0, moor.z), moor.radius - 8
+	local keep: { { at: Vector3, room: number } } = {}
+	for _, folder in { map.Zones.HeatherMoor.Spots, map.PortalSpots } do
+		for _, spot in folder:GetChildren() do
+			table.insert(keep, { at = flat(spot.Position), room = 7 })
+		end
+	end
+	for _, stone in map.Landmarks:GetChildren() do
+		if stone.Name == "Boulder2" then
+			table.insert(keep, { at = flat(stone.Position), room = 7 })
+		end
+	end
+	for _, path in map.Ground:GetChildren() do
+		if path.Name == "Path" then
+			table.insert(keep, { at = flat(path.Position), room = path.Size.Z / 2 + 2 })
+		end
+	end
+	local planted = 0
+	for _ = 1, 1_500 do
+		local turn, away = random:NextNumber(0, math.pi * 2), math.sqrt(random:NextNumber()) * reach
+		local place = middle + Vector3.new(math.cos(turn) * away, 0, math.sin(turn) * away)
+		local isFree = planted < 260 and math.noise(place.X / 26, 11, place.Z / 26) > -0.08
+		for _, one in keep do
+			isFree = isFree and (place - one.at).Magnitude > one.room
+		end
+		if isFree then
+			planted += 1
+			local at = CFrame.new(place + Vector3.new(0, rise(place.X, place.Z), 0))
+				* CFrame.Angles(0, random:NextNumber(0, 6), 0)
+			add(map.Undergrowth, "heather", at, Vector3.one * random:NextNumber(1, 1.7), pick(HEATHER))
+			-- They may touch, but not stand in each other.
+			table.insert(keep, { at = place, room = 3 })
+		end
+	end
+end
+
 local function dressLandmarks()
 	local tower = nil
 	for _, thing in map.Landmarks:GetChildren() do
-		if thing.Name == "Boulder" or thing.Name == "Boulder2" or thing.Name == "Stone" then
+		if thing.Name == "Boulder" or thing.Name == "Stone" then
 			dressRock(thing)
+		elseif thing.Name == "Boulder2" then
+			-- The stone circle on the moor.
+			hide(thing)
+			add(map.Landmarks, "standingStone", thing.CFrame, thing.Size * Vector3.new(0.9, 1, 0.7), rgb(150, 150, 146))
 		elseif thing.Name == "Roof" then
 			thing:Destroy()
 		elseif thing.Name == "Tower" then
@@ -997,6 +1044,7 @@ function Scenery.setUp(hasMeshes: boolean)
 	dressUndergrowth(map.Undergrowth)
 	dressUndergrowth(map.FarUndergrowth)
 	dressLandmarks()
+	plantHeather()
 	dressCamp()
 	dressSigns()
 	dressCaves()

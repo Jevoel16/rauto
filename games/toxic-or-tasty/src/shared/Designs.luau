@@ -90,6 +90,30 @@ local function bareTree(): Shapes.Mesh
 	return Shapes.join(parts)
 end
 
+-- A cushion of stalks that lean out, green below and full of small flowers above.
+local function heather(): Shapes.Mesh
+	local green, flower = { 0.34, 0.46, 0.27 }, { 0.72, 0.42, 0.74 }
+	local paint: Paint = function(y)
+		return Shapes.mix(green, flower, (y - 0.55) * 2.2)
+	end
+	local parts = { Shapes.blob({ 1.25, 0.7, 1.25 }, 41, 0.1, 4, 8, plain(green)) }
+	for step = 1, 15 do
+		-- Spread evenly, like the seeds of a sunflower.
+		local turn, out = step * 2.4, math.sqrt(step / 15)
+		local x, z, height = math.cos(turn) * out, math.sin(turn) * out, 2.1 - out * 0.7 + step % 3 * 0.16
+		table.insert(
+			parts,
+			Shapes.tube({
+				{ x * 1.5, height, z * 1.5, 0.04 },
+				{ x * 1.4, height * 0.8, z * 1.4, 0.2 },
+				{ x * 1.15, height * 0.5, z * 1.15, 0.24 },
+				{ x * 0.8, 0.1, z * 0.8, 0.1 },
+			}, 5, paint)
+		)
+	end
+	return Shapes.join(parts)
+end
+
 local function mushroomCap(outline: { { number } }): Shapes.Mesh
 	local top = outline[1][2]
 	return Shapes.lathe(outline, 20, function(y, ring)
@@ -514,6 +538,8 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 			{ -1.1, 0.6, -0.4, 1.2, 0.9, 14 },
 		})
 	end,
+	-- Its own two colours, so the stalks stay green when the flowers are tinted a little.
+	heather = heather,
 	rock = function()
 		return Shapes.blob({ 1, 0.72, 0.85 }, 21, 0.24, 5, 8, shaded(-0.7, 0.6))
 	end,
@@ -715,6 +741,16 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 				return if y < -0.31 then { 0.24, 0.19, 0.18 } else Shapes.mix(SHADE, WHITE, y + 0.6)
 			end
 		)
+	end,
+	-- 1 stud big, so it can be stretched. It gets thinner toward a crooked top.
+	standingStone = function()
+		return Shapes.surface(6, 9, function(ring, angle)
+			local down = math.clamp((ring - 0.12) / 0.76, 0, 1)
+			local width = if ring == 0 or ring == 1 then 0 else 0.3 + 0.18 * down
+			local radius = width * (1 + Shapes.bumps(5, angle, down * 2) * 0.16)
+			local tilt = math.cos(angle) * 0.09 * (1 - down)
+			return math.cos(angle) * radius, 0.5 - down - tilt * (if ring == 0 then 0 else 1), math.sin(angle) * radius
+		end, shaded(-0.7, 0.4))
 	end,
 	counter = counter,
 	millTower = millTower,
