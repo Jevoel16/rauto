@@ -224,6 +224,16 @@ local old: any = table.clone(winner)
 old.quizDay = nil
 assert(Profile.read(old).quizDay == 0, "reads a save from before the quiz")
 
+-- The basket is saved with the rest.
+local carrying = Profile.withBasket(winner, { mushroom(true, 6), mushroom(false, 1) })
+local reread = Profile.read(carrying)
+assert(#reread.basket == 2 and reread.coins == winner.coins, "carried mushrooms are saved")
+assert(reread.basket[1].poisonous and not reread.basket[2].poisonous, "and stay what they were")
+assert(#Profile.read(Profile.withBasket(carrying, {})).basket == 0, "a used one doesn't come back")
+local before: any = table.clone(winner)
+before.basket = nil
+assert(#Profile.read(before).basket == 0, "reads a save from before the basket was kept")
+
 -- A second poisonous mushroom while poisoned is deadly.
 local strong = table.clone(new)
 strong.tutorial = "done"

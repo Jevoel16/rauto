@@ -51,6 +51,15 @@ for _ = 1, 5000 do
 end
 assert(poisonous > 1800 and poisonous < 2200, "about 40% are poisonous")
 
+-- What comes back from a save is what was in the basket.
+local carried = Mushroom.grow(Signs.newWarnings(roll), roll, 5)
+local back = assert(Mushroom.load(Mushroom.save(carried)), "comes back from a save")
+assert(back.kind == carried.kind and back.rarity == carried.rarity, "as the same kind")
+assert(back.poisonous == carried.poisonous and back.looks.cap == carried.looks.cap, "as good or bad as before")
+assert(#back.warnings == #carried.warnings, "so a lens still marks it")
+assert(back.status == "held" and back.day == 0, "in the basket, with nothing to say about today")
+assert(Mushroom.load({ kind = 9_999 }) == nil, "drops a kind that no longer exists")
+
 local secret = Mushroom.growSecret({ cap = "flat", spots = "large" }, function()
 	return 1
 end, 3)

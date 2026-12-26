@@ -101,8 +101,21 @@ local function say(player: Player, text: string, tone: "good" | "bad" | "plain",
 	Remotes.Notice:FireClient(player, { kind = "text", text = text, tone = tone, sound = sound })
 end
 
+-- What to store: every save goes through here, so none of them brings back an old basket.
+local function progress(player: Player, session: PlayerSession): Profile.Profile
+	local carried = {}
+	for _, mushroom in session.basket do
+		table.insert(carried, mushroom)
+	end
+	-- Leaving in the middle of a brew gives the mushroom back.
+	if brews[player] then
+		table.insert(carried, brews[player].mushroom)
+	end
+	return Profile.withBasket(session.profile, carried)
+end
+
 local function save(player: Player, session: PlayerSession)
-	local result = Saves.autosave(player.UserId, session.token, session.profile)
+	local result = Saves.autosave(player.UserId, session.token, progress(player, session))
 	if result == "lost" and playing(player) == session then
 		player:Kick("Your progress was opened on another server. Please rejoin.")
 	end
@@ -1030,6 +1043,10 @@ local function onJoin(player: Player)
 	local owned = ownsBigBasket(player)
 	session.rollPolicy = Receipts.rollPolicy(player)
 	session.profile = loaded
+	for _, one in loaded.basket do
+		nextMushroomId += 1
+		session.basket[nextMushroomId] = Mushroom.load(one) :: Mushroom.Mushroom
+	end
 	session.hasBigBasket = session.hasBigBasket or owned
 	waitUntilConnected(player)
 	if not send(session, "loaded") then
@@ -1059,6 +1076,8 @@ local function onLeave(player: Player)
 		return
 	end
 	local wasPlaying = session.status == "playing"
+	-- Before the brew is forgotten.
+	local final = progress(player, session)
 	send(session, "left")
 	sessions[player] = nil
 	Portals.leave(player)
@@ -1073,7 +1092,7 @@ local function onLeave(player: Player)
 	Fights.flee(player)
 	if wasPlaying then
 		pendingSaves += 1
-		Saves.finish(player.UserId, session.token, session.profile)
+		Saves.finish(player.UserId, session.token, final)
 		pendingSaves -= 1
 	end
 end
@@ -1240,6 +1259,9 @@ end, function(userId, product)
 		say(player, text, "good")
 		publish(player, session)
 	end
+end, function(userId)
+	local player = Players:GetPlayerByUserId(userId) :: Player
+	return progress(player, sessions[player])
 end)
 
 local function refreshBoards()

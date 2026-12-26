@@ -58,6 +58,8 @@ export type Profile = {
 	garden: Garden.Garden,
 	-- The far zones that are open, by their id in Zones.
 	zones: { [string]: boolean },
+	-- Only as new as the last save. While playing, the basket is in the server's session.
+	basket: { Mushroom.Saved },
 }
 
 local Profile = {}
@@ -116,6 +118,7 @@ function Profile.new(): Profile
 		awards = {},
 		garden = Garden.new(),
 		zones = {},
+		basket = {},
 	}
 end
 
@@ -248,6 +251,15 @@ end
 function Profile.water(profile: Profile, bed: number, now: number, percent: number): Profile?
 	local garden = Garden.water(profile.garden, bed, now, percent)
 	return if garden then with(profile, { garden = garden }) else nil
+end
+
+-- The profile to store, with what the player carries right now.
+function Profile.withBasket(profile: Profile, carried: { Mushroom.Mushroom }): Profile
+	local basket = {}
+	for index, mushroom in carried do
+		basket[index] = Mushroom.save(mushroom)
+	end
+	return with(profile, { basket = basket })
 end
 
 -- What a visitor gets for watering someone else's sprout: two minutes of what it will earn.
@@ -611,6 +623,13 @@ function Profile.read(raw: any): Profile
 	profile.garden = Garden.read(raw.garden)
 	for id in raw.zones or {} do
 		profile.zones[id] = true
+	end
+	-- Saves from before the basket was kept have none.
+	for _, one in raw.basket or {} do
+		local mushroom = Mushroom.load(one)
+		if mushroom then
+			table.insert(profile.basket, Mushroom.save(mushroom))
+		end
 	end
 	for _, receipt in raw.receipts do
 		assert(type(receipt) == "string", "save has a bad receipt")

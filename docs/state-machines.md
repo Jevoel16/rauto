@@ -32,7 +32,7 @@ Owner: `games/toxic-or-tasty/src/shared/Mushroom.luau`
 | `held`    | `used`     | `gone`     |
 | `held`    | `dropped`  | `gone`     |
 
-`used` covers eating, selling and brewing. Any other pair is rejected, so two players can't pick the same mushroom and nobody can use one twice.
+`held` ones are saved with the player, the others are not. `used` covers eating, selling and brewing. Any other pair is rejected, so two players can't pick the same mushroom and nobody can use one twice.
 
 ## Toxic or Tasty: health
 

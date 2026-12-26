@@ -70,4 +70,14 @@ function Signs.lookFor(poisonous: boolean, warnings: Looks, roll: Roll): Looks
 	return options[roll(#options)]
 end
 
+-- Checks looks from a save.
+function Signs.read(raw: any): Looks
+	local looks: Looks = {}
+	for _, sign in Signs.KINDS do
+		assert(table.find(Signs.LOOKS[sign], raw[sign]), "save has an unknown look")
+		looks[sign] = raw[sign]
+	end
+	return looks
+end
+
 return Signs

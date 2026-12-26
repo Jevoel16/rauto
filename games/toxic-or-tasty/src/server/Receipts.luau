@@ -33,7 +33,11 @@ function Receipts.nameOf(productId: number): string?
 end
 
 -- Roblox never refunds a purchase that isn't granted, so only say "granted" once it is saved.
-function Receipts.setUp(findBuyer: (userId: number) -> Buyer?, onGranted: (userId: number, product: string) -> ())
+function Receipts.setUp(
+	findBuyer: (userId: number) -> Buyer?,
+	onGranted: (userId: number, product: string) -> (),
+	progress: (userId: number) -> Profile.Profile
+)
 	MarketplaceService.ProcessReceipt = function(receipt)
 		local product = Receipts.nameOf(receipt.ProductId)
 		local buyer = findBuyer(receipt.PlayerId)
@@ -45,7 +49,7 @@ function Receipts.setUp(findBuyer: (userId: number) -> Buyer?, onGranted: (userI
 		if buyer.profile ~= before then
 			onGranted(receipt.PlayerId, product)
 		end
-		if Saves.write(receipt.PlayerId, buyer.token, buyer.profile) == "saved" then
+		if Saves.write(receipt.PlayerId, buyer.token, progress(receipt.PlayerId)) == "saved" then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 		return Enum.ProductPurchaseDecision.NotProcessedYet

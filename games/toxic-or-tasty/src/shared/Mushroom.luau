@@ -16,6 +16,9 @@ export type Mushroom = {
 	day: number,
 }
 
+-- One in a basket, as it is saved. The rarity follows from the kind.
+export type Saved = { kind: number, looks: Signs.Looks, warnings: { Signs.Kind }, poisonous: boolean }
+
 export type Clue = { kind: Signs.Kind, look: string, isWarning: boolean }
 
 local Mushroom = {}
@@ -111,6 +114,39 @@ function Mushroom.describe(mushroom: Mushroom, lensLevel: number, today: number)
 		looks = table.clone(mushroom.looks),
 		marked = marked,
 		isToday = mushroom.day == today,
+	}
+end
+
+function Mushroom.save(mushroom: Mushroom): Saved
+	return {
+		kind = mushroom.kind,
+		looks = mushroom.looks,
+		warnings = mushroom.warnings,
+		poisonous = mushroom.poisonous,
+	}
+end
+
+-- One from a save, back in a basket. Returns nil for a kind that no longer exists.
+function Mushroom.load(raw: any): Mushroom?
+	local kind = Kinds[raw.kind]
+	if not kind then
+		return nil
+	end
+	local warnings = {}
+	for _, sign in Signs.KINDS do
+		if table.find(raw.warnings, sign) then
+			table.insert(warnings, sign)
+		end
+	end
+	return {
+		status = "held",
+		kind = raw.kind,
+		rarity = kind.rarity,
+		looks = Signs.read(raw.looks),
+		warnings = warnings,
+		poisonous = raw.poisonous == true,
+		-- Every server has its own warnings, so it teaches nothing about today's.
+		day = 0,
 	}
 end
 

@@ -213,15 +213,6 @@ local function number(value: any, most: number): number
 	return value
 end
 
-local function readLooks(raw: any): Signs.Looks
-	local looks: Signs.Looks = {}
-	for _, sign in Signs.KINDS do
-		assert(table.find(Signs.LOOKS[sign], raw[sign]), "save has an unknown look")
-		looks[sign] = raw[sign]
-	end
-	return looks
-end
-
 -- Beds from before mushrooms could be taken out don't know how theirs looked.
 local PLAIN = { cap = "round", spots = "none", gills = "pale", smell = "sweet" }
 
@@ -235,7 +226,7 @@ local function readBed(raw: any): Bed
 		return {
 			status = "sprouting",
 			kind = raw.kind,
-			looks = readLooks(raw.looks),
+			looks = Signs.read(raw.looks),
 			poisonous = raw.poisonous == true,
 			wakesAt = number(raw.wakesAt, 1e12),
 			seconds = number(raw.seconds, 86_400),
@@ -245,11 +236,11 @@ local function readBed(raw: any): Bed
 			status = "earning",
 			kind = raw.kind,
 			rarity = kind.rarity,
-			looks = readLooks(raw.looks or PLAIN),
+			looks = Signs.read(raw.looks or PLAIN),
 		}
 	end
 	assert(raw.status == "stinking", "save has an unknown bed")
-	return { status = "stinking", kind = raw.kind, rarity = kind.rarity, looks = readLooks(raw.looks or PLAIN) }
+	return { status = "stinking", kind = raw.kind, rarity = kind.rarity, looks = Signs.read(raw.looks or PLAIN) }
 end
 
 -- Saves from before the garden have none.
