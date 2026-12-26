@@ -74,6 +74,8 @@ Lessons from building:
 - A `BillboardGui` inside a `ScreenGui` isn't drawn, and one with `AlwaysOnTop` doesn't show in captures. Put it straight in `PlayerGui` with an `Adornee`.
 - `StudsOffsetWorldSpace` follows the axes of the part, and a cylinder disc lies on its side. Hang the billboard on an `Attachment` turned upright.
 - Moving a scripted character off and on a pad needs about a second each way, or the server misses the step.
+- A model without a `PrimaryPart` can take the tilt of one of its parts. Set `WorldPivot` before moving it with `PivotTo`.
+- Run `stylua .` from the repo root. From a game's folder it misses `stylua.toml` and reformats everything.
 - `screen_capture` with a camera position leaves the playtest's camera fixed there. Set `CameraType` back to `Custom` before testing prompts.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
