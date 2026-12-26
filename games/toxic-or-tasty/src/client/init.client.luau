@@ -4,8 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Brew = require(ReplicatedStorage.Shared.Brew)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Pull = require(ReplicatedStorage.Shared.Pull)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Stations = require(ReplicatedStorage.Shared.Stations)
@@ -382,8 +384,26 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		QuizPanel.hide()
 		MapPanel.hide()
 		Panel.show("closed")
-		PullBar.start(notice.pull, function(seconds)
-			Remotes.Act:FireServer("pull", seconds)
+		PullBar.start({
+			bars = { notice.pull },
+			words = "Stop the marker in the yellow zone for a clue",
+			press = "pull",
+			limit = Pull.LIMIT,
+			gap = 0,
+		}, function(stops)
+			Remotes.Act:FireServer("pull", stops[1])
+		end)
+	elseif notice.kind == "brew" then
+		-- The page would cover the bar.
+		Panel.show("closed")
+		PullBar.start({
+			bars = notice.bars,
+			words = "Hit the yellow zones",
+			press = "stir",
+			limit = Brew.LIMIT,
+			gap = Brew.GAP,
+		}, function(stops)
+			Remotes.Act:FireServer("stir", stops)
 		end)
 	elseif notice.kind == "spin" then
 		if notice.userId == player.UserId then

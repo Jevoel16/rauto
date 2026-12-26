@@ -39,8 +39,8 @@ assert(Profile.stat(sick, "jump") == -20, "poison lowers every stat")
 assert(Profile.sell(new, mushroom(false, 2)).coins == 25, "sells a valuable one")
 assert(Profile.sell(new, mushroom(true, 2)).coins == 0, "a poisonous one sells for nothing")
 
-assert(#Profile.brew(new, mushroom(false, 3), ME, "a").potions == 0, "a valuable one makes no potion")
-local brewer = Profile.brew(sick, mushroom(true, 3), ME, "a")
+assert(#Profile.brew(new, mushroom(false, 3), ME, "a", 2).potions == 0, "a valuable one makes no potion")
+local brewer = Profile.brew(sick, mushroom(true, 3), ME, "a", 2)
 assert(#brewer.potions == 1, "a poisonous one makes a potion")
 
 local own, boost = Profile.drink(brewer, "a", ME)
@@ -48,7 +48,7 @@ assert(own and boost, "drinks a potion")
 assert(own.health.status == "poisoned" and #own.potions == 0, "your own potion doesn't cure you")
 assert(Profile.stat(own, BREW_STAT, boost) == 0, "your own potion still boosts")
 
-local helper = Profile.brew(new, mushroom(true, 3), FRIEND, "a")
+local helper = Profile.brew(new, mushroom(true, 3), FRIEND, "a", 2)
 local gave, got = Profile.give(helper, sick, "a")
 assert(gave and got and #gave.potions == 0 and #got.potions == 1, "gives the potion away")
 local cured = Profile.drink(got, "a", ME)
@@ -58,9 +58,9 @@ assert(Profile.give(new, sick, "a") == nil, "can't give a potion you don't have"
 
 local stocked = new
 for _ = 1, Profile.MAX_POTIONS do
-	stocked = Profile.brew(stocked, mushroom(true, 1), ME, "a")
+	stocked = Profile.brew(stocked, mushroom(true, 1), ME, "a", 2)
 end
-assert(not pcall(Profile.brew, stocked, mushroom(true, 1), ME, "a"), "rejects a potion with no room")
+assert(not Profile.canBrew(stocked) and Profile.canBrew(new), "knows when there is no room")
 assert(Profile.give(helper, stocked, "a") == nil, "can't give to someone with no room")
 
 assert(Profile.buy(new, "basket") == nil, "can't buy without coins")
@@ -267,7 +267,10 @@ early.potions[1].kind = 9_999
 assert(Profile.read(early).potions[1].kind == nil, "drops a kind that no longer exists")
 assert(fed.tallies.eaten == 1 and sick.tallies.poisoned == 1 and dead.tallies.deaths == 1, "counts meals")
 assert(dead.tallies.poisoned == 1, "a deadly one isn't survived")
-assert(helper.tallies.brewed == 1 and Profile.brew(new, mushroom(false, 1), ME, "a").tallies.soup == 1, "counts brews")
+assert(
+	helper.tallies.brewed == 1 and Profile.brew(new, mushroom(false, 1), ME, "a", 2).tallies.soup == 1,
+	"counts brews"
+)
 assert(cured.tallies.cured == 1 and own.tallies.cured == nil, "counts cures")
 assert(gave.tallies.given == 1 and got.tallies.given == nil, "counts gifts for the giver")
 assert(paid.tallies.potionsSold == 1 and paid.tallies.given == nil, "a sale isn't a gift")
@@ -291,3 +294,6 @@ local merged = Profile.read(withRoles)
 assert(merged.points.speed == 7 and merged.points.jump == 9 and merged.points.nose == 1, "keeps the best stats")
 assert(merged.tutorial == "read" and next(merged.zones) == nil, "goes on after the role step")
 assert(merged.tallies.eaten == 3 and merged.tallies.brewed == 2, "keeps what was eaten and brewed")
+
+local weak, best2 = Profile.brew(new, mushroom(true, 3), ME, "w", 0), Profile.brew(new, mushroom(true, 3), ME, "s", 4)
+assert(weak.potions[1].strength == 10 and best2.potions[1].strength == 30, "more hits make a stronger potion")

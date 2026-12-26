@@ -1,3 +1,4 @@
+local Brew = require("./Brew")
 local Chests = require("./Chests")
 local Equipment = require("./Equipment")
 local Garden = require("./Garden")
@@ -198,8 +199,8 @@ function Profile.canBrew(profile: Profile): boolean
 	return #profile.potions < Profile.MAX_POTIONS
 end
 
-function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: number, id: string): Profile
-	assert(Profile.canBrew(profile), "no room for another potion")
+-- Whoever starts a brew needs room for the potion. It is added even when that changed on the way.
+function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: number, id: string, hits: number): Profile
 	if not mushroom.poisonous then
 		return Profile.tally(profile, "soup")
 	end
@@ -208,7 +209,7 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 	table.insert(potions, {
 		id = id,
 		stat = Kinds[mushroom.kind].brewStat,
-		strength = Rarities[mushroom.rarity].potion,
+		strength = Brew.strength(mushroom.rarity, hits),
 		seconds = Profile.BOOST_SECONDS,
 		brewer = userId,
 		price = 0,

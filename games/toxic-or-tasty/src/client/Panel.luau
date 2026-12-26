@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Brew = require(ReplicatedStorage.Shared.Brew)
 local Chests = require(ReplicatedStorage.Shared.Chests)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
@@ -125,7 +126,8 @@ local replacing: string? = nil
 local function effects(number: number, entry: any): string
 	local kind = Kinds[number]
 	local eat = if entry and entry.eaten then `+{Rarities[kind.rarity].points} {kind.eatStat}` else "?"
-	local brew = if entry and entry.brewed then `+{Rarities[kind.rarity].potion} {kind.brewStat}` else "?"
+	local weakest, strongest = Brew.range(kind.rarity)
+	local brew = if entry and entry.brewed then `+{weakest} to +{strongest} {kind.brewStat}` else "?"
 	return `Eat: {eat}   Brew: {brew}`
 end
 

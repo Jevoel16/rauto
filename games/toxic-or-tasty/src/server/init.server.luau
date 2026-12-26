@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Atlas = require(ReplicatedStorage.Shared.Atlas)
 local Awards = require(ReplicatedStorage.Shared.Awards)
+local Brew = require(ReplicatedStorage.Shared.Brew)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Garden = require(ReplicatedStorage.Shared.Garden)
 local Health = require(ReplicatedStorage.Shared.Health)
@@ -76,6 +77,8 @@ type PlayerSession = {
 
 local sessions: { [Player]: PlayerSession } = {}
 local pulls: { [Player]: { grip: Field.Grip, pull: Pull.Pull, startedAt: number } } = {}
+-- Mushrooms in a cauldron, while their brewer plays the bars.
+local brews: { [Player]: { mushroom: Mushroom.Mushroom, startedAt: number } } = {}
 local pendingSaves = 0
 local nextMushroomId = 0
 
@@ -367,7 +370,9 @@ function actions.sell(player, session, id)
 end
 
 function actions.brew(player, session, id)
-	if Profile.equipment(session.profile, "cauldron") == 0 then
+	if brews[player] or pulls[player] then
+		return
+	elseif Profile.equipment(session.profile, "cauldron") == 0 then
 		say(player, "Buy a cauldron in the shop first. It stands in your garden.", "plain")
 		return
 	elseif not Stations.isInGarden(player) then
@@ -382,11 +387,34 @@ function actions.brew(player, session, id)
 	if not mushroom then
 		return
 	end
-	session.profile = Profile.brew(session.profile, mushroom, player.UserId, HttpService:GenerateGUID(false))
+	brews[player] = { mushroom = mushroom, startedAt = os.clock() }
 	Body.pose(player, "stir")
+	Remotes.Notice:FireClient(player, { kind = "brew", bars = Brew.bars(mushroom.rarity) })
+end
+
+-- Also called without times, for someone who never finished.
+function actions.stir(player, session, stops)
+	local brew = brews[player]
+	if not brew then
+		return
+	end
+	brews[player] = nil
+	local mushroom = brew.mushroom
+	local hits, most = Brew.hits(mushroom.rarity, stops, os.clock() - brew.startedAt), #Brew.bars(mushroom.rarity)
+	session.profile = Profile.brew(session.profile, mushroom, player.UserId, HttpService:GenerateGUID(false), hits)
 	if mushroom.poisonous then
-		reveal(player, mushroom, `You brewed a {Kinds[mushroom.kind].brewStat} potion.`, true, "brew")
+		Body.pose(player, if hits == most then "cheer" else "none")
+		local strength = Brew.strength(mushroom.rarity, hits)
+		local praise = if hits == most then "Perfect brew!" else `{hits} of {most} hits.`
+		reveal(
+			player,
+			mushroom,
+			`{praise} You made a +{strength} {Kinds[mushroom.kind].brewStat} potion.`,
+			true,
+			"brew"
+		)
 	else
+		Body.pose(player, "none")
 		reveal(player, mushroom, "It wasn't poisonous. You made plain soup.", false, "bad")
 	end
 	finishTutorial(session)
@@ -686,7 +714,7 @@ end
 -- A quick way back from anywhere in the forest.
 function actions.home(player, session)
 	local place = Gardens.position(player)
-	if not place or Portals.tripOf(player) or pulls[player] then
+	if not place or Portals.tripOf(player) or pulls[player] or brews[player] then
 		return
 	end
 	local wait = math.ceil(session.homeAgainAt - os.clock())
@@ -726,7 +754,7 @@ end)
 
 local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	local session = playing(player)
-	if not session or pulls[player] or not keepsPace(player, session) then
+	if not session or pulls[player] or brews[player] or not keepsPace(player, session) then
 		return false
 	end
 	local isFirst = session.profile.tutorial == "find"
@@ -965,6 +993,7 @@ local function onLeave(player: Player)
 		pulls[player].grip.release()
 		pulls[player] = nil
 	end
+	brews[player] = nil
 	if wasPlaying then
 		pendingSaves += 1
 		Saves.finish(player.UserId, session.token, session.profile)
@@ -1246,6 +1275,17 @@ local function keepOut(player: Player, session: PlayerSession)
 	publish(player, session)
 end
 
+-- A brew that nobody finished counts as all misses.
+local function tickBrews()
+	for player, brew in table.clone(brews) do
+		local session = playing(player)
+		if session and os.clock() - brew.startedAt > Brew.longest(brew.mushroom.rarity) then
+			actions.stir(player, session)
+			publish(player, session)
+		end
+	end
+end
+
 local function tickPlayer(player: Player, session: PlayerSession)
 	keepsPace(player, session)
 	keepOut(player, session)
@@ -1278,7 +1318,7 @@ while true do
 	if seconds % BOARD_SECONDS == 5 then
 		task.spawn(refreshBoards)
 	end
-	for _, tick in { Field.tick, Portals.tick, Quizzes.tick, tickPulls } do
+	for _, tick in { Field.tick, Portals.tick, Quizzes.tick, tickPulls, tickBrews } do
 		try(tick)
 	end
 	for player, session in table.clone(sessions) do

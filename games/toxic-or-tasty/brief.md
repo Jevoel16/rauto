@@ -245,6 +245,24 @@ Four giant mushrooms, each taller than the last, with a course of smaller caps b
 - The questions are in `src/server/QuizBank.luau` and their sources in `docs/quiz-sources.md`.
 - To try it in Studio, run this in the client's command bar while playing: `game.ReplicatedStorage.Remotes.Act:FireServer("testQuiz")`. It opens the doors for 15 seconds.
 
+## Brewing
+
+Brewing plays a row of timing bars, like the careful pull. Each hit in the yellow zone makes the potion stronger: half the normal strength without a hit, one and a half times with all of them.
+
+| Rarity    | Bars | Crossing | Potion      |
+| --------- | ---- | -------- | ----------- |
+| Common    | 2    | 1.5 sec  | +5 to +15   |
+| Uncommon  | 3    | 1.4 sec  | +8 to +23   |
+| Rare      | 4    | 1.25 sec | +10 to +30  |
+| Epic      | 5    | 1.1 sec  | +15 to +45  |
+| Legendary | 6    | 1 sec    | +20 to +60  |
+| Mythic    | 7    | 0.9 sec  | +25 to +75  |
+| Secret    | 8    | 0.8 sec  | +25 to +75  |
+
+- Every rarity always has the same bars, so players can learn them. They are in `src/shared/Brew.luau`.
+- The mushroom goes in when the first bar starts. Whether it was poisonous only shows at the end, also for soup.
+- A bar that isn't stopped within 6 seconds is a miss.
+
 ## Poison and potions
 
 - Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one.

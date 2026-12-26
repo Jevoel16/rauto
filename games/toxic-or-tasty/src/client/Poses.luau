@@ -80,7 +80,8 @@ local POSES: { [string]: Pose } = {
 		end,
 	},
 	stir = {
-		seconds = 2.2,
+		-- Until the brew is done, which sends the next pose.
+		seconds = 60,
 		turn = function(time)
 			local x, y = math.sin(time * 6) * 20, math.cos(time * 6) * 24
 			return {
