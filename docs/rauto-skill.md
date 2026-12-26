@@ -77,6 +77,9 @@ Lessons from building:
 - A model without a `PrimaryPart` can take the tilt of one of its parts. Set `WorldPivot` before moving it with `PivotTo`.
 - Run `stylua .` from the repo root. From a game's folder it misses `stylua.toml` and reformats everything.
 - `screen_capture` with a camera position leaves the playtest's camera fixed there. Set `CameraType` back to `Custom` before testing prompts.
+- A capture right after a camera jump can show half a cave dark. The light is still catching up: wait 8 seconds and capture again before calling it a bug.
+- To press a prompt from a script, `InputHoldBegin` only works on the one that is showing, which is the nearest one. Read its `ActionText` first.
+- Taking a photo material off a mesh makes it much brighter. Darken its colour in the same change.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
 

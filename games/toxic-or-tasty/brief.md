@@ -307,12 +307,14 @@ Brewing plays a row of timing bars, like the careful pull. Each hit in the yello
 
 A cozy storybook: soft rounded shapes, warm afternoon light, waving grass.
 
+- **One rule for new assets:** everything that is built is a smooth shape from `Designs.luau`. Only the ground and the cave stone have a texture. No photo materials such as Cobblestone, Fabric or WoodPlanks.
 - **Models are made from numbers.** `src/shared/Shapes.luau` spins, puffs and bends outlines into 3D shapes, and `src/shared/Designs.luau` lists each design: trees, mushroom caps, the cauldron, awnings and so on. Change a number there to change the shape everywhere. A test keeps each one under 3,000 triangles.
 - When a server starts, it builds each design once and sends it to every player. Nothing is uploaded.
 - `src/server/Scenery.luau` then dresses the simple map: real terrain with low hills, water, new trees, lanterns. The map in Studio still looks simple, because this happens when the game runs.
 - **Published games need "Allow Mesh / Image APIs"** in Experience Settings, under Security. Without it the game still works, with the old simple shapes.
 
 - **Panels, buttons and messages match the camp:** plank boards, mossy cards, wood-grain buttons and a small mushroom on the corner. `src/shared/Paint.luau` paints them from numbers and `Ui.skin` lays them on. They need the same setting as the models. Without it they are plain colours.
+- The "press E" prompts are wooden signs too (`src/client/Prompts.luau`). It restyles every `ProximityPrompt`, so new ones need nothing extra.
 
 ## Animations
 
@@ -372,6 +374,8 @@ A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open gr
 - [x] Gardens, and a first minute without reading
 - [x] No more roles: gates to far zones, a cauldron at home, spins for passing the quiz and a secret mushroom
 - [x] Fights to take grown mushrooms out, and potions with fight stats
+- [x] Playtest every system alone (2026-12-26), and give every asset the storybook look
+- [ ] Save the basket: leaving the game still loses every mushroom in it, also the secret one
 - [ ] Watch real players fight, and adjust `Fight.luau`
 - [ ] Answer the maturity questions again: fights are mild cartoon violence
 - [ ] Watch how long the first gate takes real players, and adjust `Zones.luau`
