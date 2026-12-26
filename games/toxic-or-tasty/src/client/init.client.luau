@@ -361,6 +361,17 @@ local glow = Ui.make("Highlight", gui, {
 })
 local mushrooms = Workspace:WaitForChild("Mushrooms")
 
+-- Studio's Ctrl+A and Ctrl+D also work while playing, and copy the whole world on this screen only.
+-- The server doesn't know the copied mushrooms, so they could never be picked and never went away.
+local originals = { Mushrooms = mushrooms, Map = Workspace:WaitForChild("Map") }
+local function removeCopy(child: Instance)
+	local original = originals[child.Name]
+	if original and child ~= original then
+		task.defer(child.Destroy, child)
+	end
+end
+Workspace.ChildAdded:Connect(removeCopy)
+
 -- Hides your own "See potions" prompt from yourself.
 local function hideOwnStall(character: Model)
 	local prompt = character:WaitForChild("HumanoidRootPart"):WaitForChild("Stall") :: ProximityPrompt
