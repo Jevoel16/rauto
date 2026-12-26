@@ -106,7 +106,7 @@ local function freeSpot(): (BasePart?, string)
 	return if #free > 0 then free[roll(#free)] else nil, zone.name
 end
 
-local function growAtSpot(spot: BasePart)
+local function growAtSpot(spot: BasePart, isInWorld: boolean?)
 	local mushroom = Mushroom.grow(warnings, roll, day)
 	local model = MushroomModel.build(mushroom.kind, mushroom.looks, spot.Position)
 	local prompt = Instance.new("ProximityPrompt")
@@ -135,8 +135,9 @@ local function growAtSpot(spot: BasePart)
 		light.Parent = model.PrimaryPart
 	end
 
-	-- Always sent to every player, so a good nose works past the streaming distance.
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	-- Sent to every player, so a good nose works past the streaming distance.
+	-- Not from a portal world: that stays secret, also to someone looking out from high up.
+	model.ModelStreamingMode = if isInWorld then Enum.ModelStreamingMode.Atomic else Enum.ModelStreamingMode.Persistent
 	growing[spot] = entry
 	model.Parent = folder
 end
@@ -159,7 +160,7 @@ local function growInWorld(spots: { BasePart }, most: number)
 	end
 	random:Shuffle(free)
 	for index = 1, math.min(most, #free - (#spots - WORLD_MOST)) do
-		growAtSpot(free[index])
+		growAtSpot(free[index], true)
 	end
 end
 
