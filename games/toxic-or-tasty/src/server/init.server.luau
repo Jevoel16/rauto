@@ -563,7 +563,10 @@ function actions.buy(player, session, itemId)
 		return
 	end
 	local profile = Profile.buy(session.profile, itemId)
-	if not profile then
+	if not profile and session.profile.levels[itemId] >= #Equipment[itemId].levels then
+		say(player, "You already have the best one.", "plain")
+		return
+	elseif not profile then
 		say(player, "You don't have enough coins for that.", "bad")
 		return
 	end

@@ -33,7 +33,7 @@ function PullBar.setUp(gui: ScreenGui)
 	frame = Ui.make("Frame", gui, {
 		Name = "PullBar",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.55),
+		Position = UDim2.fromScale(0.5, 0.4),
 		Size = UDim2.new(0.7, 0, 0, 130),
 		BackgroundColor3 = Ui.WOOD,
 		Visible = false,

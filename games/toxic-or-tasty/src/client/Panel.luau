@@ -400,7 +400,9 @@ local function drawPotions(state: any, friend: Player?)
 	Ui.text(
 		content,
 		if #state.potions == 0
-			then "No potions. Buy a cauldron for your garden and brew a poisonous mushroom."
+			then if state.hasCauldron
+				then "No potions. Brew a poisonous mushroom in the cauldron in your garden."
+				else "No potions. Buy a cauldron for your garden and brew a poisonous mushroom."
 			else "Set a price and other players can press E on you to buy.",
 		{ TextColor3 = Ui.MUTED }
 	)

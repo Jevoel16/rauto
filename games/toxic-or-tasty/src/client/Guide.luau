@@ -9,7 +9,7 @@ local Ui = require(script.Parent.Ui)
 -- The steps before these need no words, only the pointer.
 local TEXT: { [string]: string } = {
 	read = "Pick another one, then choose your Basket to read its signs.",
-	decide = "Choose your Basket and decide: eat it, plant it at home, or take it to camp to sell or brew it.",
+	decide = "Choose your Basket and decide: eat it, plant it at home, sell it at camp, or brew it in a cauldron.",
 }
 
 local PHONE_WIDTH = 900
@@ -150,11 +150,11 @@ local function aim(position: Vector3, target: Vector3)
 end
 
 -- Draws a line to what comes next, with a word above it.
-function Guide.point(mushrooms: Instance, basketCount: number)
+function Guide.point(mushrooms: Instance, basketCount: number, isBusy: boolean)
 	local character = player.Character
 	local position = if character then character:GetPivot().Position else Vector3.zero
 	local target, words = nil, ""
-	if not character then
+	if not character or isBusy then
 		target = nil
 	elseif step == "find" or ((step == "plant" or step == "read") and basketCount == 0) then
 		target, words = nearestMushroom(mushrooms, position), "Pick it!"
@@ -168,6 +168,11 @@ function Guide.point(mushrooms: Instance, basketCount: number)
 		target, words = placeOf(GardenView.pad("beds")), "Step here!"
 	end
 	pointer.Enabled = target ~= nil and not isCovered
+	-- Their own rank would sit right behind the pointer.
+	local tag = character and character:FindFirstChild("RankTag", true) :: BillboardGui?
+	if tag then
+		tag.Enabled = not pointer.Enabled
+	end
 	-- Nowhere to go while it sprouts.
 	beam.Enabled = target ~= nil and step ~= "wake"
 	from.WorldPosition = position

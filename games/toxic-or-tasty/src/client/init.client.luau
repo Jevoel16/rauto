@@ -12,6 +12,7 @@ local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Stations = require(ReplicatedStorage.Shared.Stations)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
+local commas = require(ReplicatedStorage.Shared.commas)
 
 local FightView = require(script.FightView)
 local Flight = require(script.Flight)
@@ -25,6 +26,7 @@ local MapPanel = require(script.MapPanel)
 local Motion = require(script.Motion)
 local Panel = require(script.Panel)
 local Poses = require(script.Poses)
+local Prompts = require(script.Prompts)
 local PullBar = require(script.PullBar)
 local QuizPanel = require(script.QuizPanel)
 local Sounds = require(script.Sounds)
@@ -125,6 +127,7 @@ QuizPanel.setUp(gui, function()
 	Panel.show("closed")
 end)
 PullBar.setUp(gui)
+Prompts.setUp()
 FightView.setUp(gui)
 MapPanel.setUp(gui, function()
 	Panel.show("closed")
@@ -172,7 +175,7 @@ local function holdOpenItem()
 		card.AnchorPoint = Vector2.one
 		card.Position = UDim2.new(1, -12, 1, if isAway then -12 else -side - 24)
 	end
-	if isCovered or FightView.isOn() then
+	if isCovered or FightView.isOn() or PullBar.isOn() then
 		toast.Visible = false
 	end
 	-- Messages move down into the free space, clear of the signs and buttons of a page.
@@ -373,7 +376,7 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		local what = if many
 			then `You earned {#notice.names} achievements`
 			else `Achievement: {table.concat(notice.names, ", ")}`
-		showFor(award, `{what}. +{notice.coins} coins`, Ui.AMBER, 7)
+		showFor(award, `{what}. +{commas(notice.coins)} coins`, Ui.AMBER, 7)
 	elseif notice.kind == "portal" then
 		Sounds.play("rare")
 		showFor(toast, "Something strange has opened, somewhere in the forest.", Ui.CREAM, 10)
@@ -513,13 +516,16 @@ while true do
 			end
 		end
 	end
-	Guide.point(mushrooms, if state then #state.basket else 0)
+	-- Below the health bars of a fight.
+	banner.Position = UDim2.new(0.5, 0, 0, if FightView.isOn() then 104 else 14)
+	Guide.point(mushrooms, if state then #state.basket else 0, PullBar.isOn() or FightView.isOn())
 	GardenView.showPrices(if state then state.coins else 0)
 	glow.Adornee = nearest
 	glow.Enabled = nearest ~= nil
 	sense.Text = if nearest
 			and not Panel.isOpen()
 			and not FightView.isOn()
+			and not PullBar.isOn()
 			and not isBeginning()
 		then `You smell a mushroom, {math.round(best)} studs away`
 		else ""
