@@ -415,6 +415,7 @@ A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open gr
 
 ## Place
 
+- Title on Roblox: Toxic or Tasty: Mushroom Garden
 - Place ID: not published
 - Big Basket pass ID: not created (goes in `src/shared/Passes.luau`)
 - Product IDs: not created (go in `src/shared/Products.luau`)
