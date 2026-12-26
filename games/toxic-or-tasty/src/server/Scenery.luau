@@ -270,9 +270,8 @@ local function dressRock(rock: BasePart)
 	hide(rock)
 	local at = CFrame.new(rock.Position + Vector3.new(0, rise(rock.Position.X, rock.Position.Z), 0))
 		* rock.CFrame.Rotation
-	local mesh = add(rock.Parent :: Instance, "rock", at, size * 0.62, rgb(206, 206, 198))
+	local mesh = add(rock.Parent :: Instance, "rock", at, size * 0.62, rgb(152, 152, 146))
 	mesh.Name = "RockMesh"
-	mesh.Material = Enum.Material.Slate
 end
 
 local function dressUndergrowth(folder: Instance)
@@ -296,6 +295,63 @@ local function dressUndergrowth(folder: Instance)
 		end
 	end
 end
+
+-- A cap whose flat top is exactly where the part's top is, so nobody floats or sinks.
+local function dressCap(part: BasePart, color: Color3)
+	-- The design is 0.52 thick.
+	local wide, tall = part.Size.Y / 2 / 1.6, part.Size.X / 0.52
+	local scale = Vector3.new(wide, tall, wide)
+	local at = CFrame.new(part.Position + Vector3.new(0, part.Size.X / 2 - 2.55 * tall, 0))
+	add(part.Parent :: Instance, "capFlat", at, scale, color)
+	add(part.Parent :: Instance, "gillsPale", at, scale, nil)
+	hide(part)
+end
+
+local MOSS = rgb(122, 168, 90)
+
+-- A fallen log with cushions of moss. The simple parts stay as something solid to climb.
+local function dressLog(log: BasePart, moss: BasePart)
+	hide(log)
+	hide(moss)
+	local lying = CFrame.Angles(0, 0, math.pi / 2)
+	add(map.Landmarks, "log", log.CFrame * lying, Vector3.new(8.6, log.Size.X, 8.6), nil)
+	for step = -2, 2 do
+		local size = Vector3.new(random:NextNumber(7, 9), random:NextNumber(1.8, 2.6), random:NextNumber(5, 6.5))
+		add(map.Landmarks, "puff", log.CFrame * CFrame.new(step * 4.8, 3.9, step % 2 - 0.5), size, pick(BUSHES))
+	end
+end
+
+-- Motion.luau turns whatever is called "Sail" around the part called "Hub".
+local function dressMill(tower: BasePart)
+	local marks = map.Landmarks
+	local foot = CFrame.new(flat(tower.Position))
+	hide(tower)
+	add(marks, "millTower", foot, Vector3.one, nil)
+	add(marks, "roof", foot * CFrame.new(0, 25.5, 0), Vector3.one, nil)
+	for _, sail in marks:GetChildren() do
+		if sail.Name == "Sail" then
+			add(marks, "millSail", sail.CFrame, Vector3.one, nil).Name = "Sail"
+			sail:Destroy()
+		end
+	end
+	local hub = marks.Hub
+	hide(hub)
+	local inward = if (tower.Position - hub.Position):Dot(hub.CFrame.RightVector) > 0 then 1 else -1
+	local axle = hub.CFrame * CFrame.new(inward * 1.5, 0, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	add(marks, "rod", axle, Vector3.new(1.3, 5, 1.3), rgb(96, 70, 52))
+	add(marks, "ball", hub.CFrame, Vector3.one * 2.8, rgb(140, 100, 70))
+	local door = marks.Door
+	hide(door)
+	add(marks, "signBoard", door.CFrame, Vector3.new(4.6, 7.4, 0.8), rgb(74, 52, 40))
+	add(marks, "signBoard", door.CFrame, Vector3.new(3.8, 6.8, 1.1), rgb(168, 116, 74))
+	-- Both sides, because either one can be the outside.
+	for _, side in { -1, 1 } do
+		add(marks, "ball", door.CFrame * CFrame.new(1.2, -0.3, side * 0.65), Vector3.one * 0.5, rgb(240, 190, 84))
+	end
+end
+
+-- The shelves in the giant trees are bracket mushrooms.
+local SHELVES = { GiantTree = rgb(226, 160, 92), Redwood = rgb(240, 200, 146) }
 
 local function dressLandmarks()
 	local tower = nil
@@ -324,6 +380,8 @@ local function dressLandmarks()
 					part:Destroy()
 				elseif part.Name == "Root" then
 					part.Color = trunk.Color
+				elseif part.Name == "Shelf" then
+					dressCap(part, SHELVES[thing.Name])
 				end
 			end
 		end
@@ -337,8 +395,27 @@ local function dressLandmarks()
 		end
 	end
 	if tower then
-		local top = flat(tower.Position) + Vector3.new(0, 25.5, 0)
-		add(map.Landmarks, "roof", CFrame.new(top), Vector3.one, nil)
+		dressMill(tower)
+	end
+	dressLog(map.Landmarks.Log, map.Landmarks.Moss)
+end
+
+-- Boards in the place of a flat square, for everyone who arrives there.
+local function dressSpawn(spawn: BasePart)
+	hide(spawn)
+	local wide = spawn.Size.X / 6
+	for step = 0, 5 do
+		local at = spawn.CFrame
+			* CFrame.new((step - 2.5) * wide, -0.02, 0)
+			* CFrame.Angles(math.pi / 2, 0, random:NextNumber(-0.02, 0.02))
+		local color = rgb(168, 124, 86):Lerp(rgb(140, 100, 70), random:NextNumber())
+		add(
+			spawn.Parent :: Instance,
+			"signBoard",
+			at,
+			Vector3.new(wide * 0.96, spawn.Size.Z + random:NextNumber(-0.3, 0.5), 0.45),
+			color
+		)
 	end
 end
 
@@ -359,9 +436,14 @@ local function dressWorlds()
 			elseif part.Name == "Needles" then
 				part:Destroy()
 			elseif part.Name == "Spire" then
-				local mesh = add(world, "rock", part.CFrame, part.Size * Vector3.new(0.9, 0.72, 0.9), rgb(120, 92, 92))
-				mesh.Material = Enum.Material.Basalt
+				-- A little into the ground, because the rock gets narrower at the bottom.
+				local at = part.CFrame - Vector3.new(0, part.Size.Y * 0.14, 0)
+				add(world, "rock", at, part.Size * Vector3.new(0.9, 0.72, 0.9), rgb(84, 62, 60))
 				hide(part)
+			elseif part.Name == "Hill" then
+				part.Material = Enum.Material.SmoothPlastic
+			elseif part.Name == "Arrival" then
+				dressSpawn(part)
 			elseif part.Name == "Stalk" then
 				local height = part.Size.X
 				local width = part.Size.Y
@@ -388,7 +470,6 @@ end
 
 local SIGN_WOOD = rgb(122, 86, 60)
 local DARK_WOOD = rgb(74, 52, 40)
-local MOSS = rgb(122, 168, 90)
 
 -- A soft board in the place of a flat one. The words stay on the hidden part.
 local function dressBoard(sign: BasePart, color: Color3)
@@ -496,24 +577,6 @@ local function dressLeaderboards(boards: Instance)
 	end
 end
 
--- The boards new players land on.
-local function dressSpawn(spawn: BasePart)
-	hide(spawn)
-	for step = 0, 5 do
-		local at = spawn.CFrame
-			* CFrame.new(-4.2 + step * 1.68, -0.02, 0)
-			* CFrame.Angles(math.pi / 2, 0, random:NextNumber(-0.02, 0.02))
-		local color = rgb(168, 124, 86):Lerp(rgb(140, 100, 70), random:NextNumber())
-		add(
-			spawn.Parent :: Instance,
-			"signBoard",
-			at,
-			Vector3.new(1.62, 10 + random:NextNumber(-0.3, 0.5), 0.45),
-			color
-		)
-	end
-end
-
 local function dressCamp()
 	local camp = map.Camp
 	dressSpawn(camp.Spawn)
@@ -568,16 +631,20 @@ end
 
 local LAMP_DIM = 0.3
 
-type Cave = { model: any, middle: Vector3, isCellar: boolean, keep: { Vector3 } }
+type Cave = { model: any, middle: Vector3, isCellar: boolean, keep: { Vector3 }, portals: { Vector3 } }
 
--- How far a place may be from the wall before the rock starts. Never closer than what players need.
-local function isFree(cave: Cave, place: Vector3, room: number): boolean
-	for _, spot in cave.keep do
+local function isClear(spots: { Vector3 }, place: Vector3, room: number): boolean
+	for _, spot in spots do
 		if (flat(place) - flat(spot)).Magnitude < room then
 			return false
 		end
 	end
 	return true
+end
+
+-- How far a place may be from the wall before the rock starts. Never closer than what players need.
+local function isFree(cave: Cave, place: Vector3, room: number): boolean
+	return isClear(cave.keep, place, room)
 end
 
 -- The height of the ramp under a place, or nil next to it.
@@ -616,10 +683,12 @@ local function carveCave(cave: Cave)
 		if cell.Y > -8 then
 			return old, amount
 		end
-		if cell.Y < -26 and not isFree(cave, cell, 8.5) then
-			return old, amount
-		end
 		local toWall = 61 - math.max(math.abs(x), math.abs(z))
+		if cell.Y < -26 and not isFree(cave, cell, 8.5) then
+			-- A thin layer hides the flat wall, except where a portal can open in it.
+			local isBare = toWall < 5 and (cell.Y > -34 or isClear(cave.portals, cell, 6))
+			return if isBare then wall else old, if isBare then 1 else amount
+		end
 		-- Corners fill up, so the room is no longer square.
 		local corner = math.max(0, math.abs(x) + math.abs(z) - 88) * 0.8
 		local lean = math.max(0, (cell.Y + 30) / 20) ^ 2 * 13
@@ -808,7 +877,7 @@ local function dressCaves()
 			continue
 		end
 		local middle = flat(model.Floor.Position)
-		local cave: Cave = { model = model, middle = middle, isCellar = middle.X < 0, keep = {} }
+		local cave: Cave = { model = model, middle = middle, isCellar = middle.X < 0, keep = {}, portals = {} }
 		for _, folder in { map.Zones, map.PortalSpots } do
 			for _, spot in folder:GetDescendants() do
 				if
@@ -817,6 +886,9 @@ local function dressCaves()
 					and (spot.Position - middle).Magnitude < 130
 				then
 					table.insert(cave.keep, spot.Position)
+					if folder == map.PortalSpots then
+						table.insert(cave.portals, spot.Position)
+					end
 				end
 			end
 		end
@@ -835,8 +907,8 @@ local function dressCaves()
 				table.insert(gate, part)
 			elseif part.Name == "Wall" or part.Name == "Ceiling" then
 				-- Flat, but only a little of them shows.
-				part.Material = if cave.isCellar then Enum.Material.Ground else Enum.Material.Slate
-				part.Color = if cave.isCellar then rgb(150, 126, 100) else rgb(98, 118, 140)
+				part.Material = if cave.isCellar then Enum.Material.Sand else Enum.Material.Slate
+				part.Color = if cave.isCellar then rgb(176, 138, 92) else rgb(150, 156, 190)
 			elseif part.Name == "Kerb" then
 				part.Color = if cave.isCellar then rgb(150, 116, 88) else rgb(134, 130, 160)
 				-- Loose stones hide the straight edge.
@@ -868,17 +940,6 @@ local function dressCaves()
 	end
 end
 
--- A cap whose flat top is exactly where the part's top is, so nobody floats or sinks.
-local function dressCap(part: BasePart)
-	-- The design is 0.52 thick.
-	local wide, tall = part.Size.Y / 2 / 1.6, part.Size.X / 0.52
-	local scale = Vector3.new(wide, tall, wide)
-	local at = CFrame.new(part.Position + Vector3.new(0, part.Size.X / 2 - 2.55 * tall, 0))
-	add(part.Parent :: Instance, "capFlat", at, scale, part.Color)
-	add(part.Parent :: Instance, "gillsPale", at, scale, nil)
-	hide(part)
-end
-
 -- What stands on each landing of the climb, from the lowest up.
 local LANDING_DECOR = {
 	{ design = "bush", size = 1.6, color = rgb(116, 168, 86) },
@@ -902,9 +963,9 @@ local function dressClimb()
 				local size = Vector3.one * decor.size * random:NextNumber(0.7, 1.2)
 				add(climb, decor.design, at, size, decor.color)
 			end
-			dressCap(part)
+			dressCap(part, part.Color)
 		elseif part.Name == "Step" then
-			dressCap(part)
+			dressCap(part, part.Color)
 		end
 	end
 end

@@ -17,38 +17,27 @@ local PortalModel = {}
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 local FACING = CFrame.Angles(0, math.rad(90), 0)
 
-local function part(model: Model, size: Vector3, place: CFrame, color: Color3, material: Enum.Material): Part
+local function part(model: Model, size: Vector3, place: CFrame, color: Color3): Part
 	local new = Instance.new("Part")
 	new.Anchored = true
 	new.Size = size
 	new.CFrame = place
 	new.Color = color
-	new.Material = material
+	new.Material = Enum.Material.SmoothPlastic
 	new.TopSurface = Enum.SurfaceType.Smooth
 	new.BottomSurface = Enum.SurfaceType.Smooth
 	new.Parent = model
 	return new
 end
 
-local function disc(
-	model: Model,
-	width: number,
-	depth: number,
-	place: CFrame,
-	color: Color3,
-	material: Enum.Material
-): Part
-	local new = part(model, Vector3.new(depth, width, width), place, color, material)
+local function disc(model: Model, width: number, depth: number, place: CFrame, color: Color3): Part
+	local new = part(model, Vector3.new(depth, width, width), place, color)
 	new.Shape = Enum.PartType.Cylinder
 	return new
 end
 
-local function round(model: Model, size: Vector3, place: CFrame, color: Color3, material: Enum.Material): Part
-	local new = part(model, size, place, color, material)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = new
-	return new
+local function piece(model: Model, design: string, place: CFrame, scale: Vector3, color: Color3?)
+	Meshes.piece(design, place, scale, color).Parent = model
 end
 
 -- The closest real tree, so a tree with a door matches the ones around it.
@@ -75,7 +64,7 @@ local looks: { [Disguise]: Look } = {
 			local trunk = tree and tree:FindFirstChild("Trunk") :: BasePart?
 			local bark = if trunk then trunk.Color else BARK
 			local center = place * CFrame.new(0, 0, -2)
-			local trunkPart = disc(model, 4.4, 15, center * CFrame.new(0, 7.5, 0) * UPRIGHT, bark, Enum.Material.Wood)
+			local trunkPart = disc(model, 4.4, 15, center * CFrame.new(0, 7.5, 0) * UPRIGHT, bark)
 			local canopy = tree and tree:FindFirstChild("Canopy") :: BasePart?
 			local design = canopy and canopy:GetAttribute("Design") :: string?
 			local ground = center * CFrame.new(0, -0.2, 0)
@@ -94,15 +83,9 @@ local looks: { [Disguise]: Look } = {
 				bare.Color = (tree:FindFirstChild("bareTree") :: BasePart).Color
 				bare.Parent = model
 			end
-			local door = part(
-				model,
-				Vector3.new(2, 3.4, 0.4),
-				center * CFrame.new(0, 1.8, -2.15),
-				PLANK,
-				Enum.Material.WoodPlanks
-			)
-			disc(model, 2, 0.4, center * CFrame.new(0, 3.5, -2.15) * FACING, PLANK, Enum.Material.WoodPlanks)
-			part(model, Vector3.one * 0.22, center * CFrame.new(0.65, 1.9, -2.4), DARK, Enum.Material.Metal)
+			local door = part(model, Vector3.new(2, 3.4, 0.4), center * CFrame.new(0, 1.8, -2.15), PLANK)
+			disc(model, 2, 0.4, center * CFrame.new(0, 3.5, -2.15) * FACING, PLANK)
+			part(model, Vector3.one * 0.22, center * CFrame.new(0.65, 1.9, -2.4), DARK)
 			return door
 		end,
 	},
@@ -112,14 +95,21 @@ local looks: { [Disguise]: Look } = {
 		build = function(model, place)
 			for step = 1, 10 do
 				local turn = place * CFrame.Angles(0, step / 10 * math.pi * 2, 0) * CFrame.new(0, 1.1, -2.3)
-				part(model, Vector3.new(1.6, 2.2, 0.8), turn, ROCK, Enum.Material.Cobblestone)
+				part(model, Vector3.new(1.6, 2.2, 0.8), turn, ROCK).Transparency = 1
+				for row = 0, 2 do
+					local stone = turn * CFrame.new((row % 2 - 0.5) * 0.3, row * 0.75 - 0.75, 0)
+					local shade = ROCK:Lerp(DARK, (step * 3 + row) % 4 * 0.07)
+					piece(model, "signBoard", stone, Vector3.new(1.55, 0.8, 0.9), shade)
+				end
 			end
-			local water =
-				disc(model, 4, 0.2, place * CFrame.new(0, 0.5, 0) * UPRIGHT, DARK, Enum.Material.SmoothPlastic)
+			local water = disc(model, 4, 0.2, place * CFrame.new(0, 0.5, 0) * UPRIGHT, DARK)
 			for _, side in { -1, 1 } do
-				part(model, Vector3.new(0.4, 6, 0.4), place * CFrame.new(side * 2.5, 3, 0), PLANK, Enum.Material.Wood)
+				piece(model, "log", place * CFrame.new(side * 2.5, 3, 0), Vector3.new(0.7, 6, 0.7), nil)
 				local tilt = place * CFrame.new(0, 6.4, side * 1.3) * CFrame.Angles(math.rad(side * 32), 0, 0)
-				part(model, Vector3.new(6.2, 0.25, 3), tilt, PLANK, Enum.Material.WoodPlanks)
+				for row = -1, 1 do
+					local shingle = tilt * CFrame.new(0, 0, row) * CFrame.Angles(math.pi / 2, 0, 0)
+					piece(model, "signBoard", shingle, Vector3.new(6.2, 1.05, 0.35), PLANK:Lerp(BARK, (row + 1) / 3))
+				end
 			end
 			return water
 		end,
@@ -129,21 +119,24 @@ local looks: { [Disguise]: Look } = {
 		object = "Hollow log",
 		build = function(model, place)
 			local lying = place * CFrame.new(0, 2, 0) * FACING
-			disc(model, 4.4, 13, lying, BARK, Enum.Material.Wood)
-			disc(model, 4.55, 7, lying * CFrame.new(1, 0.1, 0), MOSS, Enum.Material.Grass)
-			return disc(model, 3.3, 0.2, lying * CFrame.new(6.5, 0, 0), DARK, Enum.Material.SmoothPlastic)
+			disc(model, 4.4, 13, lying, BARK).Transparency = 1
+			piece(model, "log", lying * UPRIGHT, Vector3.new(4.8, 13, 4.8), nil)
+			for step = -1, 1 do
+				piece(model, "puff", lying * CFrame.new(step * 3.4, 2.2, 0), Vector3.new(4.5, 1.2, 3.2), MOSS)
+			end
+			return disc(model, 3.3, 0.2, lying * CFrame.new(6.5, 0, 0), DARK)
 		end,
 	},
 	burrow = {
 		action = "Crawl in",
 		object = "Burrow",
 		build = function(model, place)
-			round(model, Vector3.new(13, 9, 12), place * CFrame.new(0, 0.6, 3), MOSS, Enum.Material.Grass)
+			piece(model, "ball", place * CFrame.new(0, 0.6, 3), Vector3.new(13, 9, 12), MOSS)
 			for _, side in { -1, 1 } do
 				local rock = place * CFrame.new(side * 2, 1, -2.6) * CFrame.Angles(0.2, side, side * 0.3)
-				part(model, Vector3.new(1.5, 2.4, 1.5), rock, ROCK, Enum.Material.Slate)
+				piece(model, "rock", rock, Vector3.new(0.9, 1.7, 0.9), ROCK)
 			end
-			return disc(model, 3.4, 1.2, place * CFrame.new(0, 1.5, -2.3) * FACING, DARK, Enum.Material.SmoothPlastic)
+			return disc(model, 3.4, 1.2, place * CFrame.new(0, 1.5, -2.3) * FACING, DARK)
 		end,
 	},
 	crack = {
@@ -152,19 +145,13 @@ local looks: { [Disguise]: Look } = {
 		build = function(model, place)
 			for step, width in { 1.5, 2, 1.7, 1 } do
 				local lean = place * CFrame.new(math.sin(step * 2) * 0.35, step * 1.5 - 0.6, 0.1)
-				part(
-					model,
-					Vector3.new(width, 1.8, 0.4),
-					lean * CFrame.Angles(0, 0, 0.15),
-					DARK,
-					Enum.Material.SmoothPlastic
-				)
+				part(model, Vector3.new(width, 1.8, 0.4), lean * CFrame.Angles(0, 0, 0.15), DARK)
 			end
 			for _, side in { -1, 1 } do
 				local rock = place * CFrame.new(side * 1.9, 0.6, -0.3) * CFrame.Angles(0.3, side, 0.2)
-				part(model, Vector3.new(1.4, 1.3, 1.2), rock, ROCK, Enum.Material.Slate)
+				piece(model, "rock", rock, Vector3.new(0.8, 0.9, 0.7), ROCK)
 			end
-			return part(model, Vector3.new(1, 3, 0.2), place * CFrame.new(0, 2.4, 0), DARK, Enum.Material.SmoothPlastic)
+			return part(model, Vector3.new(1, 3, 0.2), place * CFrame.new(0, 2.4, 0), DARK)
 		end,
 	},
 }

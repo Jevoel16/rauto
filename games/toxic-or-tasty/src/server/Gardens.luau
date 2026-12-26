@@ -20,6 +20,7 @@ local WOOD = rgb(140, 100, 70)
 local DARK_WOOD = rgb(96, 70, 52)
 local SOIL = rgb(92, 64, 46)
 local GOLD = rgb(246, 196, 72)
+local WICKER = rgb(206, 158, 96)
 local CREAM = rgb(246, 236, 212)
 local MOSS = rgb(116, 168, 86)
 local MOST_COINS = 8
@@ -120,6 +121,8 @@ local function billboard(parent: BasePart, width: number, height: number, up: nu
 	board.Size = UDim2.fromScale(width, height)
 	board.StudsOffsetWorldSpace = Vector3.new(0, up, 0)
 	board.MaxDistance = distance
+	-- Or it fills the screen of someone who stands next to it.
+	board.DistanceLowerLimit = 18
 	local holder = Instance.new("Attachment")
 	holder.CFrame = parent.CFrame.Rotation:Inverse()
 	holder.Parent = parent
@@ -180,8 +183,7 @@ end
 local function addBed(view: View, index: number)
 	local spot = Plot.BEDS[index]
 	local soil = disc(view.things, "Soil", Plot.BED_WIDTH - 0.6, 0.7, at(view, spot, 0.3), SOIL)
-	local rim = disc(view.things, "Rim", Plot.BED_WIDTH, 0.5, at(view, spot, 0.25), WOOD)
-	rim.Material = Enum.Material.Wood
+	disc(view.things, "Rim", Plot.BED_WIDTH, 0.5, at(view, spot, 0.25), WOOD)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Bed"
 	prompt.MaxActivationDistance = 7
@@ -379,7 +381,8 @@ local function addMusicBox(view: View)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Dance"
 	prompt.ObjectText = "Music Box"
-	prompt.MaxActivationDistance = 8
+	-- Less than the beds next to it, so it doesn't answer in their place.
+	prompt.MaxActivationDistance = 5
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)
 		dance(view, player)
@@ -460,12 +463,11 @@ local function build(base: BasePart): View
 
 	local basket = base.CFrame * CFrame.new(Plot.BASKET.x, 0, Plot.BASKET.z)
 	local mat = disc(fixed, "Basket", Plot.PAD_WIDTH + 0.6, 0.3, basket * CFrame.new(0, 0.12, 0), DARK_WOOD)
-	disc(fixed, "BasketTop", Plot.PAD_WIDTH, 0.3, basket * CFrame.new(0, 0.18, 0), GOLD)
+	disc(fixed, "BasketTop", Plot.PAD_WIDTH, 0.3, basket * CFrame.new(0, 0.18, 0), WICKER)
 	local coins = {}
 	for index = 1, MOST_COINS do
 		local turn = basket * CFrame.Angles(0, index * 2.4, 0) * CFrame.new(0.35 + index * 0.13, 0, 0)
 		local coin = disc(fixed, "Coin", 1.1, 0.25, turn * CFrame.new(0, 0.5 + index % 3 * 0.22, 0), GOLD)
-		coin.Material = Enum.Material.Metal
 		coin.Transparency = 1
 		coins[index] = coin
 	end
@@ -476,6 +478,7 @@ local function build(base: BasePart): View
 	local pads = {}
 	for id, spot in Plot.PADS do
 		local pad = disc(things, "Pad", Plot.PAD_WIDTH, 0.3, base.CFrame * CFrame.new(spot.x, 0.15, spot.z), MOSS)
+		disc(pad, "PadRim", Plot.PAD_WIDTH + 0.7, 0.3, base.CFrame * CFrame.new(spot.x, 0.1, spot.z), DARK_WOOD)
 		pad:SetAttribute("Pad", id)
 		CollectionService:AddTag(pad, "GardenPad")
 		local board = billboard(pad, 4.6, 1.8, 2, 45)

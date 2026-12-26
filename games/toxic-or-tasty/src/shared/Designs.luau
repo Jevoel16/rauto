@@ -151,11 +151,26 @@ end
 
 local function barrel(): Shapes.Mesh
 	return Shapes.lathe(
-		{ { 0, 3 }, { 0.95, 3 }, { 1.05, 2.9 }, { 1.22, 2.3 }, { 1.3, 1.5 }, { 1.22, 0.7 }, { 1.05, 0.05 }, { 0, 0 } },
+		-- Two rings at each edge of a hoop, or its colour would run into the wood.
+		{
+			{ 0, 3 },
+			{ 0.95, 3 },
+			{ 1.05, 2.9 },
+			{ 1.17, 2.46 },
+			{ 1.23, 2.44 },
+			{ 1.25, 2.16 },
+			{ 1.21, 2.14 },
+			{ 1.3, 1.5 },
+			{ 1.21, 0.86 },
+			{ 1.25, 0.84 },
+			{ 1.23, 0.56 },
+			{ 1.17, 0.54 },
+			{ 1.05, 0.05 },
+			{ 0, 0 },
+		},
 		14,
 		function(y)
-			local isHoop = math.abs(y - 2.3) < 0.1 or math.abs(y - 0.7) < 0.1
-			return if isHoop then IRON_LIGHT else { 0.62, 0.44, 0.29 }
+			return if (y > 2.15 and y < 2.45) or (y > 0.55 and y < 0.85) then BARK_DARK else { 0.62, 0.44, 0.29 }
 		end
 	)
 end
@@ -311,6 +326,49 @@ local function counter(): Shapes.Mesh
 	end
 	for _, x in { -4.35, 4.35 } do
 		table.insert(parts, board(0.35, 2.75, 2.3, { x, 0, 0 }, 0.6))
+	end
+	return Shapes.join(parts)
+end
+
+-- A plastered tower that gets narrower toward the top, with a stone foot and a wooden band under the roof.
+local function millTower(): Shapes.Mesh
+	return Shapes.lathe(
+		{
+			{ 0, 26 },
+			{ 6.3, 26 },
+			{ 6.5, 25.9 },
+			{ 6.5, 24.7 },
+			{ 6.2, 24.6 },
+			{ 6.45, 20 },
+			{ 6.75, 14 },
+			{ 7.05, 8 },
+			{ 7.2, 3.2 },
+			{ 7.5, 3.1 },
+			{ 7.5, 0 },
+			{ 0, 0 },
+		},
+		28,
+		function(y, _, angle)
+			if y > 24.65 then
+				return BARK
+			elseif y < 3.15 then
+				return Shapes.mix(
+					{ 0.62, 0.58, 0.54 },
+					{ 0.72, 0.68, 0.62 },
+					math.floor(angle / math.pi * 7 + 0.01) % 2
+				)
+			end
+			return Shapes.mix({ 0.68, 0.59, 0.46 }, { 0.84, 0.75, 0.6 }, y / 20)
+		end
+	)
+end
+
+-- Cream cloth on a wooden frame. The middle of the sail is the origin.
+local function millSail(): Shapes.Mesh
+	local cloth = { { 0, 6.6 }, { 0.96, 6.6 }, { 1, 6.3 }, { 1, -6.3 }, { 0.96, -6.6 }, { 0, -6.6 } }
+	local parts = { box(cloth, 3, 0.14, plain({ 0.88, 0.8, 0.66 }), 12), board(0.5, 15, 0.42, { 0, -7.5, 0 }, 0.35) }
+	for step = -3, 3 do
+		table.insert(parts, board(3.4, 0.28, 0.32, { 0, step * 2.15 - 0.14, 0 }, 0.5))
 	end
 	return Shapes.join(parts)
 end
@@ -659,6 +717,8 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 		)
 	end,
 	counter = counter,
+	millTower = millTower,
+	millSail = millSail,
 	boot = boot,
 	stalactite = stalactite,
 	twistedRoot = function()

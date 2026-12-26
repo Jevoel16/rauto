@@ -39,7 +39,7 @@ local function addView(parent: Instance, height: number, back: Color3, from: Vec
 end
 
 function Pictures.mushroom(parent: Instance, number: number, looks: Signs.Looks, height: number): ViewportFrame
-	local view = addView(parent, height, Ui.MOSS, Vector3.new(3.4, 4, 7.6), Vector3.new(0.15, 1.75, 0))
+	local view = addView(parent, height, Ui.MOSS, Vector3.new(3.9, 4.7, 8.9), Vector3.new(0.15, 2.2, 0))
 	view.LightDirection = Vector3.new(-1, -1.5, -1)
 	local model = MushroomModel.build(number, looks, Vector3.zero)
 	model:ScaleTo(1)

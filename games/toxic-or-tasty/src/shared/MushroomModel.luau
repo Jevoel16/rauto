@@ -222,11 +222,6 @@ function MushroomModel.build(number: number, looks: Signs.Looks, position: Vecto
 	model.PrimaryPart = stem
 	addGills(model, looks.gills)
 	local heightAt = addCap(model, looks.cap, palette.cap)
-	for _, child in model:GetChildren() do
-		if child.Name == "Cap" then
-			(child :: BasePart).Material = palette.material
-		end
-	end
 	addSpots(model, looks.spots, heightAt)
 	patterns[kind.pattern](model, palette, looks.cap, heightAt)
 	-- The pivot is the bottom of the stem, so scaling keeps it on the ground.

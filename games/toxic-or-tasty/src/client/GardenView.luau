@@ -14,7 +14,7 @@ local MOST_MOVING = 14
 local LOOK_DISTANCE = 22
 local HEAR_DISTANCE = 60
 local LEAF = Color3.fromRGB(116, 168, 86)
-local STONE = Color3.fromRGB(128, 122, 112)
+local DRY = Color3.fromRGB(158, 130, 98)
 
 type Creature = { model: Model, home: CFrame, phase: number, born: number, yaw: number, plot: Instance? }
 
@@ -90,6 +90,7 @@ local function addTimer(model: Model)
 		Size = UDim2.fromScale(3, 1),
 		StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0),
 		MaxDistance = 50,
+		DistanceLowerLimit = 18,
 	})
 	timers[model] = Ui.text(board, "", {
 		AutomaticSize = Enum.AutomaticSize.None,
@@ -206,7 +207,7 @@ function GardenView.showPrices(coins: number)
 		if board then
 			board.Enabled = mine
 		end
-		pad.Color = if mine and price and coins >= price then LEAF else STONE
+		pad.Color = if mine and price and coins >= price then LEAF else DRY
 	end
 end
 

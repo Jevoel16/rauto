@@ -11,10 +11,12 @@ local Ui = require(script.Parent.Ui)
 
 local Act = ReplicatedStorage.Remotes.Act
 local PIECES = 36
-local HEDGE_HEIGHT = 13
+local HEDGE_HEIGHT = 8
 -- Higher than any broom flies.
 local WALL_HEIGHT = 240
-local GREENS = { Color3.fromRGB(150, 200, 108), Color3.fromRGB(162, 212, 116), Color3.fromRGB(140, 190, 102) }
+local GREENS = { Color3.fromRGB(104, 158, 80), Color3.fromRGB(116, 168, 86), Color3.fromRGB(94, 146, 76) }
+-- Behind the leaves, so nobody looks through a gap.
+local SHADE = Color3.fromRGB(52, 88, 48)
 local WOOD = Color3.fromRGB(140, 100, 70)
 
 type Closed = { folder: Folder, words: TextLabel, prompt: ProximityPrompt, at: Vector3 }
@@ -52,14 +54,13 @@ local function build(gate: Zones.Gate): Closed
 		wall.CanQuery = false
 		-- The first piece is the gate itself.
 		if index > 0 then
-			local hedge = part(
-				folder,
-				Vector3.new(length, HEDGE_HEIGHT + index % 3, 4),
-				at * CFrame.new(0, HEDGE_HEIGHT / 2 - 2, 0),
-				GREENS[index % 3 + 1]
-			)
-			hedge.Material = Enum.Material.LeafyGrass
+			local hedge =
+				part(folder, Vector3.new(length, HEDGE_HEIGHT, 2), at * CFrame.new(0, HEDGE_HEIGHT / 2 - 2, 0), SHADE)
+			hedge.Material = Enum.Material.SmoothPlastic
 			hedge.CanCollide = false
+			-- One long bush each. It is wider than its stretch, so they grow into each other.
+			local leaves = Vector3.new(length / 3.4, 6 + index % 3 * 0.6, 2.6)
+			Meshes.piece("bush", at * CFrame.new(0, -1.5, 0), leaves, GREENS[index % 3 + 1]).Parent = folder
 		end
 	end
 	local front = CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(x * 2 - gate.x, 0, z * 2 - gate.z))
@@ -72,7 +73,7 @@ local function build(gate: Zones.Gate): Closed
 			Meshes.piece("signBoard", front * CFrame.new(0, 1.2 + row * 1.7, 0), Vector3.new(11, 1.5, 0.7), WOOD)
 		plank.Parent = folder
 	end
-	local holder = part(folder, Vector3.one, front * CFrame.new(0, 11.5, 0), WOOD)
+	local holder = part(folder, Vector3.one, front * CFrame.new(0, 13.5, 0), WOOD)
 	holder.Transparency = 1
 	holder.CanCollide = false
 	holder.CanQuery = false
