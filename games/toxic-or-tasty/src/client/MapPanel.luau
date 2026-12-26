@@ -5,6 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Atlas = require(ReplicatedStorage.Shared.Atlas)
 
+local GardenView = require(script.Parent.GardenView)
 local Ui = require(script.Parent.Ui)
 
 local PAPER = Color3.fromRGB(232, 215, 174)
@@ -39,6 +40,7 @@ local sheet: Frame
 local you: TextLabel
 local placeText: TextLabel
 local hint: TextLabel
+local homes: { Frame } = {}
 
 local function round(parent: Instance, x: number, z: number, radius: number, color: Color3, order: number): Frame
 	local across, down = Atlas.point(x, z)
@@ -156,6 +158,34 @@ local function addPaper(parent: Instance, properties: { [string]: any }): Frame
 	return paper
 end
 
+-- Shows the player's own garden on both maps.
+local function addHome(parent: Frame)
+	local mark = Ui.make("Frame", parent, {
+		Name = "Home",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(13, 13),
+		BackgroundColor3 = Ui.AMBER,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+		Visible = false,
+	})
+	Ui.corner(mark, 3)
+	Ui.make("UIStroke", mark, { Color = INK, Thickness = 2 })
+	table.insert(homes, mark)
+end
+
+local function placeHomes()
+	local plot = GardenView.plot()
+	if not plot then
+		return
+	end
+	local across, down = Atlas.point(plot.Position.X, plot.Position.Z)
+	for _, mark in homes do
+		mark.Position = UDim2.fromScale(across, down)
+		mark.Visible = true
+	end
+end
+
 local function setUpMini()
 	mini = Ui.make("TextButton", screen, {
 		Name = "MiniMap",
@@ -176,6 +206,7 @@ local function setUpMini()
 		BackgroundTransparency = 1,
 	})
 	miniLabels = drawLand(miniLand)
+	addHome(miniLand)
 	miniYou = addYou(paper, 26)
 	mini.Activated:Connect(function()
 		Ui.onClick()
@@ -200,6 +231,7 @@ local function setUpFull()
 	sheet = addPaper(frame, { Name = "Sheet", SizeConstraint = Enum.SizeConstraint.RelativeYY })
 	sheet.Size = UDim2.fromScale(1, 1)
 	drawLand(sheet)
+	addHome(sheet)
 	you = addYou(sheet, 30)
 
 	local column = Ui.make("Frame", frame, {
@@ -223,6 +255,24 @@ local function setUpFull()
 		addMark(chip, look.place, UDim2.fromScale(0.5, 0.5))
 		Ui.text(line, look.text, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -28, 0, 20), TextSize = 14 })
 	end
+	local homeLine = Ui.make("Frame", column, {
+		LayoutOrder = 9,
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundTransparency = 1,
+	})
+	local homeChip = Ui.make("Frame", homeLine, {
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = Ui.AMBER,
+		BorderSizePixel = 0,
+	})
+	Ui.corner(homeChip, 3)
+	Ui.make("UIStroke", homeChip, { Color = INK, Thickness = 2 })
+	Ui.text(
+		homeLine,
+		"Your garden",
+		{ Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -28, 0, 20), TextSize = 14 }
+	)
 	local close = Ui.button(column, "Close", Ui.CREAM, function()
 		MapPanel.hide()
 	end)
@@ -238,6 +288,7 @@ local function step()
 	if not character then
 		return
 	end
+	placeHomes()
 	local at = character:GetPivot()
 	local x, z = at.X, at.Z
 	local isShown = Atlas.isInForest(x, z)

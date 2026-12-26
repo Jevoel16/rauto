@@ -1,5 +1,6 @@
 local Chests = require("./Chests")
 local Equipment = require("./Equipment")
+local Garden = require("./Garden")
 local Health = require("./Health")
 local Kinds = require("./Kinds")
 local Mushroom = require("./Mushroom")
@@ -54,6 +55,7 @@ export type Profile = {
 	tallies: { [string]: number },
 	-- The achievements already paid out, by their id.
 	awards: { [string]: boolean },
+	garden: Garden.Garden,
 }
 
 local Profile = {}
@@ -116,6 +118,7 @@ function Profile.new(): Profile
 		quizDay = 0,
 		tallies = {},
 		awards = {},
+		garden = Garden.new(),
 	}
 end
 
@@ -154,7 +157,7 @@ function Profile.chooseRole(profile: Profile, choice: string): Profile?
 		elseif choice == "forager" then "choseForager"
 		else nil
 	local role = event and Roles.next(profile.role, event)
-	return if role then with(profile, { role = role }) else nil
+	return if role then Profile.learnStep(with(profile, { role = role }), "chose") else nil
 end
 
 function Profile.canEverSwitch(profile: Profile): boolean
@@ -279,14 +282,61 @@ function Profile.brew(profile: Profile, mushroom: Mushroom.Mushroom, userId: num
 	return learn(with(brewed, { potions = potions }), mushroom.kind, "brewed")
 end
 
--- Finishing the tutorial by using a mushroom pays a small reward. Skipping doesn't.
 function Profile.learnStep(profile: Profile, event: Tutorial.Event): Profile
 	local step = Tutorial.next(profile.tutorial, event)
 	if not step then
 		return profile
 	end
-	local reward = if step == "done" and event == "used" then Tutorial.REWARD else 0
-	return with(profile, { tutorial = step, coins = math.min(profile.coins + reward, Profile.MAX_COINS) })
+	local after = with(profile, { tutorial = step })
+	if event == "woke" then
+		after.garden = table.clone(profile.garden)
+		after.garden.waiting += Tutorial.REWARD
+	elseif step == "role" and profile.role ~= "none" then
+		-- A returning player already has one.
+		return Profile.learnStep(after, "chose")
+	end
+	return after
+end
+
+function Profile.plant(profile: Profile, bed: number, mushroom: Mushroom.Mushroom, now: number): Profile?
+	local seconds = if profile.tutorial == "plant"
+		then Garden.FIRST_SECONDS
+		else Garden.sproutSeconds(profile.garden, mushroom.rarity)
+	local garden = Garden.plant(profile.garden, bed, mushroom, now, seconds)
+	return if garden then Profile.learnStep(with(profile, { garden = garden }), "planted") else nil
+end
+
+function Profile.sendHome(profile: Profile, bed: number): Profile?
+	local garden = Garden.sendHome(profile.garden, bed)
+	return if garden then with(profile, { garden = garden }) else nil
+end
+
+-- Lets the garden grow. Also returns the ones that just woke up.
+function Profile.tend(profile: Profile, now: number, seconds: number): (Profile, { Garden.Woken })
+	local garden, woken = Garden.tick(profile.garden, now, seconds)
+	if garden == profile.garden then
+		return profile, woken
+	end
+	local after = with(profile, { garden = garden })
+	return if #woken > 0 then Profile.learnStep(after, "woke") else after, woken
+end
+
+function Profile.collect(profile: Profile): (Profile, number)
+	local garden, coins = Garden.collect(profile.garden)
+	if coins == 0 then
+		return profile, 0
+	end
+	local total = math.min(profile.coins + coins, Profile.MAX_COINS)
+	return Profile.learnStep(with(profile, { garden = garden, coins = total }), "collected"), coins
+end
+
+function Profile.buyForGarden(profile: Profile, id: string): Profile?
+	local price = Garden.nextPrice(profile.garden, id)
+	if not price or profile.coins < price then
+		return nil
+	end
+	local garden = Garden.upgrade(profile.garden, id)
+	return Profile.learnStep(with(profile, { garden = garden, coins = profile.coins - price }), "bought")
 end
 
 function Profile.findPotion(profile: Profile, id: string): (Potion?, number?)
@@ -561,7 +611,7 @@ function Profile.read(raw: any): Profile
 	end
 	profile.rolls.free = number(raw.rolls.free, math.huge)
 	profile.rolls.paid = number(raw.rolls.paid, math.huge)
-	assert(table.find({ "find", "read", "decide", "done" }, raw.tutorial), "save has an unknown tutorial step")
+	assert(Tutorial.isStep(raw.tutorial), "save has an unknown tutorial step")
 	profile.tutorial = raw.tutorial
 	-- Saves from before the quiz don't have it.
 	profile.quizDay = number(raw.quizDay or 0, math.huge)
@@ -573,6 +623,7 @@ function Profile.read(raw: any): Profile
 	for id in raw.awards or {} do
 		profile.awards[id] = true
 	end
+	profile.garden = Garden.read(raw.garden)
 	for _, receipt in raw.receipts do
 		assert(type(receipt) == "string", "save has a bad receipt")
 		table.insert(profile.receipts, receipt)

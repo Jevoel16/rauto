@@ -9,8 +9,10 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
 local Rides = require(ReplicatedStorage.Shared.Rides)
+local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 
 local Flight = require(script.Flight)
+local GardenView = require(script.GardenView)
 local CaseStrip = require(script.CaseStrip)
 local Guide = require(script.Guide)
 local Hotbar = require(script.Hotbar)
@@ -110,6 +112,7 @@ Flight.setUp(gui)
 Sounds.setUp()
 Poses.setUp()
 Motion.setUp()
+GardenView.setUp()
 Ui.onClick = function()
 	Sounds.play("click")
 end
@@ -122,6 +125,11 @@ MapPanel.setUp(gui, function()
 	QuizPanel.hide()
 end)
 
+-- A new player sees only the garden and the pointer. So does everyone until their progress arrives.
+local function isBeginning(): boolean
+	return state == nil or state.role == "none" and Tutorial.isInGarden(state.tutorial)
+end
+
 -- The item in the hand is always the one whose page is open.
 local function holdOpenItem()
 	local open: string? = if QuizPanel.isOpen() then "quiz" else Panel.page()
@@ -133,7 +141,7 @@ local function holdOpenItem()
 	-- On a phone there is only room for the open page.
 	local isSmall = (Workspace.CurrentCamera :: Camera).ViewportSize.Y < 500
 	local isCovered = isSmall and (Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen())
-	Hotbar.show(not CaseStrip.isOpen() and not isCovered)
+	Hotbar.show(not CaseStrip.isOpen() and not isCovered and not isBeginning())
 	Panel.fit(isSmall)
 	Guide.cover(isCovered)
 	local side = MapPanel.fit(isSmall)
@@ -242,7 +250,7 @@ local function draw()
 	Hotbar.label("awards", "Awards", `{Awards.countDone(state.awards)}/{#Awards.LIST}`)
 	Panel.draw(state, results)
 	Guide.show(
-		if state.role == "none" then "done" else state.tutorial,
+		if state.role == "none" and not isBeginning() then "done" else state.tutorial,
 		card.Position.Y.Offset + (if card.Visible then card.AbsoluteSize.Y + 8 else 0)
 	)
 end
@@ -272,7 +280,7 @@ end)
 Remotes.Notice.OnClientEvent:Connect(function(notice)
 	if notice.kind == "grown" then
 		-- On a phone the announcement would cover the open panel.
-		if Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen() then
+		if isBeginning() or Panel.isOpen() or QuizPanel.isOpen() or MapPanel.isOpen() then
 			return
 		end
 		Sounds.play(if notice.rarity >= 4 then "rare" else "announce")
@@ -333,6 +341,15 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			end
 			task.spawn(Wheel.spin, notice.landing, ride, isKnown)
 		end
+	elseif notice.kind == "choosePlant" then
+		QuizPanel.hide()
+		Panel.show("basket")
+	elseif notice.kind == "planted" then
+		Sounds.play("pull")
+	elseif notice.kind == "collected" then
+		GardenView.collected(notice.coins)
+	elseif notice.kind == "built" then
+		GardenView.built()
 	elseif notice.kind == "stall" then
 		QuizPanel.hide()
 		Panel.openStall(notice)
@@ -411,9 +428,14 @@ while true do
 			end
 		end
 	end
-	Guide.point(mushrooms)
+	Guide.point(mushrooms, if state then #state.basket else 0)
+	GardenView.showPrices(if state then state.coins else 0)
 	glow.Adornee = nearest
 	glow.Enabled = nearest ~= nil
-	sense.Text = if nearest and not Panel.isOpen() then `You smell a mushroom, {math.round(best)} studs away` else ""
+	sense.Text = if nearest
+			and not Panel.isOpen()
+			and not isBeginning()
+		then `You smell a mushroom, {math.round(best)} studs away`
+		else ""
 	sense.Visible = sense.Text ~= ""
 end

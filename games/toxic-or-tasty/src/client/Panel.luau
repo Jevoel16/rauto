@@ -20,6 +20,7 @@ local Roles = require(ReplicatedStorage.Shared.Roles)
 local Signs = require(ReplicatedStorage.Shared.Signs)
 local Stations = require(ReplicatedStorage.Shared.Stations)
 local Trade = require(ReplicatedStorage.Shared.Trade)
+local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 
 local AwardsPage = require(script.Parent.AwardsPage)
 local Chest = require(script.Parent.Chest)
@@ -34,6 +35,7 @@ for _, chest in Chests do
 	RIDE_COUNT += #chest.rides
 end
 local ITEMS = { "basket", "boots", "lens" }
+local USES = { { "Eat", "eat" }, { "Plant", "plant" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } }
 -- Where a player spends or earns, so the coins show at the top.
 local COIN_PAGES = { basket = true, shop = true, stall = true, potions = true }
 local ABOUT = {
@@ -198,7 +200,7 @@ local function drawBasket(state: any)
 	if state.tutorial ~= "done" and #state.basket > 0 then
 		Ui.text(
 			content,
-			"Two or more warning signs mean it's poisonous. Eat or sell good ones, and brew poisonous ones. "
+			"Two or more warning signs mean it's poisonous. Eat, plant or sell good ones, and brew poisonous ones. "
 				.. "No clues yet? Take a guess.",
 			{ TextColor3 = Ui.AMBER }
 		)
@@ -215,6 +217,7 @@ local function drawBasket(state: any)
 	if #state.basket == 0 then
 		Ui.text(content, "Nothing here yet. Listen for an announcement, then hold E or tap a mushroom to pick it.")
 	end
+	local isHome = Stations.isInGarden(player)
 	local canBrew, canSell = Stations.isNear(player, "Cauldron"), Stations.isNear(player, "Merchant")
 	-- Smaller on a phone, so the signs and the buttons fit without scrolling.
 	local picture = if isSmall then 48 else 84
@@ -245,7 +248,10 @@ local function drawBasket(state: any)
 		})
 		addSigns(card, 3, mushroom.looks, mushroom.marked, mushroom.isToday)
 		local buttons = strip(card, 4)
-		for index, choice in { { "Eat", "eat" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } } do
+		for index, choice in USES do
+			if choice[2] == "plant" and not state.hasGarden then
+				continue
+			end
 			local color = if choice[2] == "drop" then Ui.MUTED else Ui.AMBER
 			if choice[2] == "eat" and isRisky then
 				color = Ui.RED
@@ -255,11 +261,15 @@ local function drawBasket(state: any)
 				label, color = "Brew at the cauldron", Ui.MUTED
 			elseif choice[2] == "sell" and not canSell then
 				label, color = "Sell at the merchant", Ui.MUTED
+			elseif choice[2] == "plant" and not isHome then
+				label, color = "Plant in your garden", Ui.MUTED
+			elseif choice[2] == "plant" and not state.hasFreeBed then
+				label, color = "No free bed", Ui.MUTED
 			end
 			local button = Ui.button(buttons, label, color, function()
 				Act:FireServer(choice[2], mushroom.id)
-				if choice[2] == "eat" then
-					-- The page would cover the character eating it.
+				if choice[2] == "eat" or (choice[2] == "plant" and isHome) then
+					-- The page would cover what happens.
 					Panel.show("closed")
 				end
 			end)
@@ -799,7 +809,7 @@ local function drawChoices()
 	end
 	Ui.text(
 		content,
-		`Both roles can eat, sell and brew. Reach level {Roles.SWITCH_LEVEL} to unlock the other role. `
+		`Both roles can eat, plant, sell and brew. Reach level {Roles.SWITCH_LEVEL} to unlock the other role. `
 			.. "Each role keeps its own level and stats while you play the other.",
 		{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
 	)
@@ -929,6 +939,8 @@ local function contents(state: any, friend: Player?): any
 			state.health.status,
 			Stations.isNear(player, "Cauldron"),
 			Stations.isNear(player, "Merchant"),
+			Stations.isInGarden(player),
+			state.hasFreeBed,
 		}
 	elseif page == "potions" then
 		return { state.potions, if friend then friend.UserId else 0, state.boost ~= nil, replacing or "" }
@@ -964,8 +976,8 @@ end
 
 function Panel.draw(state: any, results: { Result })
 	latest, latestResults = state, results
-	-- A new player has to choose before anything else opens.
-	if state and state.role == "none" then
+	-- After the garden, a new player has to choose before anything else opens.
+	if state and state.role == "none" and not Tutorial.isInGarden(state.tutorial) then
 		page = "choose"
 	elseif page == "choose" then
 		page = "closed"

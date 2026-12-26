@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Meshes = require(ReplicatedStorage.Shared.Meshes)
+local Plot = require(ReplicatedStorage.Shared.Plot)
 
 local Scenery = {}
 
@@ -208,6 +209,17 @@ local function buildGround()
 		end
 	end
 	paint(map.Camp.Clearing, Enum.Material.Ground)
+	-- Gardens get a short lawn with a path through the middle.
+	for _, plot in map.Gardens:GetChildren() do
+		local reach = Plot.HALF * 3
+		editGround(flat(plot.Position), Vector3.new(reach, 8, reach), function(cell, old, amount)
+			local place = plot.CFrame:PointToObjectSpace(cell)
+			if amount <= 0 or math.abs(place.X) > Plot.HALF or math.abs(place.Z) > Plot.HALF then
+				return old, amount
+			end
+			return if math.abs(place.X) < 2.5 then Enum.Material.Ground else Enum.Material.LeafyGrass, amount
+		end)
+	end
 
 	-- Ponds and the lake become real water.
 	for _, pond in map.Landmarks:GetChildren() do

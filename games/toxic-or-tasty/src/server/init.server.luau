@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Awards = require(ReplicatedStorage.Shared.Awards)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
+local Garden = require(ReplicatedStorage.Shared.Garden)
 local Health = require(ReplicatedStorage.Shared.Health)
 local Chests = require(ReplicatedStorage.Shared.Chests)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
@@ -31,6 +32,7 @@ local Boards = require(script.Boards)
 local Body = require(script.Body)
 local Carry = require(script.Carry)
 local Field = require(script.Field)
+local Gardens = require(script.Gardens)
 local MeshMaker = require(script.MeshMaker)
 local Portals = require(script.Portals)
 local Quizzes = require(script.Quizzes)
@@ -61,6 +63,8 @@ type PlayerSession = {
 	lastAction: number,
 	-- One case at a time.
 	spinsAgainAt: number,
+	-- False when every plot on the server was taken.
+	hasGarden: boolean,
 	-- The notebook the client already has. It is big, so it is only sent when it changes.
 	sentNotebook: { [string]: Profile.Entry }?,
 }
@@ -204,10 +208,13 @@ local function publish(player: Player, session: PlayerSession)
 		rolls = profile.rolls,
 		riding = session.riding,
 		awards = Awards.progress(profile),
+		hasGarden = session.hasGarden,
+		hasFreeBed = session.hasGarden and Garden.freeBed(profile.garden) ~= nil,
 		mayBuyRolls = session.rollPolicy == "allowed",
 		notebook = if session.sentNotebook ~= profile.notebook then profile.notebook else nil,
 	})
 	session.sentNotebook = profile.notebook
+	Gardens.show(player, profile.garden)
 	Body.setSelling(player, #forSale(profile) > 0)
 	Body.update(player, profile, boost, session.ride)
 	local leaderstats = player:FindFirstChild("leaderstats")
@@ -227,8 +234,10 @@ local function takeFromBasket(session: PlayerSession, id: any, event: Mushroom.E
 	return mushroom
 end
 
+type Revealed = { looks: Signs.Looks, poisonous: boolean, day: number? }
+
 -- Using a mushroom reveals what it was, which is how players learn the signs.
-local function reveal(player: Player, mushroom: Mushroom.Mushroom, text: string, good: boolean, sound: string)
+local function reveal(player: Player, mushroom: Revealed, text: string, good: boolean, sound: string)
 	Remotes.Notice:FireClient(player, {
 		kind = "result",
 		text = text,
@@ -264,13 +273,9 @@ local function showStall(buyer: Player, seller: Player)
 	})
 end
 
--- Eating, selling and brewing all finish the tutorial.
-local function finishTutorial(player: Player, session: PlayerSession)
-	local before = session.profile
-	session.profile = Profile.learnStep(before, "used")
-	if session.profile.coins > before.coins then
-		task.delay(3, say, player, `You know the basics. Here are {Tutorial.REWARD} coins.`, "good", "coins")
-	end
+-- Eating, selling, brewing and planting all finish the tutorial.
+local function finishTutorial(session: PlayerSession)
+	session.profile = Profile.learnStep(session.profile, "used")
 end
 
 local function roll(most: number): number
@@ -329,7 +334,7 @@ function actions.eat(player, session, id)
 	else
 		reveal(player, mushroom, `Tasty! +{rarity.points} {Kinds[mushroom.kind].eatStat}.`, true, "eat")
 	end
-	finishTutorial(player, session)
+	finishTutorial(session)
 end
 
 function actions.sell(player, session, id)
@@ -347,7 +352,7 @@ function actions.sell(player, session, id)
 	else
 		reveal(player, mushroom, `Sold for {Profile.priceOf(mushroom, session.ride)} coins.`, true, "coins")
 	end
-	finishTutorial(player, session)
+	finishTutorial(session)
 end
 
 function actions.brew(player, session, id)
@@ -370,7 +375,7 @@ function actions.brew(player, session, id)
 	else
 		reveal(player, mushroom, "It wasn't poisonous. You made plain soup.", false, "bad")
 	end
-	finishTutorial(player, session)
+	finishTutorial(session)
 end
 
 function actions.tutorial(_, session, event)
@@ -378,6 +383,34 @@ function actions.tutorial(_, session, event)
 	if event == "opened" or event == "skipped" then
 		session.profile = Profile.learnStep(session.profile, event)
 	end
+end
+
+local function plantInBed(player: Player, session: PlayerSession, id: number, bed: number)
+	local mushroom = session.basket[id]
+	local profile = mushroom and Profile.plant(session.profile, bed, mushroom, os.time())
+	if profile and takeFromBasket(session, id, "used") then
+		session.profile = profile
+		Body.pose(player, "pull")
+		task.delay(0.6, Body.pose, player, "none")
+		finishTutorial(session)
+		Remotes.Notice:FireClient(player, { kind = "planted" })
+	end
+end
+
+function actions.plant(player, session, id)
+	if type(id) ~= "number" or not session.basket[id] then
+		return
+	end
+	if not Stations.isInGarden(player) then
+		say(player, "Take it to your garden to plant it.", "plain")
+		return
+	end
+	local bed = Garden.freeBed(session.profile.garden)
+	if not bed then
+		say(player, "Every bed is taken. Buy a new one, or send someone home.", "bad")
+		return
+	end
+	plantInBed(player, session, id, bed)
 end
 
 function actions.drop(_, session, id)
@@ -565,6 +598,14 @@ function actions.testPurchase(player, session, product)
 	end
 end
 
+-- Lets me try the garden upgrades in Studio.
+function actions.testCoins(_, session)
+	if RunService:IsStudio() then
+		session.profile = table.clone(session.profile)
+		session.profile.coins = math.min(session.profile.coins + 100_000, Profile.MAX_COINS)
+	end
+end
+
 -- Lets me try the portal in Studio without waiting for a holiday.
 function actions.testPortal(_, _, disguise)
 	if RunService:IsStudio() then
@@ -592,7 +633,6 @@ function actions.chooseRole(player, session, choice)
 	if profile then
 		session.profile = profile
 		say(player, if choice == "witch" then "You're a Witch." else "You're a Forager.", "good")
-		Field.growNear(Workspace.Map.Camp.Spawn.Position)
 	end
 end
 
@@ -617,8 +657,8 @@ Remotes.Act.OnServerEvent:Connect(function(player, name, first, second)
 	if not session or not action or os.clock() - session.lastAction < ACTION_GAP then
 		return
 	end
-	-- Nothing else works until a role is chosen.
-	if session.profile.role == "none" and name ~= "chooseRole" then
+	-- Until a role is chosen, only the garden works.
+	if session.profile.role == "none" and name ~= "chooseRole" and name ~= "tutorial" then
 		return
 	end
 	session.lastAction = os.clock()
@@ -636,7 +676,8 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	if not session or pulls[player] or not keepsPace(player, session) then
 		return false
 	end
-	if session.profile.role == "none" then
+	local isFirst = session.profile.tutorial == "find"
+	if session.profile.role == "none" and not Tutorial.isInGarden(session.profile.tutorial) then
 		say(player, "Choose a role first.", "plain")
 		return false
 	end
@@ -647,6 +688,19 @@ local function onGrabbed(player: Player, grip: Field.Grip): boolean
 	local pull = Pull.new(grip.mushroom.rarity, roll)
 	pulls[player] = { grip = grip, pull = pull, startedAt = os.clock() }
 	Body.pose(player, "pull")
+	-- Nobody has to learn the timing game before anything else.
+	if isFirst or session.profile.role == "none" then
+		if isFirst then
+			Field.makeSafe(grip.mushroom)
+		end
+		task.delay(0.5, function()
+			if playing(player) == session then
+				actions.pull(player, session)
+				publish(player, session)
+			end
+		end)
+		return true
+	end
 	Remotes.Notice:FireClient(player, { kind = "pull", pull = pull })
 	return true
 end
@@ -674,6 +728,10 @@ function actions.pull(player, session, seconds)
 	end
 	session.profile = Profile.learnStep(profile, "picked")
 	local name = Kinds[mushroom.kind].name
+	if seconds == nil then
+		say(player, `You got the {name}!`, "good", "pull")
+		return
+	end
 	local believable = Pull.isBelievable(seconds, os.clock() - held.startedAt)
 	if not believable or not Pull.isCareful(held.pull, seconds) then
 		say(player, `You tore the {name} out. No clue this time.`, "plain", "pull")
@@ -724,6 +782,7 @@ local function spawnCharacter(player: Player)
 		return
 	end
 	Portals.place(player)
+	Travel.settle(player)
 	Body.addStall(player, showStall)
 	Carry.give(player)
 	publish(player, session)
@@ -766,6 +825,7 @@ local function onJoin(player: Player)
 		rollPolicy = "unknown",
 		lastAction = 0,
 		spinsAgainAt = 0,
+		hasGarden = false,
 		sentNotebook = nil,
 	}
 	sessions[player] = session
@@ -800,8 +860,10 @@ local function onJoin(player: Player)
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
 	Quizzes.send(player)
-	if session.profile.tutorial == "find" and session.profile.role ~= "none" then
-		Field.growNear(Workspace.Map.Camp.Spawn.Position)
+	session.hasGarden = Gardens.claim(player)
+	if not session.hasGarden and Tutorial.isInGarden(session.profile.tutorial) then
+		say(player, "Every garden here is taken. Join another server to get one.", "plain")
+		session.profile = Profile.learnStep(session.profile, "skipped")
 	end
 	spawnCharacter(player)
 end
@@ -815,6 +877,7 @@ local function onLeave(player: Player)
 	send(session, "left")
 	sessions[player] = nil
 	Portals.leave(player)
+	Gardens.free(player)
 	Quizzes.leave(player)
 	Travel.forget(player)
 	if pulls[player] then
@@ -835,6 +898,65 @@ if not isDressed then
 	warn(`The scenery is unfinished: {problem}`)
 end
 WheelStand.build()
+
+Gardens.setUp({
+	plant = function(player, bed)
+		local session = playing(player)
+		if not session then
+			return
+		end
+		local first, count = math.huge, 0
+		for id in session.basket do
+			first, count = math.min(first, id), count + 1
+		end
+		if count == 0 then
+			say(player, "Pick a mushroom first, then plant it here.", "plain")
+			return
+		elseif count > 1 and session.profile.role ~= "none" then
+			-- Which one to plant is the player's choice.
+			Remotes.Notice:FireClient(player, { kind = "choosePlant" })
+			return
+		end
+		plantInBed(player, session, first, bed)
+		publish(player, session)
+	end,
+	sendHome = function(player, bed)
+		local session = playing(player)
+		local profile = session and Profile.sendHome(session.profile, bed)
+		if session and profile then
+			session.profile = profile
+			say(player, "It went back to the forest. The bed is free.", "plain")
+			publish(player, session)
+		end
+	end,
+	buy = function(player, id)
+		local session = playing(player)
+		if not session then
+			return
+		end
+		local profile = Profile.buyForGarden(session.profile, id)
+		if profile then
+			session.profile = profile
+			Remotes.Notice:FireClient(player, { kind = "built" })
+			publish(player, session)
+		else
+			local missing = (Garden.nextPrice(session.profile.garden, id) or 0) - session.profile.coins
+			say(player, `You need {missing} more {if missing == 1 then "coin" else "coins"}.`, "bad")
+		end
+	end,
+	collect = function(player)
+		local session = playing(player)
+		if not session then
+			return
+		end
+		local profile, coins = Profile.collect(session.profile)
+		if coins > 0 then
+			session.profile = profile
+			Remotes.Notice:FireClient(player, { kind = "collected", coins = coins })
+			publish(player, session)
+		end
+	end,
+})
 Field.setUp(onGrown, onGrabbed, onChanged)
 
 Portals.setUp(function()
@@ -948,8 +1070,46 @@ local function tickPulls()
 	end
 end
 
+-- Without a plot there is nothing to see or collect, so nothing grows either.
+local function tickGarden(player: Player, session: PlayerSession)
+	if not session.hasGarden then
+		return
+	end
+	local isFirst = Tutorial.isInGarden(session.profile.tutorial)
+	local profile, woken = Profile.tend(session.profile, os.time(), 1)
+	session.profile = profile
+	for _, one in woken do
+		local name = Kinds[one.kind].name
+		if isFirst then
+			say(player, `Your {name} woke up!`, "good", "rare")
+		else
+			reveal(
+				player,
+				one,
+				if one.poisonous
+					then `Poisonous! {name} is a Stinker. It takes up a bed and earns nothing.`
+					else `{name} woke up! +{Rarities[Kinds[one.kind].rarity].income} coins a minute.`,
+				not one.poisonous,
+				if one.poisonous then "poison" else "rare"
+			)
+		end
+	end
+	if #woken > 0 then
+		publish(player, session)
+	else
+		Gardens.show(player, profile.garden)
+	end
+	if profile.tutorial == "find" or (profile.tutorial == "plant" and basketCount(session) == 0) then
+		local home = Gardens.position(player)
+		if home then
+			Field.growNear(home)
+		end
+	end
+end
+
 local function tickPlayer(player: Player, session: PlayerSession)
 	keepsPace(player, session)
+	tickGarden(player, session)
 	local boost = session.boost
 	if boost or session.profile.health.status == "poisoned" or Portals.tripOf(player) then
 		local profile = table.clone(session.profile)
@@ -962,6 +1122,14 @@ local function tickPlayer(player: Player, session: PlayerSession)
 		publish(player, session)
 	end
 end
+
+-- Faster than the main loop, so a pad feels like it reacts at once.
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		try(Gardens.step)
+	end
+end)
 
 local seconds = 0
 while true do

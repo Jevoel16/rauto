@@ -91,15 +91,34 @@ Any other pair is rejected, so a second player can't follow the first one in. `f
 
 Owner: `games/toxic-or-tasty/src/shared/Tutorial.luau`. Saved with the player.
 
-| State    | Event     | Next state |
-| -------- | --------- | ---------- |
-| `find`   | `picked`  | `read`     |
-| `read`   | `opened`  | `decide`   |
-| `read`   | `used`    | `done`     |
-| `decide` | `used`    | `done`     |
-| any      | `skipped` | `done`     |
+| State     | Event       | Next state |
+| --------- | ----------- | ---------- |
+| `find`    | `picked`    | `plant`    |
+| `plant`   | `planted`   | `wake`     |
+| `wake`    | `woke`      | `collect`  |
+| `collect` | `collected` | `grow`     |
+| `grow`    | `bought`    | `role`     |
+| `role`    | `chose`     | `read`     |
+| `read`    | `opened`    | `decide`   |
+| `read`    | `used`      | `done`     |
+| `decide`  | `used`      | `done`     |
+| any       | `skipped`   | `done`     |
 
-Any other pair is rejected, and nothing leaves `done`. A player can only send `opened` and `skipped`; the server sends the rest.
+Any other pair is rejected, and nothing leaves `done`. A player can only send `opened` and `skipped`; the server sends the rest. Someone who already has a role goes through `role` at once.
+
+## Toxic or Tasty: garden bed
+
+Owner: `games/toxic-or-tasty/src/shared/Garden.luau`. Saved with the player. The kind exists only while something grows, and the poison only while `sprouting`.
+
+| State       | Event      | Next state  |
+| ----------- | ---------- | ----------- |
+| `empty`     | `planted`  | `sprouting` |
+| `sprouting` | `wokeGood` | `earning`   |
+| `sprouting` | `wokeBad`  | `stinking`  |
+| `earning`   | `sentHome` | `empty`     |
+| `stinking`  | `sentHome` | `empty`     |
+
+Any other pair is rejected, so a bed never holds two and a sprout can't be sent home. Whether a sprout is poisonous stays on the server.
 
 ## Toxic or Tasty: daily quiz
 

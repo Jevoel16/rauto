@@ -24,7 +24,7 @@ local function place(): Vector3
 	return if player.Character then player.Character:GetPivot().Position else Vector3.zero
 end
 
-local function puff(at: Vector3, color: Color3, count: number)
+function Motion.puff(at: Vector3, color: Color3, count: number)
 	local holder = Instance.new("Attachment")
 	holder.WorldPosition = at
 	holder.Parent = Workspace.Terrain
@@ -62,7 +62,7 @@ local function watchMushrooms(folder: Instance)
 	folder.ChildRemoved:Connect(function(child)
 		local at = (child :: Model):GetPivot().Position
 		if (at - place()).Magnitude < 90 then
-			puff(at + Vector3.new(0, 1, 0), Color3.fromRGB(250, 226, 170), 14)
+			Motion.puff(at + Vector3.new(0, 1, 0), Color3.fromRGB(250, 226, 170), 14)
 		end
 	end)
 end

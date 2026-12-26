@@ -76,3 +76,17 @@
 **Options:** a library such as ProfileStore, or a small lock stored next to the progress.
 **Choice:** the lock, in `src/server/SaveLock.luau`. The new server waits up to 35 seconds for the last one to let go, and a save from a server without the lock is refused.
 **Trade-off:** after a server crash, a player waits up to 3 minutes before they can join again. Servers still running the version from before the lock ignore it, so restart all servers after publishing this one.
+
+## Toxic or Tasty: planted Caplings can't be stolen
+
+**Problem:** taking things from other players is exciting, but losing a favourite makes young players quit.
+**Options:** steal anything, steal nothing, or steal only what is still being carried.
+**Choice:** gardens are always safe. A later version may let players bump a giant mushroom out of someone's hands on the way home.
+**Trade-off:** less rivalry between gardens, so the excitement has to come from the race to the mushroom.
+
+## Toxic or Tasty: pads react to standing, checked by the server
+
+**Problem:** pads share their coins with the shop, and a player walking past shouldn't spend any.
+**Options:** `Touched` events, prompts, or the server looking at where owners stand.
+**Choice:** the server looks five times a second and buys after 0.7 seconds of standing. It needs no request from the player's device, so there is nothing to fake.
+**Trade-off:** buying feels a moment slower than touching.

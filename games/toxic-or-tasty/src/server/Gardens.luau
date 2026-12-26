@@ -1,0 +1,522 @@
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Capling = require(ReplicatedStorage.Shared.Capling)
+local Garden = require(ReplicatedStorage.Shared.Garden)
+local Kinds = require(ReplicatedStorage.Shared.Kinds)
+local Meshes = require(ReplicatedStorage.Shared.Meshes)
+local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
+local Plot = require(ReplicatedStorage.Shared.Plot)
+local Rarities = require(ReplicatedStorage.Shared.Rarities)
+
+local function rgb(red: number, green: number, blue: number): Color3
+	return Color3.fromRGB(red, green, blue)
+end
+
+local WOOD = rgb(140, 100, 70)
+local DARK_WOOD = rgb(96, 70, 52)
+local SOIL = rgb(92, 64, 46)
+local GOLD = rgb(246, 196, 72)
+local CREAM = rgb(246, 236, 212)
+local MOSS = rgb(116, 168, 86)
+local MOST_COINS = 8
+-- How long the owner has to stand on a pad to buy, so walking past costs nothing.
+local STAND_SECONDS = 0.7
+local COLLECT_EVERY = 3
+
+type View = {
+	base: BasePart,
+	owner: Player?,
+	sign: TextLabel,
+	things: Folder,
+	soils: { BasePart },
+	-- What stands in each bed, so it is only rebuilt when that changes.
+	shownBeds: { Garden.Bed },
+	plants: { [number]: Model },
+	pads: { [string]: { part: BasePart, price: TextLabel } },
+	decor: Folder,
+	shownLevels: { [string]: number }?,
+	coins: { BasePart },
+	basketLabel: TextLabel,
+	spawn: SpawnLocation,
+	standing: string?,
+	standingSince: number,
+	collectsAt: number,
+}
+
+type Handlers = {
+	plant: (Player, number) -> (),
+	sendHome: (Player, number) -> (),
+	buy: (Player, string) -> (),
+	collect: (Player) -> (),
+}
+
+local Gardens = {}
+
+local views: { View } = {}
+local handlers: Handlers
+
+local function part(parent: Instance, name: string, size: Vector3, at: CFrame, color: Color3): Part
+	local new = Instance.new("Part")
+	new.Name = name
+	new.Size = size
+	new.CFrame = at
+	new.Color = color
+	new.Material = Enum.Material.SmoothPlastic
+	new.TopSurface = Enum.SurfaceType.Smooth
+	new.BottomSurface = Enum.SurfaceType.Smooth
+	new.Anchored = true
+	new.CanCollide = false
+	new.CanTouch = false
+	new.CanQuery = false
+	new.Parent = parent
+	return new
+end
+
+local function disc(parent: Instance, name: string, width: number, height: number, at: CFrame, color: Color3): Part
+	local new = part(parent, name, Vector3.new(height, width, width), at * CFrame.Angles(0, 0, math.pi / 2), color)
+	new.Shape = Enum.PartType.Cylinder
+	return new
+end
+
+local function piece(parent: Instance, design: string, at: CFrame, scale: Vector3, color: Color3?): BasePart
+	local new = Meshes.piece(design, at, scale, color)
+	new.Parent = parent
+	return new
+end
+
+local function text(parent: Instance, size: UDim2, at: UDim2, words: string): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.Nunito
+	label.TextScaled = true
+	label.TextColor3 = CREAM
+	label.TextStrokeColor3 = rgb(38, 26, 19)
+	label.TextStrokeTransparency = 0
+	label.Size = size
+	label.Position = at
+	label.Text = words
+	label.Parent = parent
+	return label
+end
+
+-- The offset follows the axes of what it hangs on, and round parts lie on their side. So it gets an upright holder.
+local function billboard(parent: BasePart, width: number, height: number, up: number, distance: number): BillboardGui
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromScale(width, height)
+	board.StudsOffsetWorldSpace = Vector3.new(0, up, 0)
+	board.MaxDistance = distance
+	local holder = Instance.new("Attachment")
+	holder.CFrame = parent.CFrame.Rotation:Inverse()
+	holder.Parent = parent
+	board.Parent = holder
+	return board
+end
+
+local function at(view: View, spot: Plot.Spot, height: number): CFrame
+	return view.base.CFrame * CFrame.new(spot.x, height, spot.z)
+end
+
+local function addSign(parent: Instance, base: BasePart): TextLabel
+	local front = base.CFrame * CFrame.new(0, 0, -Plot.HALF)
+	for _, side in { -1, 1 } do
+		local post = front * CFrame.new(side * 4.6, 4.4, 0)
+		piece(parent, "log", post, Vector3.new(0.9, 8.8, 0.9), nil)
+	end
+	piece(parent, "signBoard", front * CFrame.new(0, 7.8, 0), Vector3.new(9.6, 2, 0.5), WOOD)
+	local board = part(parent, "SignText", Vector3.new(9, 1.7, 0.7), front * CFrame.new(0, 7.8, 0), WOOD)
+	board.Transparency = 1
+	local label
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0.4
+		gui.Parent = board
+		local side = text(gui, UDim2.fromScale(0.94, 0.8), UDim2.fromScale(0.03, 0.1), "Free garden")
+		side.Font = Enum.Font.Merriweather
+		if label then
+			local other = side
+			label:GetPropertyChangedSignal("Text"):Connect(function()
+				other.Text = (label :: TextLabel).Text
+			end)
+		else
+			label = side
+		end
+	end
+	return label :: TextLabel
+end
+
+local function ownerOf(view: View, player: Player): boolean
+	local character = player.Character
+	return view.owner == player
+		and character ~= nil
+		and (character:GetPivot().Position - view.base.Position).Magnitude <= Plot.HALF * 2
+end
+
+local function addBed(view: View, index: number)
+	local spot = Plot.BEDS[index]
+	local soil = disc(view.things, "Soil", Plot.BED_WIDTH - 0.6, 0.7, at(view, spot, 0.3), SOIL)
+	local rim = disc(view.things, "Rim", Plot.BED_WIDTH, 0.5, at(view, spot, 0.25), WOOD)
+	rim.Material = Enum.Material.Wood
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Bed"
+	prompt.MaxActivationDistance = 7
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Bed", index)
+	prompt.Triggered:Connect(function(player)
+		-- A cheater can trigger a prompt from anywhere.
+		local bed = view.shownBeds[index]
+		if not bed or not ownerOf(view, player) then
+			return
+		elseif bed.status == "empty" then
+			handlers.plant(player, index)
+		else
+			handlers.sendHome(player, index)
+		end
+	end)
+	-- Other players' screens turn it off.
+	prompt:SetAttribute("Owner", if view.owner then view.owner.UserId else 0)
+	CollectionService:AddTag(prompt, "BedPrompt")
+	prompt.Parent = soil
+	view.soils[index] = soil
+end
+
+local function showBed(view: View, index: number, bed: Garden.Bed)
+	if not view.soils[index] then
+		addBed(view, index)
+	end
+	if view.plants[index] then
+		view.plants[index]:Destroy()
+		view.plants[index] = nil
+	end
+	view.shownBeds[index] = bed
+	local prompt = view.soils[index]:FindFirstChild("Bed") :: ProximityPrompt
+	prompt.Enabled = bed.status ~= "sprouting"
+	prompt.HoldDuration = if bed.status == "empty" then 0 else 1.5
+	prompt.ActionText = if bed.status == "empty" then "Plant" else "Send home"
+	prompt.ObjectText = if bed.status == "empty" then "" else Kinds[bed.kind].name
+	if bed.status == "empty" then
+		return
+	end
+	local ground = at(view, Plot.BEDS[index], 0.65)
+	local plant: Model
+	if bed.status == "sprouting" then
+		-- Nothing on it may tell whether it is poisonous.
+		plant = MushroomModel.build(bed.kind, bed.looks, Vector3.zero)
+		plant.Name = "Sprout"
+		plant:SetAttribute("WakesAt", bed.wakesAt)
+		plant:SetAttribute("Seconds", bed.seconds)
+		plant:SetAttribute("Full", plant:GetScale())
+		plant:ScaleTo(plant:GetScale() * 0.25)
+		plant:PivotTo(ground)
+	else
+		local isGood = bed.status == "earning"
+		plant = Capling.build(bed.kind, MushroomModel.PORTRAIT_LOOKS, if isGood then "happy" else "grumpy", ground)
+		plant:SetAttribute("BornAt", Workspace:GetServerTimeNow())
+		local label = billboard(plant.PrimaryPart :: BasePart, 5, 0.9, 3.4 * plant:GetScale(), 30)
+		local words = if isGood then `+{Rarities[bed.rarity].income} a minute` else "Stinker"
+		text(label, UDim2.fromScale(1, 1), UDim2.new(), words).TextColor3 = if isGood then GOLD else rgb(166, 222, 94)
+	end
+	CollectionService:AddTag(plant, plant.Name)
+	plant.Parent = view.things
+	view.plants[index] = plant
+end
+
+local function fence(folder: Instance, base: CFrame)
+	local half, gate = Plot.HALF, Plot.GATE / 2
+	-- Each stretch as a start and an end, in studs from the middle.
+	local stretches = {}
+	for _, z in { -half, half } do
+		table.insert(stretches, { -half, z, -gate - 1.2, z })
+		table.insert(stretches, { gate + 1.2, z, half, z })
+	end
+	for _, x in { -half, half } do
+		table.insert(stretches, { x, -half, x, half })
+	end
+	for _, line in stretches do
+		local from, to = Vector3.new(line[1], 0, line[2]), Vector3.new(line[3], 0, line[4])
+		local length = (to - from).Magnitude
+		local way = CFrame.lookAt(from:Lerp(to, 0.5), to)
+		for _, height in { 1, 2 } do
+			part(folder, "Rail", Vector3.new(0.25, 0.4, length), base * way * CFrame.new(0, height, 0), WOOD)
+		end
+		local wall = part(folder, "Wall", Vector3.new(0.4, 3, length), base * way * CFrame.new(0, 1.5, 0), WOOD)
+		wall.Transparency = 1
+		wall.CanCollide = true
+		local steps = math.ceil(length / 3.4)
+		for step = 0, steps do
+			local place = from:Lerp(to, step / steps) + Vector3.new(0, 1.3, 0)
+			part(folder, "Picket", Vector3.new(0.5, 2.6, 0.5), base * CFrame.new(place), DARK_WOOD)
+		end
+	end
+end
+
+local FLOWERS = { rgb(240, 130, 120), rgb(250, 196, 92), rgb(178, 150, 226) }
+
+-- What each decoration level adds, on top of the ones before.
+local DECOR: { (Instance, CFrame) -> () } = {
+	fence,
+	function(folder, base)
+		for index, spot in { { -11.6, -11.6 }, { 11.6, -11.6 }, { -11.6, 11.2 }, { 11.6, 11.2 } } do
+			local place = base * CFrame.new(spot[1], 0, spot[2])
+			piece(folder, "bush", place, Vector3.one * 0.6, MOSS)
+			for step = 1, 5 do
+				local turn = place * CFrame.Angles(0, step * 1.256, 0) * CFrame.new(0.7, 1.3, 0)
+				local flower = part(folder, "Flower", Vector3.one * 0.5, turn, FLOWERS[(index + step) % 3 + 1])
+				flower.Shape = Enum.PartType.Ball
+			end
+		end
+	end,
+	function(folder, base)
+		for _, z in { -Plot.HALF, Plot.HALF } do
+			for _, x in { -4.6, 4.6 } do
+				local place = base * CFrame.new(x, 0, z)
+				piece(folder, "log", place * CFrame.new(0, 2.6, 0), Vector3.new(0.5, 5.2, 0.5), nil)
+				local lamp = piece(folder, "lantern", place * CFrame.new(0, 5.2, 0), Vector3.one, nil)
+				local glow = Instance.new("PointLight")
+				glow.Color = rgb(255, 196, 112)
+				glow.Brightness = 0.5
+				glow.Range = 13
+				glow.Parent = lamp
+			end
+		end
+	end,
+	function(folder, base)
+		for _, x in { -11.4, 11.4 } do
+			local place = base * CFrame.new(x, 0, 11.4)
+			piece(folder, "stem", place, Vector3.new(2, 3.4, 2), CREAM)
+			piece(folder, "gillsPale", place * CFrame.new(0, 2.6, 0), Vector3.new(2.2, 2.4, 2.2), nil)
+			piece(folder, "capRound", place * CFrame.new(0, 2.6, 0), Vector3.new(2.2, 2.4, 2.2), rgb(214, 84, 70))
+		end
+	end,
+	function(folder, base)
+		for index, spot in { { -12, -6 }, { 12, -6 }, { -12.2, 4.6 }, { 12.2, 4.6 } } do
+			local place = base * CFrame.new(spot[1], 0, spot[2])
+			local crystal =
+				piece(folder, "crystal", place, Vector3.one * 2.2, if index % 2 == 0 then rgb(150, 206, 244) else GOLD)
+			crystal.Material = Enum.Material.Glass
+		end
+	end,
+}
+
+local function showLevels(view: View, garden: Garden.Garden)
+	view.shownLevels = garden.levels
+	view.decor:ClearAllChildren()
+	for level = 1, garden.levels.decor do
+		DECOR[level](view.decor, view.base.CFrame)
+	end
+	-- One barrel for each water level, next to its pad.
+	for level = 1, garden.levels.water do
+		local place = view.base.CFrame * CFrame.new(-11.4 + (level - 1) * 1.9, 0, -11.6)
+		piece(view.decor, "barrel", place, Vector3.one * 0.6, nil)
+	end
+	for id, pad in view.pads do
+		local price = Garden.nextPrice(garden, id)
+		pad.part.Parent = if price then view.things else nil
+		pad.part:SetAttribute("Price", price)
+		pad.price.Text = if price then `{price} coins` else ""
+	end
+end
+
+local function clear(view: View)
+	view.owner = nil
+	view.base:SetAttribute("Owner", 0)
+	view.sign.Text = "Free garden"
+	view.shownLevels = nil
+	view.shownBeds, view.soils, view.plants = {}, {}, {}
+	view.decor:ClearAllChildren()
+	for _, thing in view.things:GetChildren() do
+		if thing.Name ~= "Pad" then
+			thing:Destroy()
+		end
+	end
+	for _, pad in view.pads do
+		pad.part.Parent = nil
+	end
+	view.basketLabel.Text = ""
+	for _, coin in view.coins do
+		coin.Transparency = 1
+	end
+end
+
+local function build(base: BasePart): View
+	base.Transparency = 1
+	local fixed = Instance.new("Folder")
+	fixed.Name = "Fixed"
+	fixed.Parent = base
+	local things, decor = Instance.new("Folder"), Instance.new("Folder")
+	things.Name, decor.Name = "Things", "Decor"
+	things.Parent, decor.Parent = base, base
+
+	local basket = base.CFrame * CFrame.new(Plot.BASKET.x, 0, Plot.BASKET.z)
+	local mat = disc(fixed, "Basket", Plot.PAD_WIDTH + 0.6, 0.3, basket * CFrame.new(0, 0.12, 0), DARK_WOOD)
+	disc(fixed, "BasketTop", Plot.PAD_WIDTH, 0.3, basket * CFrame.new(0, 0.18, 0), GOLD)
+	local coins = {}
+	for index = 1, MOST_COINS do
+		local turn = basket * CFrame.Angles(0, index * 2.4, 0) * CFrame.new(0.35 + index * 0.13, 0, 0)
+		local coin = disc(fixed, "Coin", 1.1, 0.25, turn * CFrame.new(0, 0.5 + index % 3 * 0.22, 0), GOLD)
+		coin.Material = Enum.Material.Metal
+		coin.Transparency = 1
+		coins[index] = coin
+	end
+	local label = billboard(mat, 6, 1.3, 2.6, 60)
+	local basketLabel = text(label, UDim2.fromScale(1, 1), UDim2.new(), "")
+	basketLabel.TextColor3 = GOLD
+
+	local pads = {}
+	for id, spot in Plot.PADS do
+		local pad = disc(things, "Pad", Plot.PAD_WIDTH, 0.3, base.CFrame * CFrame.new(spot.x, 0.15, spot.z), MOSS)
+		pad:SetAttribute("Pad", id)
+		CollectionService:AddTag(pad, "GardenPad")
+		local board = billboard(pad, 4.6, 1.8, 2, 45)
+		text(board, UDim2.fromScale(1, 0.5), UDim2.new(), Garden.UPGRADES[id].name)
+		local price = text(board, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), "")
+		price.TextColor3 = GOLD
+		pads[id] = { part = pad, price = price }
+	end
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "GardenSpawn"
+	spawn.Anchored = true
+	spawn.CanCollide = false
+	spawn.CanQuery = false
+	spawn.Transparency = 1
+	spawn.Duration = 0
+	spawn.Size = Vector3.new(4, 0.4, 4)
+	spawn.CFrame = base.CFrame * CFrame.new(Plot.SPAWN.x, 0.2, Plot.SPAWN.z) * CFrame.Angles(0, math.pi, 0)
+	spawn.Parent = fixed
+
+	local view: View = {
+		base = base,
+		owner = nil,
+		sign = addSign(fixed, base),
+		things = things,
+		soils = {},
+		shownBeds = {},
+		plants = {},
+		pads = pads,
+		decor = decor,
+		shownLevels = nil,
+		coins = coins,
+		basketLabel = basketLabel,
+		spawn = spawn,
+		standing = nil,
+		standingSince = 0,
+		collectsAt = 0,
+	}
+	clear(view)
+	return view
+end
+
+function Gardens.setUp(newHandlers: Handlers)
+	handlers = newHandlers
+	local folder = Workspace:WaitForChild("Map"):WaitForChild("Gardens")
+	for index = 1, #folder:GetChildren() do
+		views[index] = build(folder:WaitForChild(`Plot{index}`) :: any)
+	end
+	if Players.MaxPlayers > #views then
+		warn(`There are {#views} gardens for {Players.MaxPlayers} players. Set the server size to {#views}.`)
+	end
+end
+
+local function viewOf(player: Player): View?
+	for _, view in views do
+		if view.owner == player then
+			return view
+		end
+	end
+	return nil
+end
+
+-- Returns false when every garden is taken.
+function Gardens.claim(player: Player): boolean
+	for index, view in views do
+		if not view.owner then
+			view.owner = player
+			view.base:SetAttribute("Owner", player.UserId)
+			view.sign.Text = `{player.DisplayName}'s garden`
+			player:SetAttribute("Plot", index)
+			player.RespawnLocation = view.spawn
+			return true
+		end
+	end
+	return false
+end
+
+function Gardens.free(player: Player)
+	local view = viewOf(player)
+	if view then
+		clear(view)
+	end
+end
+
+function Gardens.position(player: Player): Vector3?
+	local view = viewOf(player)
+	return if view then view.base.Position else nil
+end
+
+-- Makes the plot match the garden. Only what changed is rebuilt.
+function Gardens.show(player: Player, garden: Garden.Garden)
+	local view = viewOf(player)
+	if not view then
+		return
+	end
+	if view.shownLevels ~= garden.levels then
+		showLevels(view, garden)
+	end
+	for index, bed in garden.beds do
+		if view.shownBeds[index] ~= bed then
+			showBed(view, index, bed)
+		end
+	end
+	local waiting = math.floor(garden.waiting)
+	view.basketLabel.Text = if waiting > 0 then `{waiting} {if waiting == 1 then "coin" else "coins"}` else ""
+	local full = math.max(Garden.income(garden) * Garden.BASKET_MINUTES, 1)
+	local shown = if waiting > 0 then math.clamp(math.ceil(waiting / full * MOST_COINS), 1, MOST_COINS) else 0
+	for index, coin in view.coins do
+		coin.Transparency = if index <= shown then 0 else 1
+	end
+end
+
+-- The server looks at where owners stand, so nobody can buy or collect from afar.
+function Gardens.step()
+	local now = os.clock()
+	for _, view in views do
+		local character = view.owner and view.owner.Character
+		if not character then
+			continue
+		end
+		local place = view.base.CFrame:PointToObjectSpace(character:GetPivot().Position)
+		local standing: string? = nil
+		if math.abs(place.Y) < 8 then
+			if Plot.isOn(place.X, place.Z, Plot.BASKET, Plot.PAD_WIDTH + 0.6) then
+				standing = "basket"
+			end
+			for id, spot in Plot.PADS do
+				if view.pads[id].part.Parent and Plot.isOn(place.X, place.Z, spot, Plot.PAD_WIDTH) then
+					standing = id
+				end
+			end
+		end
+		if standing ~= view.standing then
+			view.standing, view.standingSince, view.collectsAt = standing, now, now
+		end
+		local owner = view.owner :: Player
+		if standing == "basket" then
+			if now >= view.collectsAt then
+				view.collectsAt = now + COLLECT_EVERY
+				handlers.collect(owner)
+			end
+		elseif standing and now - view.standingSince >= STAND_SECONDS then
+			-- One for each time they step on it.
+			view.standingSince = math.huge
+			handlers.buy(owner, standing)
+		end
+	end
+end
+
+return Gardens

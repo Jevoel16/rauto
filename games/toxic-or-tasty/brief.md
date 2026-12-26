@@ -1,10 +1,10 @@
 # Toxic or Tasty
 
-- **Pitch:** A rare mushroom just grew. Everyone runs. Then someone has to decide if it's safe to eat.
-- **Players do this over and over:** hear the announcement, find the mushroom, read its signs, then eat it, sell it or brew it.
-- **Reason to come back:** permanent stats, role levels, better equipment and potions other players want.
+- **Pitch:** A rare mushroom just grew. Everyone runs. Then someone has to decide if it's safe to eat, or plant it at home and see who wakes up.
+- **Players do this over and over:** hear the announcement, find the mushroom, read its signs, then eat it, plant it, sell it or brew it.
+- **Reason to come back:** a garden that fills up, permanent stats, role levels, better equipment and potions other players want.
 - **The goal:** become Keeper of the Forest, the last rank, by finishing every achievement.
-- **First five minutes:** find a common mushroom near the camp, learn one warning sign, make the first choice, and buy a bigger basket.
+- **First five minutes:** plant the first mushroom, watch it wake up, buy a new bed with its coins, choose a role, learn one warning sign and make the first choice.
 - **For sale:** the Big Basket pass (5 more slots for good, suggested 99 Robux), three market potions (+30 to one stat for 5 minutes, suggested 15 Robux each) and ride wheel spins (suggested 39 Robux each).
 - **Leave out for now:** pets, weather, more maps, more passes.
 
@@ -13,10 +13,11 @@
 | Action | Mushroom was valuable                  | Mushroom was poisonous              |
 | ------ | -------------------------------------- | ----------------------------------- |
 | Eat    | Permanent points in one stat           | Poisoned: every stat drops          |
+| Plant  | A Capling that earns coins in your garden | A Stinker: takes up a bed, earns nothing |
 | Sell   | Coins                                  | Nothing: the merchant throws it out |
 | Brew   | Nothing: it boils down to plain soup   | One potion                          |
 
-The mushroom is used up either way, so no action is a free test. Eating works anywhere, selling near the merchant, and brewing within 13 studs of the cauldron.
+The mushroom is used up either way, so no action is a free test. Eating works anywhere, planting in your own garden, selling near the merchant, and brewing within 13 studs of the cauldron.
 
 ## The careful pull
 
@@ -28,8 +29,39 @@ The mushroom is used up either way, so no action is a free test. Eating works an
 
 ## First steps
 
-- After choosing a role, a line leads to the closest mushroom. The guide then covers picking, reading the signs and deciding. It can be skipped.
-- Using the first mushroom ends the guide and pays 25 coins. Until then, poison is never worse than 10 points.
+- A new player starts in their garden and sees only a line with a pointer: "Pick it!", "Plant it!", "Wait...", "Step on the coins!", "Step here!". The item bar, small map and announcements stay hidden until then.
+- The first mushroom is never poisonous, needs no careful pull and wakes up in 10 seconds with 25 coins. That pays for the first new bed.
+- Choosing a role comes after that. Then the guide covers reading the signs and deciding with the next mushroom. All of it can be skipped.
+- Until the guide is done, poison is never worse than 10 points.
+
+## The garden
+
+- Every player gets one of 8 gardens around camp, with 4 beds. **Set the server size to 8.** A ninth player can still play, but has no garden.
+- A planted mushroom sprouts, then wakes up. A good one is a Capling that hops, looks at you and earns coins. A poisonous one is a Stinker. Nothing about a sprout tells which it will be.
+- Coins wait in the basket at the front. Stepping on it collects them. It stops filling after 15 minutes of income.
+- Sprouts keep growing while the player is away. Coins don't.
+
+| Rarity    | Coins a minute | Sprouts in |
+| --------- | -------------- | ---------- |
+| Common    | 2              | 30 sec     |
+| Uncommon  | 4              | 1 min      |
+| Rare      | 10             | 2 min      |
+| Epic      | 25             | 4 min      |
+| Legendary | 80             | 7 min      |
+| Mythic    | 300            | 10 min     |
+
+- Standing on a pad for a moment buys the next step. A green pad means there are enough coins.
+
+| Pad            | Steps                                                         | Prices                                        |
+| -------------- | ------------------------------------------------------------- | --------------------------------------------- |
+| New bed        | 8 more beds, 12 in total                                      | 25, 75, 200, 500, 1,200, 3,000, 8,000, 20,000 |
+| Faster sprouts | 20%, 40%, then 60% less time                                  | 100, 800, 6,000                               |
+| Decoration     | fence, flowers, lanterns, giant mushrooms, crystals. Only looks | 60, 150, 400, 1,500, 5,000                    |
+
+- "Send home" on a bed frees it. Nobody else can use your beds, pads or coins.
+- Players wake up in their garden after dying.
+- Numbers are in `src/shared/Garden.luau` and `Rarities.luau`, places in `Plot.luau`, and the look in `src/server/Gardens.luau`.
+- To try upgrades in Studio, run this in the client's command bar while playing: `game.ReplicatedStorage.Remotes.Act:FireServer("testCoins")`.
 
 ## Telling them apart
 
@@ -176,7 +208,7 @@ Four giant mushrooms, each taller than the last, with a course of smaller caps b
 ## Poison and potions
 
 - Poison lowers all three stats, by 10 points for a common mushroom and up to 50 for a mythic one.
-- **A second poisonous mushroom while poisoned kills you.** You wake up healthy in the middle of camp, which also ends a portal trip, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Only the active role loses. Good mushrooms raise the stats again.
+- **A second poisonous mushroom while poisoned kills you.** You wake up healthy in your garden, which also ends a portal trip, but a tenth of each stat is gone for good, and at least 1 point of any stat you have. Only the active role loses. Good mushrooms raise the stats again.
 - The basket warns about it in red. In the tutorial it can't happen: the worse of the two poisons stays instead.
 - The brewer sees which mushroom a potion came from. Nobody else does, so a recipe is theirs to share. Potions from before this have no recipe.
 - A potion raises one stat for 3 minutes, or longer when a witch brewed it. Anyone can drink it.
@@ -233,6 +265,7 @@ Everything goes in `Workspace.Map`:
 ```
 Camp/          Spawn, Merchant, Cauldron, Shop, Leaderboards
 Ground/  Landmarks/  Trees/  FarTrees/  Undergrowth/  FarUndergrowth/
+Gardens/       Plot1 to Plot8, flat parts that mark each garden, turned toward camp
 PortalSpots/   small parts where a portal can open
 Worlds/        the three portal worlds, copied for each trip
 Zones/
@@ -247,6 +280,12 @@ A spot's `Place` attribute is `tree`, `high` or `cave`; without one it's open gr
 - [x] Rules and tests
 - [x] Server, screens, map and 200 mushroom models
 - [x] Playtest alone, on a computer and a phone screen
+- [x] Gardens, and a first minute without reading
+- [ ] Set the server size to 8, one garden for each player
+- [ ] Playtest gardens with two players: nobody can use another player's beds
+- [ ] Watch a few young players try the first minute
+- [ ] After those playtests: giant mushrooms to carry home, guardians and the pollen puff
+- [ ] Later: golden, tiny and huge Caplings, coins while away, a richest garden board
 - [ ] Playtest with two players: giving, selling and the potion cure
 - [ ] Playtest saving, which needs a published place: leave and rejoin another server right away, and check that nothing is lost
 - [x] Leaderboards, market potions, rides, the Ride Wheel with chests, and holiday portals

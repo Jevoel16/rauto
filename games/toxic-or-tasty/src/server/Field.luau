@@ -15,6 +15,8 @@ local WITHER_AFTER = 300
 local PICK_DISTANCE = 16
 local CHANGE_WARNINGS_AFTER = 900
 local WORLD_MOST = 20
+-- How close to their garden a new player finds the first one.
+local NEAR_HOME = 75
 local WORLD_GROW_EVERY = 4
 
 type Growing = {
@@ -221,15 +223,25 @@ function Field.today(): number
 	return day
 end
 
+-- The very first one a player picks is never poisonous. Its signs change too, so they stay true.
+function Field.makeSafe(mushroom: Mushroom.Mushroom)
+	if mushroom.poisonous then
+		mushroom.poisonous = false
+		mushroom.looks = Signs.lookFor(false, warnings, roll)
+		mushroom.warnings = Signs.found(mushroom.looks, warnings)
+		mushroom.day = day
+	end
+end
+
 -- Makes sure a new player has something to find close by.
 function Field.growNear(position: Vector3)
 	local nearest, best = nil, math.huge
 	for _, zone in zones do
 		for _, spot in zone.spots do
 			local distance = (spot.Position - position).Magnitude
-			if growing[spot] and distance < 130 then
+			if growing[spot] and distance < NEAR_HOME and placeOf(spot) == "ground" then
 				return
-			elseif not growing[spot] and distance < best then
+			elseif not growing[spot] and distance < best and placeOf(spot) == "ground" then
 				nearest, best = spot, distance
 			end
 		end
