@@ -68,6 +68,9 @@ Lessons from building:
 - Roblox lifts a jumping character over ledges higher than its `JumpHeight`: 1 to 3.5 studs, depending on the part's thickness and which side of a cylinder it meets. Measure each jump in a playtest with a scripted character before calling a course possible or impossible.
 - A model with `ModelStreamingMode = Persistent` reaches every player's device from any distance. Never use it for something secret.
 - Looping over a table with number keys that don't start at 1 has no fixed order. Number parts from a sorted list.
+- Studio's own shortcuts work during a playtest. Ctrl+A then Ctrl+D, easy to press while steering with Ctrl held, copies the whole world on that player's screen: mushrooms nobody can pick, a second map. When something exists on the client but not on the server, look for a second folder with the same name.
+- A `TextBox` can't get focus while Studio's window is in the background. Set its `Text` to test a search.
+- `Model:GetBoundingBox` gives its size along the first part's axes. Use the longest of all three to frame a picture.
 - `screen_capture` with a camera position leaves the playtest's camera fixed there. Set `CameraType` back to `Custom` before testing prompts.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
