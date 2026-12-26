@@ -65,6 +65,11 @@ Lessons from building:
 - Say plainly which items on a list of ideas were built and which weren't.
 - Check free memory before a test with several players. Each one opens another window.
 
+- Roblox lifts a jumping character over ledges higher than its `JumpHeight`: 1 to 3.5 studs, depending on the part's thickness and which side of a cylinder it meets. Measure each jump in a playtest with a scripted character before calling a course possible or impossible.
+- A model with `ModelStreamingMode = Persistent` reaches every player's device from any distance. Never use it for something secret.
+- Looping over a table with number keys that don't start at 1 has no fixed order. Number parts from a sorted list.
+- `screen_capture` with a camera position leaves the playtest's camera fixed there. Set `CameraType` back to `Custom` before testing prompts.
+
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.
 
 ## 4. Playtest
