@@ -56,6 +56,10 @@ Create these after the first publish. The prices are suggestions.
 - Speed Potion: "+6 speed for 5 minutes."
 - Ride Spin: "One spin of the ride wheel. The odds are shown in the game." Keep this one **unlisted**, because its result is random.
 
+## Badges
+
+All 39 achievements have one. Names, texts, order and pictures are in [badges.md](badges.md).
+
 ## Settings
 
 - Server size: 8. There are 8 gardens.

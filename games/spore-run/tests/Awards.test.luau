@@ -1,4 +1,5 @@
 local Awards = require("../src/shared/Awards")
+local BadgeIds = require("../src/shared/BadgeIds")
 local Equipment = require("../src/shared/Equipment")
 local Kinds = require("../src/shared/Kinds")
 local Path = require("../src/shared/Path")
@@ -52,3 +53,12 @@ assert(Awards.countDone(Awards.progress(full)) == 0, "nothing counts as done bef
 assert(Awards.rank(0) == 1 and Awards.rank(4) == 1 and Awards.rank(5) == 2, "ranks go up with achievements")
 assert(Awards.rank(#Awards.LIST) == #Awards.RANKS, "the last rank needs all of them")
 assert(Awards.rank(#Awards.LIST - 1) < #Awards.RANKS, "and not one less")
+
+local badges, used = 0, {}
+for id, badge in BadgeIds do
+	badges += 1
+	assert(ids[id], `{id} is no achievement`)
+	assert(badge == 0 or not used[badge], `the badge of {id} is used twice`)
+	used[badge] = true
+end
+assert(badges == #Awards.LIST, "every achievement has a badge")
