@@ -71,6 +71,7 @@ You answer it, by what is in the game:
 - Violence: mild and cartoonish. Mushrooms knock players over, and players bonk mushrooms in garden fights.
 - Fear: mild. A chase, and one dark section.
 - Blood, gambling, alcohol, romance, strong language: none.
+- Keep particles on a hit any color but red. Roblox counts red ones as blood.
 - Players can't write text to each other except in Roblox's own chat.
 
 ## Steps

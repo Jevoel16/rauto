@@ -238,7 +238,7 @@ function FightView.move(foe: Foe, time: number, serverTime: number, delta: numbe
 	else
 		foe.ring.Transparency = 1
 		if wait > -0.15 then
-			Motion.puff(foe.at, Ui.RED, 4)
+			Motion.puff(foe.at, Ui.CREAM, 4)
 		end
 	end
 	local shake = if time - foe.hitAt < 0.18 then math.sin(time * 90) * 0.25 else 0

@@ -117,7 +117,7 @@ function SectionView.knock(from: Vector3, seconds: number)
 	end
 	local away = (root.Position - from) * Vector3.new(1, 0, 1)
 	local way = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
-	Motion.puff(root.Position, Ui.RED, 30)
+	Motion.puff(root.Position, Ui.CREAM, 30)
 	humanoid.PlatformStand = true
 	root.AssemblyLinearVelocity = way * 36 + Vector3.new(0, 34, 0)
 	root.AssemblyAngularVelocity = way:Cross(Vector3.yAxis) * -9
