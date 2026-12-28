@@ -48,11 +48,19 @@ Garden.BASKET_HOURS = 8
 Garden.FIRST_SECONDS = 10
 
 Garden.UPGRADES = {
-	pots = { name = "New pot", prices = { 25, 400, 4_000, 40_000, 500_000, 5_000_000 } },
-	yard = { name = "Bigger yard", prices = { 150, 1_500, 12_000, 100_000, 800_000, 6_000_000 } },
+	pots = { name = "Pots", prices = { 25, 400, 4_000, 40_000, 500_000, 5_000_000 } },
+	yard = { name = "Yard room", prices = { 150, 1_500, 12_000, 100_000, 800_000, 6_000_000 } },
 	water = { name = "Faster pots", prices = { 300, 8_000, 250_000 } },
 	decor = { name = "Decoration", prices = { 100, 1_000, 10_000, 100_000, 1_000_000 } },
 } :: { [string]: Upgrade }
+-- What each decoration level adds.
+Garden.DECOR = {
+	"a toadstool fence",
+	"flowers in every corner",
+	"glowing toadstool lamps",
+	"two giant toadstools",
+	"crystals and floating spores",
+}
 
 -- What is left of the time in a pot, from no water upgrade to the last one.
 local WATER = { 1, 0.8, 0.6, 0.4 }
@@ -258,6 +266,17 @@ function Garden.collect(garden: Garden): (Garden, number)
 		return garden, 0
 	end
 	return with(garden, { waiting = garden.waiting - coins }), coins
+end
+
+-- What an upgrade counts, now and once everything is bought.
+function Garden.progress(levels: { [string]: number }, id: string): (number, number)
+	local level, most = levels[id], #Garden.UPGRADES[id].prices
+	if id == "pots" then
+		return Garden.START_POTS + level, Garden.START_POTS + most
+	elseif id == "yard" then
+		return Garden.START_ROOM + level * Garden.ROOM_STEP, Garden.START_ROOM + most * Garden.ROOM_STEP
+	end
+	return level, most
 end
 
 function Garden.nextPrice(garden: Garden, id: string): number?

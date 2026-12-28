@@ -12,6 +12,7 @@ local Meshes = require(ReplicatedStorage.Shared.Meshes)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
+local Toadstool = require(ReplicatedStorage.Shared.Toadstool)
 local shorten = require(ReplicatedStorage.Shared.shorten)
 
 local function rgb(red: number, green: number, blue: number): Color3
@@ -24,9 +25,21 @@ local SOIL = rgb(92, 64, 46)
 local GOLD = rgb(246, 196, 72)
 local WICKER = rgb(206, 158, 96)
 local CREAM = rgb(246, 236, 212)
-local LAWN = rgb(184, 226, 128)
-local YARD = rgb(206, 166, 116)
-local CLAY = rgb(196, 112, 78)
+local LAWN = rgb(150, 206, 128)
+-- The dark soil that mushrooms like.
+local YARD = rgb(134, 104, 118)
+local STEM = rgb(240, 226, 200)
+-- The caps of a garden, so everyone finds theirs from far away.
+local CAPS = {
+	rgb(226, 72, 62),
+	rgb(240, 146, 58),
+	rgb(152, 104, 214),
+	rgb(66, 148, 222),
+	rgb(232, 104, 158),
+	rgb(66, 172, 142),
+	rgb(236, 188, 62),
+	rgb(116, 122, 222),
+}
 -- Where the soil in a pot ends.
 local POT_TOP = 1.9
 local MOSS = rgb(116, 168, 86)
@@ -41,6 +54,8 @@ local DANCE_SECONDS = 18
 
 type View = {
 	base: BasePart,
+	-- The colour of its caps.
+	color: Color3,
 	owner: Player?,
 	sign: TextLabel,
 	things: Folder,
@@ -149,11 +164,18 @@ local function at(view: View, spot: Plot.Spot, height: number): CFrame
 	return view.base.CFrame * CFrame.new(spot.x, height, spot.z)
 end
 
-local function addSign(parent: Instance, base: BasePart): TextLabel
+-- Two toadstools hold the sign over the way in.
+local function addSign(parent: Instance, base: BasePart, color: Color3): TextLabel
 	local front = base.CFrame * CFrame.new(0, 0, -Plot.HALF)
 	for _, side in { -1, 1 } do
-		local post = front * CFrame.new(side * 5.7, 4.4, 0)
-		piece(parent, "log", post, Vector3.new(0.9, 8.8, 0.9), nil)
+		Toadstool.build(parent, front * CFrame.new(side * 6.1, 0, 0), {
+			height = 9.4,
+			stem = 2,
+			cap = Vector3.new(1.9, 1.7, 1.9),
+			fades = true,
+			color = color,
+			spots = 6,
+		})
 	end
 	piece(parent, "signBoard", front * CFrame.new(0, 7.8, 0), Vector3.new(11.8, 2, 0.5), WOOD)
 	local board = part(parent, "SignText", Vector3.new(11, 1.7, 0.7), front * CFrame.new(0, 7.8, 0), WOOD)
@@ -200,8 +222,15 @@ end
 
 local function addPot(view: View, index: number)
 	local spot = Plot.POTS[index]
-	disc(view.things, "Pot", Plot.POT_WIDTH - 0.5, 1.5, at(view, spot, 0.75), CLAY)
-	disc(view.things, "Rim", Plot.POT_WIDTH, 0.5, at(view, spot, 1.6), CLAY:Lerp(CREAM, 0.15))
+	-- A cap turned upside down on its stem, with soil in it.
+	disc(view.things, "Pot", Plot.POT_WIDTH - 1, 1.4, at(view, spot, 0.7), STEM)
+	disc(view.things, "Rim", Plot.POT_WIDTH, 0.7, at(view, spot, 1.5), view.color)
+	for step = 1, 7 do
+		local turn = at(view, spot, 1.5) * CFrame.Angles(0, step * math.pi * 2 / 7, 0)
+		local dot =
+			part(view.things, "Spot", Vector3.one * 0.5, turn * CFrame.new(Plot.POT_WIDTH / 2 - 0.1, 0, 0), CREAM)
+		dot.Shape = Enum.PartType.Ball
+	end
 	local soil = disc(view.things, "Soil", Plot.POT_WIDTH - 0.6, 0.2, at(view, spot, POT_TOP - 0.1), SOIL)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Pot"
@@ -315,7 +344,7 @@ local function showWalkers(view: View, yard: { Garden.Walker })
 	end
 end
 
-local function fence(folder: Instance, base: CFrame)
+local function fence(folder: Instance, base: CFrame, color: Color3)
 	local half, gate = Plot.HALF, Plot.GATE / 2
 	-- Each stretch as a start and an end, in studs from the middle.
 	local stretches = {}
@@ -338,15 +367,18 @@ local function fence(folder: Instance, base: CFrame)
 		local steps = math.ceil(length / 3.4)
 		for step = 0, steps do
 			local place = from:Lerp(to, step / steps) + Vector3.new(0, 1.3, 0)
-			part(folder, "Picket", Vector3.new(0.5, 2.6, 0.5), base * CFrame.new(place), DARK_WOOD)
+			part(folder, "Picket", Vector3.new(0.5, 2.6, 0.5), base * CFrame.new(place), STEM)
+			local cap = base * CFrame.new(place + Vector3.new(0, 0.4, 0))
+			piece(folder, "capRound", cap, Vector3.one * 0.42, color)
 		end
 	end
 end
 
+local GLOW = rgb(250, 168, 84)
 local FLOWERS = { rgb(240, 130, 120), rgb(250, 196, 92), rgb(178, 150, 226) }
 
 -- What each decoration level adds, on top of the ones before.
-local DECOR: { (Instance, CFrame) -> () } = {
+local DECOR: { (Instance, CFrame, Color3) -> () } = {
 	fence,
 	function(folder, base)
 		for index, spot in { { -15, -15 }, { 15, -15 }, { -15, 9.8 }, { 15, 9.8 } } do
@@ -360,34 +392,60 @@ local DECOR: { (Instance, CFrame) -> () } = {
 		end
 	end,
 	function(folder, base)
-		for _, z in { -Plot.HALF, Plot.HALF } do
-			for _, x in { -5.6, 5.6 } do
-				local place = base * CFrame.new(x, 0, z)
-				piece(folder, "log", place * CFrame.new(0, 2.6, 0), Vector3.new(0.5, 5.2, 0.5), nil)
-				local lamp = piece(folder, "lantern", place * CFrame.new(0, 5.2, 0), Vector3.one, nil)
-				local glow = Instance.new("PointLight")
-				glow.Color = rgb(255, 196, 112)
-				glow.Brightness = 0.5
-				glow.Range = 13
-				glow.Parent = lamp
-			end
+		for _, spot in { { -9.6, -14.2 }, { 9.6, -14.2 }, { -15, 4.4 }, { 15, 4.4 } } do
+			local lamp = Toadstool.build(folder, base * CFrame.new(spot[1], 0, spot[2]), {
+				height = 3.6,
+				stem = 0.7,
+				cap = Vector3.one * 0.72,
+				color = GLOW,
+				noGills = true,
+			})
+			lamp.Material = Enum.Material.Neon
+			local glow = Instance.new("PointLight")
+			glow.Color = GLOW
+			glow.Brightness = 0.7
+			glow.Range = 14
+			glow.Parent = lamp
+		end
+	end,
+	function(folder, base, color)
+		for _, side in { -1, 1 } do
+			local place = base * CFrame.new(side * 14.8, 0, -5.4)
+			Toadstool.build(folder, place, {
+				height = 8.2,
+				stem = 2.2,
+				cap = Vector3.new(2.3, 2.2, 2.3),
+				fades = true,
+				color = color,
+				spots = 7,
+			})
+			Toadstool.build(folder, place * CFrame.new(-side * 1.6, 0, 1.4), {
+				height = 2.6,
+				stem = 0.9,
+				cap = Vector3.one * 0.8,
+				color = color,
+				spots = 5,
+			})
 		end
 	end,
 	function(folder, base)
-		for _, x in { -14.6, 14.6 } do
-			local place = base * CFrame.new(x, 0, -4)
-			piece(folder, "stem", place, Vector3.new(2, 3.4, 2), CREAM)
-			piece(folder, "gillsPale", place * CFrame.new(0, 2.6, 0), Vector3.new(2.2, 2.4, 2.2), nil)
-			piece(folder, "capRound", place * CFrame.new(0, 2.6, 0), Vector3.new(2.2, 2.4, 2.2), rgb(214, 84, 70))
-		end
-	end,
-	function(folder, base)
-		for index, spot in { { -15, -7.4 }, { 15, -7.4 }, { -15, 4.4 }, { 15, 4.4 } } do
+		for index, spot in { { -15, -8.6 }, { 15, -8.6 }, { -15.2, 11.4 }, { 15.2, 11.4 } } do
 			local place = base * CFrame.new(spot[1], 0, spot[2])
 			local crystal =
 				piece(folder, "crystal", place, Vector3.one * 2.2, if index % 2 == 0 then rgb(150, 206, 244) else GOLD)
 			crystal.Material = Enum.Material.Glass
 		end
+		local cloud = part(folder, "Spores", Vector3.new(30, 0.2, 30), base * CFrame.new(0, 0.6, 0), GLOW)
+		cloud.Transparency = 1
+		local spores = Instance.new("ParticleEmitter")
+		spores.Color = ColorSequence.new(GLOW, rgb(196, 160, 255))
+		spores.Size = NumberSequence.new(0.28, 0)
+		spores.Lifetime = NumberRange.new(4, 6)
+		spores.Speed = NumberRange.new(0.8, 1.6)
+		spores.SpreadAngle = Vector2.new(25, 25)
+		spores.LightEmission = 0.6
+		spores.Rate = 12
+		spores.Parent = cloud
 	end,
 }
 
@@ -403,8 +461,13 @@ local function showYard(view: View, level: number)
 		local short = middle * CFrame.new(side * halfX, 0.55, 0)
 		part(view.decor, "YardRail", Vector3.new(0.22, 0.22, halfZ * 2), short, CREAM)
 		for _, end_ in { -1, 1 } do
-			local corner = middle * CFrame.new(side * halfX, 0.5, end_ * halfZ)
-			part(view.decor, "YardPost", Vector3.new(0.5, 1, 0.5), corner, CREAM)
+			Toadstool.build(view.decor, middle * CFrame.new(side * halfX, 0, end_ * halfZ), {
+				height = 1.3,
+				stem = 0.6,
+				cap = Vector3.one * 0.46,
+				color = view.color,
+				noGills = true,
+			})
 		end
 	end
 	-- Every screen reads how far they walk from this.
@@ -416,7 +479,7 @@ local function showLevels(view: View, garden: Garden.Garden)
 	view.decor:ClearAllChildren()
 	showYard(view, garden.levels.yard)
 	for level = 1, garden.levels.decor do
-		DECOR[level](view.decor, view.base.CFrame)
+		DECOR[level](view.decor, view.base.CFrame, view.color)
 	end
 	-- One barrel for each water level, next to its pad.
 	for level = 1, garden.levels.water do
@@ -425,12 +488,12 @@ local function showLevels(view: View, garden: Garden.Garden)
 	end
 	for id, pad in view.pads do
 		local price = Garden.nextPrice(garden, id)
-		pad.part.Parent = if price then view.things else nil
+		local have, most = Garden.progress(garden.levels, id)
+		pad.part.Parent = view.things
+		-- None once everything is bought. The pad stays, to show that this was all of it.
 		pad.part:SetAttribute("Price", price)
-		if price and id == "yard" then
-			pad.name.Text = `Yard for {Garden.room(garden) + Garden.ROOM_STEP}`
-		end
-		pad.price.Text = if price then `{shorten(price)} coins` else ""
+		pad.name.Text = `{Garden.UPGRADES[id].name} {have}/{most}`
+		pad.price.Text = if price then `{shorten(price)} coins` else "MAX"
 	end
 end
 
@@ -530,13 +593,76 @@ local function clear(view: View)
 	end
 end
 
-local function build(base: BasePart): View
+-- The house that every garden has, behind its pots, and small toadstools all around the lawn.
+local function addHome(parent: Instance, base: CFrame, color: Color3)
+	local house = base * CFrame.new(0, 0, 25)
+	Toadstool.build(parent, house, {
+		height = 8,
+		stem = 11,
+		cap = Vector3.new(6, 3.6, 6),
+		fades = true,
+		color = color,
+		spots = 8,
+	})
+	-- Nobody walks through the wall.
+	local wall = disc(parent, "HouseWall", 9.6, 8, house * CFrame.new(0, 4, 0), STEM)
+	wall.Transparency = 1
+	wall.CanCollide = true
+	local front = house * CFrame.new(0, 0, -5)
+	part(parent, "Door", Vector3.new(2.6, 3.2, 0.6), front * CFrame.new(0, 1.6, 0), WOOD)
+	local arch = part(parent, "Door", Vector3.new(0.6, 2.6, 2.6), front * CFrame.new(0, 3.2, 0), WOOD)
+	arch.Shape = Enum.PartType.Cylinder
+	arch.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+	part(parent, "Knob", Vector3.one * 0.4, front * CFrame.new(0.8, 1.9, -0.4), GOLD).Shape = Enum.PartType.Ball
+	for _, side in { -1, 1 } do
+		local window = house
+			* CFrame.Angles(0, side * 0.72, 0)
+			* CFrame.new(0, 5, -4.1)
+			* CFrame.Angles(0, math.pi / 2, 0)
+		for _, layer in { { 2.1, 0.5, WOOD }, { 1.6, 0.7, GLOW } } do
+			local size = Vector3.new(layer[2], layer[1], layer[1])
+			local pane = part(parent, "Window", size, window, layer[3])
+			pane.Shape = Enum.PartType.Cylinder
+			pane.Material = if layer[3] == GLOW then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		end
+	end
+	-- Outside the line of the fence. Not in the way in.
+	local function edge(x: number, z: number, step: number)
+		local size = 0.5 + step * 7 % 5 * 0.09
+		Toadstool.build(parent, base * CFrame.new(x, 0, z), {
+			height = size * 2,
+			stem = size,
+			cap = Vector3.one * size,
+			color = if step % 3 == 0 then STEM else color,
+			noGills = true,
+		})
+	end
+	local out = Plot.HALF + 1
+	for step = 0, 7 do
+		local along = -Plot.HALF + 1 + step * 4.3
+		edge(-out, along, step)
+		edge(out, along, step + 1)
+		edge(along, out, step + 2)
+		-- The front has a gap for the gate.
+		if math.abs(along) > 8.5 then
+			edge(along, -out, step + 3)
+		end
+	end
+	for step = 0, 3 do
+		local stone = base * CFrame.new(math.sin(step * 2) * 0.7, 0.1, -Plot.HALF - 2.4 - step * 3)
+		disc(parent, "Step", 2.4, 0.16, stone, color:Lerp(CREAM, 0.35))
+		disc(parent, "Step", 1.8, 0.2, stone, CREAM)
+	end
+end
+
+local function build(base: BasePart, color: Color3): View
 	-- A lighter lawn, so every garden shows where it ends.
 	base.Transparency = 0
 	base.Color = LAWN
 	local fixed = Instance.new("Folder")
 	fixed.Name = "Fixed"
 	fixed.Parent = base
+	addHome(fixed, base.CFrame, color)
 	local things, decor = Instance.new("Folder"), Instance.new("Folder")
 	things.Name, decor.Name = "Things", "Decor"
 	things.Parent, decor.Parent = base, base
@@ -558,10 +684,15 @@ local function build(base: BasePart): View
 	local pads = {}
 	for id, spot in Plot.PADS do
 		local pad = disc(things, "Pad", Plot.PAD_WIDTH, 0.3, base.CFrame * CFrame.new(spot.x, 0.15, spot.z), MOSS)
-		disc(pad, "PadRim", Plot.PAD_WIDTH + 0.7, 0.3, base.CFrame * CFrame.new(spot.x, 0.1, spot.z), DARK_WOOD)
+		local rim = base.CFrame * CFrame.new(spot.x, 0.1, spot.z)
+		disc(pad, "PadRim", Plot.PAD_WIDTH + 0.9, 0.3, rim, color)
+		for step = 1, 8 do
+			local turn = rim * CFrame.Angles(0, step * math.pi / 4, 0) * CFrame.new(Plot.PAD_WIDTH / 2 + 0.2, 0.06, 0)
+			part(pad, "Spot", Vector3.one * 0.42, turn, CREAM).Shape = Enum.PartType.Ball
+		end
 		pad:SetAttribute("Pad", id)
 		CollectionService:AddTag(pad, "GardenPad")
-		local board = billboard(pad, 4.6, 1.8, 2, 45)
+		local board = billboard(pad, 5.4, 1.8, 2, 45)
 		local name = text(board, UDim2.fromScale(1, 0.5), UDim2.new(), Garden.UPGRADES[id].name)
 		local price = text(board, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), "")
 		price.TextColor3 = GOLD
@@ -581,8 +712,9 @@ local function build(base: BasePart): View
 
 	local view: View = {
 		base = base,
+		color = color,
 		owner = nil,
-		sign = addSign(fixed, base),
+		sign = addSign(fixed, base, color),
 		things = things,
 		soils = {},
 		shownPots = {},
@@ -611,7 +743,7 @@ function Gardens.setUp(newHandlers: Handlers)
 	handlers = newHandlers
 	local folder = Workspace:WaitForChild("Map"):WaitForChild("Gardens")
 	for index = 1, #folder:GetChildren() do
-		views[index] = build(folder:WaitForChild(`Plot{index}`) :: any)
+		views[index] = build(folder:WaitForChild(`Plot{index}`) :: any, CAPS[(index - 1) % #CAPS + 1])
 	end
 	if Players.MaxPlayers > #views then
 		warn(`There are {#views} gardens for {Players.MaxPlayers} players. Set the server size to {#views}.`)
@@ -720,7 +852,7 @@ function Gardens.step()
 			end
 			standing = standing
 				or Plot.padAt(place.X, place.Z, function(id)
-					return view.pads[id].part.Parent ~= nil
+					return view.pads[id].part:GetAttribute("Price") ~= nil
 				end)
 		end
 		if standing ~= view.standing then

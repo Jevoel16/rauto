@@ -75,6 +75,16 @@ local long = Garden.tick(away, 1e7, 1e7)
 assert(long.waiting == Rarities[3].income * 3_600 * Garden.BASKET_HOURS, "until the basket is full")
 assert((Garden.tick(Garden.take(long, 1) :: any, 1e7, 5)).waiting == long.waiting, "taking one out costs no coins")
 
+assert(#Garden.DECOR == #Garden.UPGRADES.decor.prices, "every decoration has a name")
+for id, most in { pots = Garden.MOST_POTS, yard = 24, water = 3, decor = 5 } do
+	local new = Garden.new()
+	local first, last = Garden.progress(new.levels, id)
+	assert(last == most and first < last, `{id} says how far it goes`)
+	while Garden.nextPrice(new, id) do
+		new = Garden.upgrade(new, id)
+	end
+	assert(Garden.progress(new.levels, id) == most, `and {id} gets there`)
+end
 for id, upgrade in Garden.UPGRADES do
 	local bought = Garden.new()
 	for index, price in upgrade.prices do

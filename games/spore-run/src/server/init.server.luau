@@ -242,6 +242,7 @@ local function publish(player: Player, session: PlayerSession)
 		fight = profile.fight,
 		pots = pots,
 		yard = { count = #profile.garden.yard, room = Garden.room(profile.garden) },
+		gardenLevels = profile.garden.levels,
 		income = Garden.income(profile.garden),
 		hasCauldron = Profile.equipment(profile, "cauldron") > 0,
 		tutorial = profile.tutorial,
@@ -640,7 +641,6 @@ function actions.testFight(_, session)
 	end
 end
 
--- Lets me try the secret mushroom in Studio without waiting for it.
 -- Plants one of every rarity in Studio, awake after a second.
 function actions.testYard(_, session)
 	if not RunService:IsStudio() then
@@ -667,6 +667,7 @@ function actions.testYard(_, session)
 	end
 end
 
+-- Lets me try the secret mushroom in Studio without waiting for it.
 function actions.testSecret()
 	if RunService:IsStudio() then
 		Field.growSecret()
@@ -878,7 +879,6 @@ local function takeOut(player: Player, session: PlayerSession, id: number)
 		if playing(player) ~= session then
 			return
 		end
-		Gardens.hide(player, id, false)
 		local profile = if isWon then Profile.take(session.profile, id) else nil
 		if profile then
 			Gardens.hide(player, id, false)
@@ -1083,14 +1083,16 @@ if Extras.rides then
 end
 
 local function builtText(garden: Garden.Garden, id: string): string
+	local have, most = Garden.progress(garden.levels, id)
 	if id == "yard" then
-		return `Bigger yard! Room for {Garden.room(garden)} mushrooms.`
+		return `Bigger yard! Room for {have} mushrooms. The most is {most}.`
 	elseif id == "pots" then
-		return `New pot! You have {#garden.pots} now.`
+		return `New pot! You have {have} of {most}.`
 	elseif id == "water" then
-		return `Pots take {math.round((1 - Garden.waterShare(garden)) * 100)}% less time now.`
+		local less = math.round((1 - Garden.waterShare(garden)) * 100)
+		return `Pots take {less}% less time now. That's {have} of {most}.`
 	end
-	return "Your garden looks better already."
+	return `Decoration {have} of {most}: {Garden.DECOR[have]}.`
 end
 
 Gardens.setUp({
@@ -1193,6 +1195,8 @@ Gardens.setUp({
 Keepers.setUp(onCaught)
 Field.setUp(onPick, onChanged, onSecret, function()
 	Remotes.Notice:FireAllClients({ kind = "rain" })
+end, function(line, rarity)
+	Remotes.Notice:FireAllClients({ kind = "rare", text = line, rarity = rarity })
 end)
 
 local function setUpPortals()
@@ -1228,8 +1232,6 @@ Quizzes.setUp(function(player, placing)
 	local session = playing(player)
 	if not session then
 		return
-end, function(line, rarity)
-	Remotes.Notice:FireAllClients({ kind = "rare", text = line, rarity = rarity })
 	end
 	local prize = Quiz.prize(placing)
 	local profile = Profile.claimQuiz(session.profile, prize, placing.isWinner, os.time())

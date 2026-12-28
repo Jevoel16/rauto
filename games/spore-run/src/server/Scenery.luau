@@ -240,6 +240,32 @@ local function dressCamp()
 	end
 end
 
+-- Giant toadstools by the walls, in the colour of what guards the section.
+local function addToadstool(parent: Instance, at: CFrame, size: number, color: Color3)
+	add(parent, "stem", at, Vector3.new(size, size * 1.3, size), CREAM)
+	add(parent, "gillsPale", at * CFrame.new(0, size * 0.75, 0), Vector3.one * size, nil)
+	add(parent, "capRound", at * CFrame.new(0, size * 0.75, 0), Vector3.one * size, color)
+end
+
+local FOREST = { rgb(226, 88, 72), rgb(240, 160, 74), rgb(160, 116, 214), rgb(88, 158, 220) }
+
+-- Giant toadstools in the gaps between the houses, against the wall.
+local function dressHome()
+	for _, side in { -1, 1 } do
+		-- The gardens are 38 studs apart.
+		for step = 0, 4 do
+			local z = 21 + step * 38
+			for _, beside in { -4.5, 4.5 } do
+				local x = side * random:NextNumber(93, 98)
+				local at = CFrame.new(x, 0, z + beside) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
+				addToadstool(map.Camp, at, random:NextNumber(1.8, 3.4), FOREST[random:NextInteger(1, #FOREST)])
+				local bush = CFrame.new(x - side * random:NextNumber(5, 8), 0, z + beside * 0.5)
+				add(map.Camp, "bush", bush, Vector3.one * random:NextNumber(0.8, 1.4), MOSS)
+			end
+		end
+	end
+end
+
 type Prop = { design: string, size: number, tall: number?, color: Color3?, count: number, glow: boolean? }
 
 -- What stands along the walls of each section, in the order of Path.SECTIONS.
@@ -283,13 +309,6 @@ local PROPS: { { Prop } } = {
 		{ design = "puff", size = 5, tall = 2.4, color = rgb(92, 84, 156), count = 7 },
 	},
 }
-
--- Giant toadstools by the walls, in the colour of what guards the section.
-local function addToadstool(parent: Instance, at: CFrame, size: number, color: Color3)
-	add(parent, "stem", at, Vector3.new(size, size * 1.3, size), CREAM)
-	add(parent, "gillsPale", at * CFrame.new(0, size * 0.75, 0), Vector3.one * size, nil)
-	add(parent, "capRound", at * CFrame.new(0, size * 0.75, 0), Vector3.one * size, color)
-end
 
 local function besideWall(index: number): CFrame
 	local side = if random:NextInteger(1, 2) == 1 then -1 else 1
@@ -367,6 +386,7 @@ function Scenery.setUp(hasMeshes: boolean)
 		return
 	end
 	dressCamp()
+	dressHome()
 	dressSigns()
 	for index, section in Path.SECTIONS do
 		dressSection(index, section)

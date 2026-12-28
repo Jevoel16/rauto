@@ -21,6 +21,7 @@ local HEAR_DISTANCE = 60
 local WATCH_FROM = 9
 local LEAF = Color3.fromRGB(116, 168, 86)
 local DROPS = Color3.fromRGB(120, 200, 255)
+local GOLD = Color3.fromRGB(214, 162, 60)
 local DRY = Color3.fromRGB(158, 130, 98)
 
 type Creature = {
@@ -150,8 +151,8 @@ local function addCreature(model: Model)
 		born = if isNew then os.clock() else 0,
 		yaw = 0,
 		plot = plot,
-	}
 		aside = Vector3.zero,
+	}
 	if isNew then
 		Motion.puff(place + Vector3.new(0, 1.5, 0), Ui.AMBER, 22)
 	end
@@ -175,7 +176,6 @@ local function chooseMoving()
 	end
 end
 
--- Walks around the yard, and jumps for joy when it has just left its pot.
 -- Where the fight in a garden is, if there is one.
 local function fightIn(plot: BasePart): Vector3?
 	local foes = Workspace:FindFirstChild("Foes")
@@ -188,6 +188,7 @@ local function fightIn(plot: BasePart): Vector3?
 	return nil
 end
 
+-- Walks around the yard, and jumps for joy when it has just left its pot.
 local function moveCreatures(time: number, delta: number)
 	local serverTime = Workspace:GetServerTimeNow()
 	for _, creature in moving do
@@ -210,7 +211,6 @@ local function moveCreatures(time: number, delta: number)
 			lean = math.sin(serverTime * math.pi * 2) * 0.3
 			turn = serverTime * 3
 		end
-		-- The short way around.
 		local place = creature.base * CFrame.new(x, 0.1, z)
 		local fight = fightIn(creature.plot)
 		if fight then
@@ -234,6 +234,7 @@ local function moveCreatures(time: number, delta: number)
 		if names then
 			names.Enabled = fight == nil
 		end
+		-- The short way around.
 		local left = (turn - creature.yaw + math.pi) % (math.pi * 2) - math.pi
 		creature.yaw += left * math.min(1, delta * 5)
 		place = creature.base * CFrame.new(x, 0.1 + hop, z) + creature.aside
@@ -248,7 +249,7 @@ local function isMine(thing: Instance): boolean
 	return plot ~= nil and thing:IsDescendantOf(plot)
 end
 
--- Green means there are enough coins.
+-- Green means there are enough coins, gold that nothing is left to buy.
 function GardenView.showPrices(coins: number)
 	for _, thing in CollectionService:GetTagged("GardenPad") do
 		local pad = thing :: BasePart
@@ -258,7 +259,33 @@ function GardenView.showPrices(coins: number)
 		if board then
 			board.Enabled = mine
 		end
-		pad.Color = if mine and price and coins >= price then LEAF else DRY
+		pad.Color = if mine and not price then GOLD elseif mine and price and coins >= price then LEAF else DRY
+	end
+end
+
+local caps: { [BasePart]: boolean } = {}
+
+-- Big caps turn to glass while they are between the camera and the player.
+local function fadeCaps()
+	local character, camera = player.Character, Workspace.CurrentCamera
+	if not character or not camera then
+		return
+	end
+	local from = camera.CFrame.Position
+	local way = character:GetPivot().Position - from
+	for cap in caps do
+		local toCap = cap.Position - from
+		local share = math.clamp(toCap:Dot(way) / math.max(way:Dot(way), 1e-3), 0, 1)
+		local isInTheWay = (toCap - way * share).Magnitude < cap.Size.X / 2 + 0.5
+		local fade = if isInTheWay then 0.85 else 0
+		if cap.LocalTransparencyModifier ~= fade then
+			cap.LocalTransparencyModifier = fade
+			for _, piece in cap:GetChildren() do
+				if piece:IsA("BasePart") then
+					piece.LocalTransparencyModifier = fade
+				end
+			end
+		end
 	end
 end
 
@@ -273,7 +300,8 @@ local function fillPads(time: number)
 	if plot and character then
 		local place = plot.CFrame:PointToObjectSpace(character:GetPivot().Position)
 		local id = Plot.padAt(place.X, place.Z, function(one)
-			return GardenView.pad(one) ~= nil
+			local pad = GardenView.pad(one)
+			return pad ~= nil and pad:GetAttribute("Price") ~= nil
 		end)
 		local pad = if id then GardenView.pad(id) else nil
 		standing = if pad and pad.Color == LEAF then pad else nil
@@ -356,6 +384,11 @@ function GardenView.setUp()
 	each("Sprout", addTimer, function(model)
 		timers[model] = nil
 	end)
+	each("BigCap", function(cap)
+		caps[cap] = true
+	end, function(cap)
+		caps[cap] = nil
+	end)
 	each("Capling", addCreature, function(model)
 		creatures[model] = nil
 	end)
@@ -391,6 +424,7 @@ function GardenView.setUp()
 		end
 		moveCreatures(time, delta)
 		fillPads(time)
+		fadeCaps()
 	end)
 end
 

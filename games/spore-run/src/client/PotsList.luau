@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
+local Garden = require(ReplicatedStorage.Shared.Garden)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 
@@ -18,8 +19,39 @@ local frame: Frame
 local content: ScrollingFrame
 local yard: TextLabel
 local bars: { Bar } = {}
+local limits: { [string]: { fill: Frame, words: TextLabel } } = {}
 local shownPots: { any } = {}
 local isOpen = false
+
+-- How far each upgrade is, and where it ends. Two in a row.
+local function addLimits()
+	local card = Ui.make("Frame", content, {
+		Name = "Upgrades",
+		LayoutOrder = 0,
+		Size = UDim2.new(1, -6, 0, 58),
+		BackgroundTransparency = 1,
+	})
+	Ui.make("UIGridLayout", card, {
+		CellPadding = UDim2.fromOffset(6, 6),
+		CellSize = UDim2.new(0.5, -3, 0, 26),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+	for order, id in { "pots", "yard", "water", "decor" } do
+		local back = Ui.make("Frame", card, { LayoutOrder = order, BackgroundColor3 = Ui.INK })
+		Ui.corner(back, 6)
+		local fill = Ui.make("Frame", back, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.ORANGE })
+		Ui.corner(fill, 6)
+		local words = Ui.text(back, "", {
+			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.fromScale(1, 1),
+			TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 2,
+		})
+		Ui.outline(words, 1.5)
+		limits[id] = { fill = fill, words = words }
+	end
+end
 
 function PotsList.setUp(gui: ScreenGui)
 	frame = Ui.make("Frame", gui, {
@@ -66,6 +98,7 @@ function PotsList.setUp(gui: ScreenGui)
 		CanvasSize = UDim2.new(),
 	})
 	Ui.list(content, 6)
+	addLimits()
 end
 
 local function addRow(index: number, pot: any)
@@ -135,12 +168,19 @@ function PotsList.draw(state: any)
 		return
 	end
 	yard.Text = `Yard {state.yard.count}/{state.yard.room}`
+	for id, limit in limits do
+		local have, most = Garden.progress(state.gardenLevels, id)
+		local isDone = have == most
+		limit.words.Text = `{Garden.UPGRADES[id].name} {if isDone then "MAX" else `{have}/{most}`}`
+		limit.fill.Size = UDim2.fromScale(have / most, 1)
+		limit.fill.BackgroundColor3 = if isDone then Ui.GREEN else Ui.ORANGE
+	end
 	if isSame(state.pots) then
 		return
 	end
 	shownPots, bars = state.pots, {}
 	for _, child in content:GetChildren() do
-		if child:IsA("GuiObject") then
+		if child:IsA("GuiObject") and child.Name ~= "Upgrades" then
 			child:Destroy()
 		end
 	end

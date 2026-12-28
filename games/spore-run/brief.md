@@ -54,6 +54,8 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 
 - Coins wait at the garden's gate until the owner steps on them, up to 8 hours of income.
 - 3 pots and room for 6 at the start, up to 9 pots and room for 24. The fenced yard gets bigger with every upgrade.
+- Every pad shows how far it goes, such as "Pots 3/9", and says MAX at the end. The Pots window has the same numbers.
+- Each garden has a toadstool house, a gate and pots in its own cap colour. Decoration adds a fence, flowers, lamps, giant toadstools and crystals.
 - Standing on a pad for 0.6 seconds buys it. Someone who stays gets the next step 1.4 seconds later.
 
 ## The screen
@@ -72,7 +74,15 @@ The places follow Steal an Egg. The colours, icons, names and art are ours.
 ## Events
 
 - **Spore Rain:** every 8 minutes for a minute, mushrooms grow as if two sections farther. The same moment on every server.
-- **Secret mushroom:** hides somewhere past Haze Hollow, always tasty.
+- **Secret mushroom:** hides somewhere past Haze Hollow, always tasty. Everyone hears that it grew, but not where.
+- **Rare news:** everyone hears which section a Legendary or Mythic mushroom grew in, in one line at most every 30 seconds.
+
+## Fights
+
+- Three bonks make a combo with a toadstool mallet: over the head, a sweep and a spin. They all hurt the same.
+- A mushroom stomps, headbutts or spins. The orange disc fills the red ring, and then it hits everyone inside.
+- Brewed potions raise attack, defense and health for good, up to 100. The Potions page shows them. Standing still, Legendary needs about 8 of each, Mythic 26 and Secret 39.
+- The joint angles are in `src/shared/Moves.luau`, the mushroom's in `src/shared/FoeMoves.luau`.
 
 ## The four extras
 
@@ -98,6 +108,7 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 | `A:FireServer("testQuiz")`              | The quiz, in 15 seconds    |
 | `A:FireServer("testFight")`             | Strong fight stats         |
 | `A:FireServer("testSecret")`            | The secret mushroom        |
+| `A:FireServer("testYard")`              | One of each rarity, in the free pots |
 
 ## Before publishing
 
