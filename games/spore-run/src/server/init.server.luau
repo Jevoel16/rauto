@@ -1195,6 +1195,8 @@ Quizzes.setUp(function(player, placing)
 	local session = playing(player)
 	if not session then
 		return
+end, function(line, rarity)
+	Remotes.Notice:FireAllClients({ kind = "rare", text = line, rarity = rarity })
 	end
 	local prize = Quiz.prize(placing)
 	local profile = Profile.claimQuiz(session.profile, prize, placing.isWinner, os.time())

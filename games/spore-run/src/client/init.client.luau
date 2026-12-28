@@ -388,6 +388,11 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			Sounds.play("announce")
 			showFor(toast, "Spore Rain! Better mushrooms grow for a minute.", Ui.AMBER, 8)
 		end
+	elseif notice.kind == "rare" then
+		if not isBeginning() then
+			Sounds.play("announce")
+			showFor(toast, notice.text, Colors.rarities[notice.rarity], 8)
+		end
 	elseif notice.kind == "secret" then
 		if isBeginning() then
 			return

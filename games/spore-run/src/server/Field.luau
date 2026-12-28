@@ -5,6 +5,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
+local News = require(ReplicatedStorage.Shared.News)
 local Path = require(ReplicatedStorage.Shared.Path)
 local Rain = require(ReplicatedStorage.Shared.Rain)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
@@ -22,6 +23,10 @@ local SECRET_EVERY = NumberRange.new(1_200, 2_100)
 local SECRET_STAYS = 600
 -- It never hides close to home.
 local SECRET_FROM = 3
+-- At most one line about rare mushrooms in this many seconds.
+local NEWS_EVERY = 30
+-- After other news, so that stays readable.
+local NEWS_WAITS = 12
 local WORLD_MOST = 20
 local WORLD_GROW_EVERY = 4
 -- Mushrooms in a portal world are as good as here.
@@ -47,6 +52,9 @@ local spots: { { BasePart } } = {}
 local folder = Instance.new("Folder")
 local changeAt, worldGrowAt, secretAt = 0, 0, 0
 local wasRaining = false
+-- Rare ones that nobody heard about yet.
+local unheard: { { mushroom: Mushroom.Mushroom, section: number } } = {}
+local newsAt = 0
 local openWorlds: { { BasePart } } = {}
 
 -- Returns whether the player may take it.
@@ -54,6 +62,7 @@ local onPick: (Player, Mushroom.Mushroom, section: number) -> boolean
 local onChanged: () -> ()
 local onSecret: (news: string) -> ()
 local onRain: () -> ()
+local onRare: (line: string, rarity: number) -> ()
 
 local function roll(most: number): number
 	return random:NextInteger(1, most)
@@ -138,7 +147,11 @@ end
 local function growIn(section: number, luck: number)
 	local free = freeSpots(spots[section])
 	if #free > 0 then
-		grow(free[roll(#free)], section, Mushroom.grow(section + luck, warnings, roll, day), WITHER_AFTER)
+		local mushroom = Mushroom.grow(section + luck, warnings, roll, day)
+		grow(free[roll(#free)], section, mushroom, WITHER_AFTER)
+		if News.isWorthIt(mushroom.rarity) then
+			table.insert(unheard, { mushroom = mushroom, section = section })
+		end
 	end
 end
 
@@ -198,6 +211,7 @@ local function changeWarnings()
 	warnings = Signs.newWarnings(roll)
 	day += 1
 	changeAt = os.clock() + CHANGE_WARNINGS_AFTER
+	newsAt = math.max(newsAt, os.clock() + NEWS_WAITS)
 	for _, entry in table.clone(growing) do
 		if entry.mushroom.rarity ~= Mushroom.SECRET then
 			send(entry, "withered")
@@ -227,9 +241,10 @@ function Field.setUp(
 	picked: typeof(onPick),
 	changed: typeof(onChanged),
 	secret: typeof(onSecret),
-	rained: typeof(onRain)
+	rained: typeof(onRain),
+	rare: typeof(onRare)
 )
-	onPick, onChanged, onSecret, onRain = picked, changed, secret, rained
+	onPick, onChanged, onSecret, onRain, onRare = picked, changed, secret, rained, rare
 	secretAt = os.clock() + SECRET_FIRST
 	local sections = Workspace:WaitForChild("Map"):WaitForChild("Sections")
 	for index, section in Path.SECTIONS do
@@ -259,8 +274,27 @@ function Field.secondsToChange(): number
 	return math.max(0, math.ceil(changeAt - os.clock()))
 end
 
+local function tellNews(now: number)
+	if #unheard == 0 or now < newsAt then
+		return
+	end
+	local grown = {}
+	for _, one in unheard do
+		-- Someone may already have it.
+		if one.mushroom.status == "growing" then
+			table.insert(grown, { rarity = one.mushroom.rarity, section = one.section })
+		end
+	end
+	unheard = {}
+	if #grown > 0 then
+		newsAt = now + NEWS_EVERY
+		onRare(News.line(grown))
+	end
+end
+
 function Field.tick()
 	local now = os.clock()
+	tellNews(now)
 	if now >= changeAt then
 		changeWarnings()
 		onChanged()
@@ -283,6 +317,7 @@ function Field.tick()
 	local isRaining = Rain.at(os.time())
 	if isRaining and not wasRaining then
 		onRain()
+		newsAt = math.max(newsAt, now + NEWS_WAITS)
 	end
 	wasRaining = isRaining
 	for section, list in spots do
