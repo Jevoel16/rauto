@@ -10,6 +10,8 @@ local Extras = require(ReplicatedStorage.Shared.Extras)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Keeper = require(ReplicatedStorage.Shared.Keeper)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
+local Path = require(ReplicatedStorage.Shared.Path)
+local Portal = require(ReplicatedStorage.Shared.Portal)
 local Rain = require(ReplicatedStorage.Shared.Rain)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 local Stations = require(ReplicatedStorage.Shared.Stations)
@@ -24,6 +26,7 @@ local CaseStrip = require(script.CaseStrip)
 local Guide = require(script.Guide)
 local Hotbar = require(script.Hotbar)
 local Hud = require(script.Hud)
+local HuntView = require(script.HuntView)
 local KeeperView = require(script.KeeperView)
 local Motion = require(script.Motion)
 local Panel = require(script.Panel)
@@ -39,6 +42,7 @@ local Wheel = require(script.Wheel)
 
 local Remotes = ReplicatedStorage.Remotes
 local MOST_RESULTS = 12
+local BANNER_TOP = 80
 local QUIZ_NEWS = {
 	opened = "The mushroom quiz starts soon. Tap Quiz at the side to join.",
 	reminder = "One minute until the mushroom quiz. Tap Quiz at the side to join.",
@@ -105,6 +109,7 @@ Motion.setUp()
 GardenView.setUp()
 KeeperView.setUp()
 SectionView.setUp(gui)
+HuntView.setUp(gui)
 PotsList.setUp(gui)
 Events.setUp(gui)
 Ui.onClick = function()
@@ -118,9 +123,9 @@ Prompts.setUp()
 FightView.setUp(gui)
 Events.add("ward", 1, Ui.TOXIC)
 Events.add("speed", 2, Ui.TOXIC)
-Events.add("trip", 3, Ui.AMBER)
 Events.add("rain", 4, Ui.AMBER)
-Events.add("quiz", 5, Ui.AMBER, function()
+Events.add("portal", 5, Ui.AMBER)
+Events.add("quiz", 6, Ui.AMBER, function()
 	QuizPanel.toggle()
 end)
 
@@ -147,14 +152,19 @@ local function arrange()
 	local isPlaying = state ~= nil and not isBeginning()
 	-- A page needs the sides on a narrow screen.
 	local hasSides = not isPageOpen() or gui.AbsoluteSize.X >= 1_000
+	local trip = if state then state.trip else nil
 	local mayGoHome = isPlaying
-		and state.tripSeconds == nil
+		and not (trip and trip.isOver)
 		and not FightView.isOn()
 		and not SectionView.isChased()
-		and state.hasGarden
-		and not Stations.isInGarden(player)
+		and (trip ~= nil or (state.hasGarden and not Stations.isInGarden(player)))
+	local homeText = if trip then `Go home with {trip.found}` else "Go home"
 	Hotbar.show(not isCovered and isPlaying)
-	Hud.show(state ~= nil and not isCovered and hasSides, isPlaying, mayGoHome)
+	Hud.show(state ~= nil and not isCovered and hasSides, isPlaying, if mayGoHome then homeText else nil)
+	SectionView.setWorld(if trip then trip.id else nil)
+	-- Below the clock of a secret world.
+	gui.Banner.Position = UDim2.new(0.5, 0, 0, if trip then 134 else BANNER_TOP)
+	HuntView.draw(trip, not isPageOpen() and not CaseStrip.isOpen())
 	Events.show(isPlaying and not isCovered and hasSides)
 	PotsList.refresh(isPlaying and not isPageOpen() and not CaseStrip.isOpen() and not FightView.isOn())
 	SectionView.refresh(if state then state.speed else 0, not isPageOpen() and not CaseStrip.isOpen(), isSmall)
@@ -227,6 +237,24 @@ local function drawHud()
 	Hud.draw(state, countKinds() - (seenKinds or 0), canBuy())
 end
 
+local shown: { [TextLabel]: number } = {}
+
+local function showFor(label: TextLabel, text: string, color: Color3, seconds: number)
+	shown[label] = (shown[label] or 0) + 1
+	local turn = shown[label]
+	label.Text, label.TextColor3, label.Visible = text, color, true
+	Ui.pop(label, 0.85)
+	task.delay(seconds, function()
+		if shown[label] == turn then
+			label.Visible = false
+		end
+	end)
+end
+
+-- When the player pressed Go home in a secret world, and how long a second press counts.
+local SURE_SECONDS = 4
+local askedHomeAt = 0
+
 Hud.setUp(gui, {
 	shop = function()
 		openPage("shop")
@@ -242,7 +270,19 @@ Hud.setUp(gui, {
 			drawHud()
 		end
 	end,
+	stats = function()
+		openPage("stats")
+	end,
 	home = function()
+		local trip = state and state.trip
+		-- There is no way back in, so it takes a second press.
+		if trip and os.clock() - askedHomeAt > SURE_SECONDS then
+			askedHomeAt = os.clock()
+			local what = if trip.found == 0 then "nothing" else `your {trip.found}`
+			showFor(message, `Leave now and take {what} home? Press again.`, Ui.AMBER, SURE_SECONDS)
+			return
+		end
+		askedHomeAt = 0
 		Remotes.Act:FireServer("home")
 	end,
 	pots = function()
@@ -264,6 +304,12 @@ end)
 local function drawEvents()
 	local isRaining, left = Rain.at(math.floor(Workspace:GetServerTimeNow()))
 	Events.set("rain", "Spore Rain", Events.time(left), isRaining)
+	if Extras.portals then
+		local hidden = Workspace:GetAttribute("HiddenPortals") or 0
+		local _, untilNext = Portal.at(math.floor(Workspace:GetServerTimeNow()))
+		local label = if hidden > 0 then `Portals open: {hidden}` else "Secret portal"
+		Events.set("portal", label, Events.time(untilNext), hidden > 0)
+	end
 	if Extras.quiz then
 		local name, clock = QuizPanel.label()
 		Events.set("quiz", name, clock, QuizPanel.isOn())
@@ -282,8 +328,6 @@ local function drawEvents()
 		if speed then `Speed +{speed.strength}` else nil,
 		if speed then Events.time(speed.secondsLeft) else nil
 	)
-	local trip = state.tripSeconds
-	Events.set("trip", if trip then "Strange place" else nil, if trip then Events.time(trip) else nil)
 end
 
 local function draw()
@@ -299,25 +343,11 @@ local function draw()
 	Guide.show(state.tutorial)
 end
 
-local shown: { [TextLabel]: number } = {}
-
-local function showFor(label: TextLabel, text: string, color: Color3, seconds: number)
-	shown[label] = (shown[label] or 0) + 1
-	local turn = shown[label]
-	label.Text, label.TextColor3, label.Visible = text, color, true
-	Ui.pop(label, 0.85)
-	task.delay(seconds, function()
-		if shown[label] == turn then
-			label.Visible = false
-		end
-	end)
-end
-
 -- Bigger than any other message, and at the top, because this one is rare.
 local banner = Ui.make("Frame", gui, {
 	Name = "Banner",
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 80),
+	Position = UDim2.new(0.5, 0, 0, BANNER_TOP),
 	Size = UDim2.fromScale(0.6, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = Ui.PANEL,
@@ -361,6 +391,44 @@ local function showBanner(heading: string, text: string)
 			banner.Visible = false
 		end
 	end)
+end
+
+-- Everyone hears who found a portal, and how it went.
+local function onPortal(notice: any)
+	if isBeginning() then
+		return
+	end
+	local isMine = notice.userId == player.UserId
+	local news = notice.news
+	if news == "opened" then
+		local place = Path.SECTIONS[notice.section].name
+		showBanner("A secret portal has opened!", `It is hidden in {place}, and only one player can go in.`)
+	elseif news == "entered" then
+		if isMine then
+			showBanner(
+				"Find all 10 before the time is up!",
+				"Too late means empty hands. You can go home early with what you have."
+			)
+		else
+			local place = Path.SECTIONS[notice.section].name
+			showFor(toast, `{notice.name} found the portal in {place}!`, Ui.CREAM, 8)
+		end
+	elseif news == "complete" then
+		showBanner(if isMine then "You found all 10!" else `{notice.name} found all 10 in a secret world!`, "")
+	elseif isMine then
+		local isLate = news == "late"
+		local what = if notice.found == 1 then "1 mushroom" else `{notice.found} mushrooms`
+		Sounds.play(if isLate then "bad" else "rare")
+		showFor(
+			message,
+			if isLate then "Time's up! The secret world kept everything." else `Home with {what}. Plant them!`,
+			if isLate then Ui.RED else Ui.AMBER,
+			8
+		)
+	else
+		local how = if news == "late" then "ran out of time in" else `brought {notice.found} of {notice.most} home from`
+		showFor(toast, `{notice.name} {how} a secret world.`, Ui.CREAM, 8)
+	end
 end
 
 local TONES = { good = Ui.AMBER, bad = Ui.RED, plain = Ui.CREAM }
@@ -419,8 +487,7 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			else `Achievement: {table.concat(notice.names, ", ")}`
 		showFor(award, `{what}. +{shorten(notice.coins)} coins`, Ui.AMBER, 7)
 	elseif notice.kind == "portal" then
-		Sounds.play("rare")
-		showFor(toast, "Something strange has opened, somewhere along the path.", Ui.CREAM, 10)
+		onPortal(notice)
 	elseif notice.kind == "quiz" then
 		QuizPanel.update(notice.view)
 		Sounds.playQuizMusic(QuizPanel.isPlaying())

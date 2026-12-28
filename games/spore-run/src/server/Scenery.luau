@@ -49,47 +49,6 @@ local function dressSpawn(spawn: BasePart)
 	end
 end
 
--- The portal worlds: snowy pines, tall embers of rock and giant toadstools.
-local function dressWorlds()
-	for _, world in map.Worlds:GetChildren() do
-		for _, part in world:GetChildren() do
-			if not part:IsA("BasePart") then
-				continue
-			end
-			local base = part.Position - Vector3.new(0, part.Size.X / 2, 0)
-			local turn = CFrame.Angles(0, random:NextNumber(0, 6), 0)
-			if part.Name == "Trunk" then
-				local scale = Vector3.one * (part.Size.X / 5)
-				add(world, "trunk", CFrame.new(base) * turn, scale * 0.75, nil)
-				add(world, "pine", CFrame.new(base) * turn, scale * 0.9, rgb(214, 232, 240))
-				hide(part)
-			elseif part.Name == "Needles" then
-				part:Destroy()
-			elseif part.Name == "Spire" then
-				-- A little into the ground, because the rock gets narrower at the bottom.
-				local at = part.CFrame - Vector3.new(0, part.Size.Y * 0.14, 0)
-				add(world, "rock", at, part.Size * Vector3.new(0.9, 0.72, 0.9), rgb(84, 62, 60))
-				hide(part)
-			elseif part.Name == "Hill" then
-				part.Material = Enum.Material.SmoothPlastic
-			elseif part.Name == "Arrival" then
-				dressSpawn(part)
-			elseif part.Name == "Stalk" then
-				local height = part.Size.X
-				local width = part.Size.Y
-				add(world, "stem", CFrame.new(base), Vector3.new(width * 1.4, height / 2.3, width * 1.4), part.Color)
-				hide(part)
-			elseif part.Name == "Lamp" then
-				local scale = part.Size.X / 2.6
-				local under = CFrame.new(part.Position - Vector3.new(0, 2.5 * scale, 0))
-				add(world, "capRound", under, Vector3.one * scale, part.Color)
-				add(world, "gillsPale", under, Vector3.one * scale, nil)
-				part:Destroy()
-			end
-		end
-	end
-end
-
 local function light(parent: Instance, brightness: number, range: number)
 	local glow = Instance.new("PointLight")
 	glow.Color = rgb(255, 196, 112)
@@ -392,7 +351,6 @@ function Scenery.setUp(hasMeshes: boolean)
 		dressSection(index, section)
 		task.wait()
 	end
-	dressWorlds()
 end
 
 return Scenery

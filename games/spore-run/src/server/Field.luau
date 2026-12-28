@@ -27,17 +27,13 @@ local SECRET_FROM = 3
 local NEWS_EVERY = 30
 -- After other news, so that stays readable.
 local NEWS_WAITS = 12
-local WORLD_MOST = 20
-local WORLD_GROW_EVERY = 4
--- Mushrooms in a portal world are as good as here.
-local WORLD_SECTION = 5
 
 type Growing = {
 	mushroom: Mushroom.Mushroom,
 	model: Model,
 	prompt: ProximityPrompt,
 	spot: BasePart,
-	-- 0 in a portal world.
+	-- 0 in a secret world.
 	section: number,
 	withersAt: number,
 }
@@ -50,12 +46,11 @@ local warnings: Signs.Looks
 local day = 0
 local spots: { { BasePart } } = {}
 local folder = Instance.new("Folder")
-local changeAt, worldGrowAt, secretAt = 0, 0, 0
+local changeAt, secretAt = 0, 0
 local wasRaining = false
 -- Rare ones that nobody heard about yet.
 local unheard: { { mushroom: Mushroom.Mushroom, section: number } } = {}
 local newsAt = 0
-local openWorlds: { { BasePart } } = {}
 
 -- Returns whether the player may take it.
 local onPick: (Player, Mushroom.Mushroom, section: number) -> boolean
@@ -123,13 +118,13 @@ local function grow(spot: BasePart, section: number, mushroom: Mushroom.Mushroom
 		model:SetAttribute("Secret", true)
 	elseif mushroom.rarity >= 3 then
 		local light = Instance.new("PointLight")
-	-- After the size is final, because scaling a model also scales how far its prompt reaches.
-	prompt.MaxActivationDistance = if isSecret then 8 else 10
 		light.Color = Colors.rarities[mushroom.rarity]
 		light.Range = 8 + mushroom.rarity * 2
 		light.Brightness = 2
 		light.Parent = model.PrimaryPart
 	end
+	-- After the size is final, because scaling a model also scales how far its prompt reaches.
+	prompt.MaxActivationDistance = if isSecret then 8 else 10
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	growing[spot] = entry
 	model.Parent = folder
@@ -182,25 +177,14 @@ function Field.drop(mushroom: Mushroom.Mushroom, position: Vector3, section: num
 	grow(spot, section, mushroom, DROP_SECONDS)
 end
 
-local function growInWorld(list: { BasePart }, most: number)
-	local free = freeSpots(list)
-	random:Shuffle(free)
-	for index = 1, math.min(most, #free - (#list - WORLD_MOST)) do
-		grow(free[index], 0, Mushroom.grow(WORLD_SECTION, warnings, roll, day), WITHER_AFTER)
+-- Hides one mushroom of each rarity in a secret world, each at its own spot. They stay until it closes.
+function Field.openWorld(list: { BasePart }, rarities: { number })
+	for index, rarity in rarities do
+		grow(list[index], 0, Mushroom.growGood(rarity, warnings, roll, day), math.huge)
 	end
-end
-
--- Fills a portal world with mushrooms.
-function Field.openWorld(list: { BasePart })
-	table.insert(openWorlds, list)
-	growInWorld(list, WORLD_MOST)
 end
 
 function Field.closeWorld(list: { BasePart })
-	local index = table.find(openWorlds, list)
-	if index then
-		table.remove(openWorlds, index)
-	end
 	for _, spot in list do
 		if growing[spot] then
 			send(growing[spot], "withered")
@@ -214,7 +198,7 @@ local function changeWarnings()
 	changeAt = os.clock() + CHANGE_WARNINGS_AFTER
 	newsAt = math.max(newsAt, os.clock() + NEWS_WAITS)
 	for _, entry in table.clone(growing) do
-		if entry.mushroom.rarity ~= Mushroom.SECRET then
+		if entry.section > 0 and entry.mushroom.rarity ~= Mushroom.SECRET then
 			send(entry, "withered")
 		end
 	end
@@ -226,14 +210,14 @@ end
 -- Only one at a time.
 function Field.growSecret()
 	for _, entry in growing do
-		if entry.mushroom.rarity == Mushroom.SECRET then
+		if entry.section > 0 and entry.mushroom.rarity == Mushroom.SECRET then
 			return
 		end
 	end
 	local section = random:NextInteger(SECRET_FROM, #spots)
 	local free = freeSpots(spots[section])
 	if #free > 0 then
-		grow(free[roll(#free)], section, Mushroom.growSecret(warnings, roll, day), SECRET_STAYS)
+		grow(free[roll(#free)], section, Mushroom.growGood(Mushroom.SECRET, warnings, roll, day), SECRET_STAYS)
 		onSecret("grew")
 	end
 end
@@ -308,12 +292,6 @@ function Field.tick()
 	if now >= secretAt then
 		secretAt = now + random:NextNumber(SECRET_EVERY.Min, SECRET_EVERY.Max)
 		Field.growSecret()
-	end
-	if now >= worldGrowAt then
-		worldGrowAt = now + WORLD_GROW_EVERY
-		for _, list in openWorlds do
-			growInWorld(list, 1)
-		end
 	end
 	local isRaining = Rain.at(os.time())
 	if isRaining and not wasRaining then

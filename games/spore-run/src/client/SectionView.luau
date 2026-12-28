@@ -18,7 +18,32 @@ local CHANGE = TweenInfo.new(1.2)
 local NAME_SECONDS = 3
 -- Left and right trade places for a part of every few seconds.
 local DIZZY = { every = 7, seconds = 3 }
-local LOOKS = { "Brightness", "ExposureCompensation", "Ambient", "OutdoorAmbient", "ClockTime", "FogEnd" }
+local LOOKS = { "Brightness", "ExposureCompensation", "Ambient", "OutdoorAmbient", "ClockTime", "FogEnd", "FogColor" }
+-- The light in each secret world.
+local WORLDS: { [string]: { [string]: any } } = {
+	SnowGlade = {
+		ClockTime = 9,
+		Brightness = 2.2,
+		FogEnd = 460,
+		FogColor = Color3.fromRGB(206, 222, 238),
+	},
+	EmberHollow = {
+		ClockTime = 16.4,
+		Brightness = 3,
+		Ambient = Color3.fromRGB(190, 130, 112),
+		OutdoorAmbient = Color3.fromRGB(214, 146, 122),
+		FogEnd = 460,
+		FogColor = Color3.fromRGB(206, 112, 78),
+	},
+	MoonGarden = {
+		ClockTime = 0,
+		Brightness = 1.6,
+		Ambient = Color3.fromRGB(110, 102, 170),
+		OutdoorAmbient = Color3.fromRGB(130, 124, 200),
+		FogEnd = 400,
+		FogColor = Color3.fromRGB(52, 46, 108),
+	},
+}
 -- How far players can see in the haze, with no protection and with all of it.
 local FOG_NEAR, FOG_FAR = 62, 260
 
@@ -33,6 +58,7 @@ local normal: { [string]: any } = {}
 local atmosphere: Atmosphere?
 local lamp: PointLight? = nil
 local shown: number? = nil
+local world: string? = nil
 local shownAt = 0
 local controls: any = nil
 
@@ -63,18 +89,22 @@ local function setLight(effect: Path.Effect?)
 		goal.ExposureCompensation = -0.5 * power
 	elseif effect == "hazy" then
 		goal.FogEnd = FOG_FAR + (FOG_NEAR - FOG_FAR) * strength()
+	elseif world then
+		for name, value in WORLDS[world] do
+			goal[name] = value
+		end
 	end
 	TweenService:Create(Lighting, CHANGE, goal):Play()
 	-- Plain fog only shows without an atmosphere.
 	if atmosphere then
-		atmosphere.Parent = if effect == "hazy" then nil else Lighting
+		atmosphere.Parent = if effect == "hazy" or world then nil else Lighting
 	end
 	if lamp then
 		lamp:Destroy()
 		lamp = nil
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if effect == "moonsick" and root then
+	if (effect == "moonsick" or world == "MoonGarden") and root then
 		lamp = Ui.make("PointLight", root, {
 			Color = Color3.fromRGB(190, 206, 255),
 			Brightness = 1.6,
@@ -127,6 +157,14 @@ function SectionView.knock(from: Vector3, seconds: number)
 			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end
 	end)
+end
+
+-- The secret world the player is in, or nil.
+function SectionView.setWorld(id: string?)
+	if id ~= world then
+		world = id
+		setLight(nil)
+	end
 end
 
 function SectionView.isChased(): boolean
@@ -228,7 +266,7 @@ function SectionView.setUp(gui: ScreenGui)
 	Lighting.FogColor = Color3.fromRGB(206, 188, 232)
 	Lighting.FogStart = 0
 	Lighting.FogEnd = 1_200
-	normal.FogEnd = 1_200
+	normal.FogEnd, normal.FogColor = 1_200, Lighting.FogColor
 	addSigns(gui)
 	task.spawn(function()
 		local scripts = player:WaitForChild("PlayerScripts")

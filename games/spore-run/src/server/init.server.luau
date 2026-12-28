@@ -11,6 +11,7 @@ local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Extras = require(ReplicatedStorage.Shared.Extras)
 local Fight = require(ReplicatedStorage.Shared.Fight)
 local Garden = require(ReplicatedStorage.Shared.Garden)
+local Hunt = require(ReplicatedStorage.Shared.Hunt)
 local Chests = require(ReplicatedStorage.Shared.Chests)
 local Keeper = require(ReplicatedStorage.Shared.Keeper)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
@@ -18,7 +19,6 @@ local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
 local Passes = require(ReplicatedStorage.Shared.Passes)
 local Path = require(ReplicatedStorage.Shared.Path)
 local Profile = require(ReplicatedStorage.Shared.Profile)
-local Portal = require(ReplicatedStorage.Shared.Portal)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Quiz = require(ReplicatedStorage.Shared.Quiz)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
@@ -127,10 +127,8 @@ local function save(player: Player, session: PlayerSession)
 	end
 end
 
-local function basketSize(player: Player, session: PlayerSession): number
-	local extra = if Portals.tripOf(player) then Portal.EXTRA_SLOTS else 0
-	return extra
-		+ Profile.equipment(session.profile, "basket")
+local function basketSize(session: PlayerSession): number
+	return Profile.equipment(session.profile, "basket")
 		+ (if session.hasBigBasket then Passes.bigBasketSlots else 0)
 		+ (if session.ride then session.ride.slots else 0)
 end
@@ -235,8 +233,14 @@ local function publish(player: Player, session: PlayerSession)
 		speed = math.floor(Profile.walkSpeed(profile, session.boosts, session.ride) + 0.5),
 		levels = profile.levels,
 		basket = basket,
-		basketSize = basketSize(player, session),
-		tripSeconds = Portals.secondsLeft(player),
+		basketSize = basketSize(session),
+		trip = Portals.view(player),
+		pace = {
+			boots = Profile.equipment(profile, "boots"),
+			potion = if session.boosts.speed then session.boosts.speed.strength else 0,
+			ride = if session.ride then session.ride.boost else 0,
+			debuffs = Profile.debuffStrength(profile, session.boosts, session.ride),
+		},
 		potions = potions,
 		boosts = session.boosts,
 		fight = profile.fight,
@@ -674,10 +678,10 @@ function actions.testSecret()
 	end
 end
 
--- Lets me try the portal in Studio without waiting for a holiday.
-function actions.testPortal(_, _, disguise)
+-- Lets me try a portal in Studio without waiting for the full hour, also with less time in it.
+function actions.testPortal(_, _, disguise, seconds)
 	if RunService:IsStudio() and Extras.portals then
-		Portals.open(disguise, true)
+		task.spawn(Portals.open, disguise, seconds)
 	end
 end
 
@@ -700,8 +704,12 @@ end
 
 -- A quick way back. Not with something in the basket that a keeper still wants.
 function actions.home(player, session)
+	if Portals.isAway(player) then
+		Portals.goHome(player)
+		return
+	end
 	local place = Gardens.position(player)
-	if not place or Portals.tripOf(player) or brews[player] or Fights.isOn(player) then
+	if not place or brews[player] or Fights.isOn(player) then
 		return
 	end
 	if next(session.fresh) then
@@ -752,14 +760,32 @@ local function onSecret(news: string, finder: Player?)
 	})
 end
 
--- Everything on the path has a keeper. Only in a portal world and for the very first one is a pick just a pick.
+-- In a secret world nothing is theirs yet, so it doesn't need room in the basket.
+local function pickInWorld(player: Player, session: PlayerSession, mushroom: Mushroom.Mushroom): boolean
+	if not Portals.found(player, mushroom) then
+		return false
+	end
+	session.profile = Profile.tally(Profile.pick(session.profile, mushroom), "picked")
+	Body.pose(player, "pull")
+	task.delay(0.4, Body.pose, player, "none")
+	local view = Portals.view(player)
+	if not view.isOver then
+		say(player, `{Kinds[mushroom.kind].name}! That's {view.found} of {view.most}.`, "good", "rare")
+	end
+	publish(player, session)
+	return true
+end
+
+-- Everything on the path has a keeper. Only in a secret world and for the very first one is a pick just a pick.
 local function onPick(player: Player, mushroom: Mushroom.Mushroom, section: number): boolean
 	local session = playing(player)
 	if not session or brews[player] or Fights.isOn(player) or os.clock() < session.stunnedUntil then
 		return false
 	elseif not keepsPace(player, session) then
 		return false
-	elseif basketCount(session) >= basketSize(player, session) then
+	elseif section == 0 then
+		return pickInWorld(player, session, mushroom)
+	elseif basketCount(session) >= basketSize(session) then
 		say(player, "Your basket is full.", "bad")
 		return false
 	end
@@ -870,7 +896,7 @@ local function takeOut(player: Player, session: PlayerSession, id: number)
 	local at = Gardens.walkerPosition(player, id)
 	if not mushroom or not at or Fights.isOn(player) or brews[player] then
 		return
-	elseif basketCount(session) >= basketSize(player, session) then
+	elseif basketCount(session) >= basketSize(session) then
 		say(player, "Your basket is full.", "bad")
 		return
 	end
@@ -1199,33 +1225,63 @@ end, function(line, rarity)
 	Remotes.Notice:FireAllClients({ kind = "rare", text = line, rarity = rarity })
 end)
 
-local function setUpPortals()
-	Portals.setUp(function()
-		Remotes.Notice:FireAllClients({ kind = "portal" })
-	end, function(player)
-		local session = playing(player)
-		-- Whoever runs from a keeper can't slip out through a door.
-		if not session or next(session.fresh) then
-			return false
-		end
-		session.profile = Profile.tally(session.profile, "portals")
-		return true
-	end, function(player)
-		local session = playing(player)
-		if session then
-			say(player, "The stones let you go. You're back home.", "plain")
-			pcall(function()
-				player:RequestStreamAroundAsync(Workspace.Map.Camp.Spawn.Position, 5)
-			end)
-			Travel.move(player, Workspace.Map.Camp.Spawn.CFrame + Vector3.new(0, 5, 0))
-			publish(player, session)
-		end
-	end)
+local function tellPortal(news: string, player: Player?, details: { [string]: any })
+	details.kind, details.news = "portal", news
+	details.name = if player then player.DisplayName else nil
+	Remotes.Notice:FireAllClients(details)
 end
+
+local function onHuntEnded(player: Player, status: Hunt.Status, found: { Mushroom.Mushroom })
+	local session = playing(player)
+	if not session then
+		return
+	end
+	tellPortal(status, player, { userId = player.UserId, found = #found, most = #Hunt.RARITIES })
+	if Hunt.keeps(status) then
+		-- Even more than the basket holds. Nothing new fits in until there is room again.
+		for _, mushroom in found do
+			nextMushroomId += 1
+			session.basket[nextMushroomId] = mushroom
+		end
+	end
+	if status == "complete" then
+		Body.pose(player, "cheer")
+	end
+	publish(player, session)
+end
+
 if Extras.portals then
-	setUpPortals()
-else
-	Workspace.Map.Worlds:Destroy()
+	Portals.setUp({
+		opened = function(section)
+			tellPortal("opened", nil, { section = section })
+		end,
+		entered = function(player, section)
+			local session = playing(player)
+			if not session or brews[player] or Tutorial.isOn(session.profile.tutorial) then
+				return false
+			elseif next(session.fresh) then
+				-- Whoever runs from a keeper can't slip out through a door.
+				say(player, "Bring your mushroom home first. The portal waits.", "plain")
+				return false
+			end
+			getOff(session)
+			session.profile = Profile.tally(session.profile, "portals")
+			tellPortal("entered", player, { section = section, userId = player.UserId })
+			return true
+		end,
+		ended = onHuntEnded,
+		bringHome = function(player)
+			local session = playing(player)
+			local home = Gardens.position(player) or Workspace.Map.Camp.Spawn.Position
+			if session then
+				pcall(function()
+					player:RequestStreamAroundAsync(home, 5)
+				end)
+				Travel.move(player, CFrame.new(home + Vector3.new(0, 4, 0)))
+				publish(player, session)
+			end
+		end,
+	})
 end
 
 Quizzes.setUp(function(player, placing)
@@ -1367,7 +1423,7 @@ local function tickPlayer(player: Player, session: PlayerSession)
 	if next(session.boosts) then
 		session.boosts = Profile.tickBoosts(session.boosts, 1)
 		publish(player, session)
-	elseif Portals.tripOf(player) then
+	elseif Portals.isAway(player) then
 		publish(player, session)
 	end
 end

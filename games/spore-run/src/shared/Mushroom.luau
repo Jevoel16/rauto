@@ -73,13 +73,13 @@ function Mushroom.grow(section: number, warnings: Signs.Looks, roll: Signs.Roll,
 	}
 end
 
--- Always good, because finding it is hard enough.
-function Mushroom.growSecret(warnings: Signs.Looks, roll: Signs.Roll, day: number): Mushroom
+-- One that is never toxic: the secret one, and all in a secret world, because finding them is hard enough.
+function Mushroom.growGood(rarity: number, warnings: Signs.Looks, roll: Signs.Roll, day: number): Mushroom
 	local looks = Signs.lookFor(false, warnings, roll)
 	return {
 		status = "growing",
-		kind = Mushroom.pickKind(Mushroom.SECRET, roll),
-		rarity = Mushroom.SECRET,
+		kind = Mushroom.pickKind(rarity, roll),
+		rarity = rarity,
 		looks = looks,
 		warnings = Signs.found(looks, warnings),
 		poisonous = false,

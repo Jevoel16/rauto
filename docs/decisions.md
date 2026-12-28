@@ -132,3 +132,10 @@
 **Options:** block each of them, or decide that nothing counts until it is home.
 **Choice:** what was picked on this trip is kept apart. It isn't saved, dying drops it, and "Go home" waits.
 **Trade-off:** someone who loses their connection on the way back loses that trip.
+
+## Don't Wake the Mushroom: secret worlds are built by code
+
+**Problem:** a land 600 studs across, up to three at once, and nobody should learn the hiding places by heart.
+**Options:** big maps made by hand in Studio, or terrain written by a script when a portal opens.
+**Choice:** the script. Every world is new, the map file stays small, and the land is gone again after the trip.
+**Trade-off:** nothing in these worlds is placed by hand, so they have no special landmarks.

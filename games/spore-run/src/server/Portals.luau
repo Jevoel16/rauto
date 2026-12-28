@@ -1,229 +1,256 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
-local Holidays = require(ReplicatedStorage.Shared.Holidays)
+local Hunt = require(ReplicatedStorage.Shared.Hunt)
+local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
+local Path = require(ReplicatedStorage.Shared.Path)
 local Portal = require(ReplicatedStorage.Shared.Portal)
 
 local Field = require(script.Parent.Field)
 local PortalModel = require(script.Parent.PortalModel)
 local Travel = require(script.Parent.Travel)
+local Worlds = require(script.Parent.Worlds)
 
 local ENTER_DISTANCE = 14
--- Left of the start and a little ahead, clear of the trees in every world.
-local WAY_BACK = CFrame.new(-12, 0, -3)
+-- Beside the start.
+local WAY_BACK = CFrame.new(-9, 0, -3)
+-- Someone who found all of them has a moment to enjoy it.
+local CHEER_SECONDS = 4
 
 type Entry = {
 	status: Portal.Status,
 	spot: BasePart,
+	section: number,
 	model: Model,
+	world: Worlds.Built,
+	seconds: number,
 	trip: Trip?,
-	-- Opened by hand in Studio, so it stays on ordinary days.
-	isTest: boolean,
 }
-type Trip = { player: Player, world: Model, slot: number, spots: { BasePart }, endsAt: number }
+type Trip = { player: Player, status: Hunt.Status, found: { Mushroom.Mushroom }, endsAt: number }
 
+export type Handlers = {
+	opened: (section: number) -> (),
+	-- Returns false for someone who may not go in now.
+	entered: (Player, section: number) -> boolean,
+	-- The hunt is over. The player is still in the world, and what they found is in the list.
+	ended: (Player, Hunt.Status, { Mushroom.Mushroom }) -> (),
+	bringHome: (Player) -> (),
+}
+
+-- Doors that look like scenery. Behind each one is a whole land for one player.
 local Portals = {}
 
 local random = Random.new()
 local open: { [BasePart]: Entry } = {}
 local spots: { BasePart } = {}
 local usedSlots: { [number]: boolean } = {}
-local worlds: Folder
-local opensAt = 0
-local onOpened: () -> ()
-local onEntered: (Player) -> boolean
-local onReturned: (Player) -> ()
+local handlers: Handlers
+local lastHour = 0
 
-local function hiddenCount(): number
-	local count = 0
+-- Every screen shows how many wait to be found.
+local function count()
+	local hidden = 0
 	for _, entry in open do
-		if entry.status == "hidden" then
-			count += 1
-		end
+		hidden += if entry.status == "hidden" then 1 else 0
 	end
-	return count
+	Workspace:SetAttribute("HiddenPortals", hidden)
 end
 
-local function send(entry: Entry, event: Portal.Event): boolean
-	local status = Portal.next(entry.status, event)
-	if not status then
-		return false
-	end
-	entry.status = status
-	if status ~= "hidden" then
-		entry.model:Destroy()
-	end
-	if status == "closed" then
-		open[entry.spot] = nil
-	end
-	return true
-end
-
--- Every trip gets its own copy of a world, so nobody ever meets anyone there.
-local function openWorld(player: Player): Trip
-	local slot = 1
-	while usedSlots[slot] do
-		slot += 1
-	end
-	usedSlots[slot] = true
-	local choices = worlds:GetChildren()
-	local world = choices[random:NextInteger(1, #choices)]:Clone() :: Model
-	world:PivotTo(CFrame.new(2_000 + slot * 500, 0, 3_000))
-	world.Parent = Workspace
-	local worldSpots = (world:FindFirstChild("Spots") :: Instance):GetChildren() :: any
-	Field.openWorld(worldSpots)
-	return {
-		player = player,
-		world = world,
-		slot = slot,
-		spots = worldSpots,
-		endsAt = os.clock() + Portal.TRIP_SECONDS,
-	}
-end
-
-local function closeWorld(trip: Trip)
-	Field.closeWorld(trip.spots)
-	trip.world:Destroy()
-	usedSlots[trip.slot] = nil
-end
-
-local function finish(entry: Entry, isDead: boolean?)
-	local trip = entry.trip :: Trip
-	send(entry, "finished")
-	-- Home may have to load first. The main loop can't wait for that, and the player still needs a floor.
-	task.spawn(function()
-		if trip.player.Parent and not isDead then
-			onReturned(trip.player)
-		end
-		closeWorld(trip)
-	end)
-end
-
--- An old well by the start, for players who are done before the time is up.
-local function addWayBack(entry: Entry, trip: Trip)
-	local well, prompt = PortalModel.build("well", trip.world:GetPivot() * WAY_BACK)
-	prompt.ActionText = "Go back home"
-	prompt.Triggered:Connect(function(player)
-		if player == trip.player and entry.status == "occupied" then
-			finish(entry)
-		end
-	end)
-	well.Parent = trip.world
-end
-
-local function enter(player: Player, entry: Entry)
-	local character = player.Character
-	if not character or Portals.tripOf(player) then
-		return
-	end
-	if (character:GetPivot().Position - entry.spot.Position).Magnitude > ENTER_DISTANCE then
-		return
-	end
-	if entry.status ~= "hidden" or not onEntered(player) then
-		return
-	end
-	send(entry, "entered")
-	local trip = openWorld(player)
-	entry.trip = trip
-	addWayBack(entry, trip)
-	Portals.place(player)
-end
-
-function Portals.tripOf(player: Player): Trip?
+local function entryOf(player: Player): Entry?
 	for _, entry in open do
 		if entry.trip and entry.trip.player == player then
-			return entry.trip
+			return entry
 		end
 	end
 	return nil
 end
 
-function Portals.secondsLeft(player: Player): number?
-	local trip = Portals.tripOf(player)
-	return if trip then math.max(0, math.ceil(trip.endsAt - os.clock())) else nil
+local function close(entry: Entry)
+	local status = Portal.next(entry.status, "finished")
+	if not status then
+		return
+	end
+	entry.status = status
+	open[entry.spot] = nil
+	local player = (entry.trip :: Trip).player
+	-- Home may have to load first. The main loop can't wait for that, and the player still needs a floor.
+	task.spawn(function()
+		if player.Parent then
+			handlers.bringHome(player)
+		end
+		Field.closeWorld(entry.world.spots)
+		Worlds.clear(entry.world)
+		usedSlots[entry.world.slot] = nil
+	end)
+end
+
+local function finish(entry: Entry, event: Hunt.Event)
+	local trip = entry.trip :: Trip
+	local status = Hunt.next(trip.status, event)
+	if not status then
+		return
+	end
+	trip.status = status
+	handlers.ended(trip.player, status, trip.found)
+	if status == "complete" then
+		task.delay(CHEER_SECONDS, close, entry)
+	else
+		close(entry)
+	end
+end
+
+local function enter(player: Player, entry: Entry)
+	local character = player.Character
+	if not character or entryOf(player) then
+		return
+	end
+	if (character:GetPivot().Position - entry.spot.Position).Magnitude > ENTER_DISTANCE then
+		return
+	end
+	local status = Portal.next(entry.status, "entered")
+	if not status or not handlers.entered(player, entry.section) then
+		return
+	end
+	entry.status = status
+	entry.model:Destroy()
+	entry.trip = { player = player, status = "searching", found = {}, endsAt = os.clock() + entry.seconds }
+	count()
+	Portals.place(player)
+	-- The clock starts when they can see something.
+	local trip = entry.trip :: Trip
+	trip.endsAt = os.clock() + entry.seconds
+end
+
+-- What a screen shows about the hunt, or nil at home.
+function Portals.view(player: Player): any
+	local entry = entryOf(player)
+	local trip = entry and entry.trip
+	if not entry or not trip then
+		return nil
+	end
+	return {
+		id = entry.world.id,
+		name = entry.world.name,
+		found = #trip.found,
+		most = #Hunt.RARITIES,
+		seconds = math.max(0, math.ceil(trip.endsAt - os.clock())),
+		isOver = trip.status ~= "searching",
+	}
+end
+
+function Portals.isAway(player: Player): boolean
+	return entryOf(player) ~= nil
+end
+
+-- Returns false when the hunt is over already.
+function Portals.found(player: Player, mushroom: Mushroom.Mushroom): boolean
+	local entry = entryOf(player)
+	local trip = entry and entry.trip
+	if not entry or not trip or trip.status ~= "searching" then
+		return false
+	end
+	table.insert(trip.found, mushroom)
+	if #trip.found >= #Hunt.RARITIES then
+		finish(entry, "foundAll")
+	end
+	return true
+end
+
+function Portals.goHome(player: Player)
+	local entry = entryOf(player)
+	if entry then
+		finish(entry, "left")
+	end
 end
 
 -- Moves someone on a trip to its start, also after they respawn.
 function Portals.place(player: Player)
-	local trip = Portals.tripOf(player)
-	if not trip then
+	local entry = entryOf(player)
+	if not entry then
 		return
 	end
-	local start = trip.world:GetPivot()
+	local start = entry.world.start
 	-- The world is far away, so its ground has to load before anyone stands on it.
 	pcall(function()
 		player:RequestStreamAroundAsync(start.Position, 5)
 	end)
 	-- The player can leave or die while it loads.
-	if Portals.tripOf(player) == trip then
+	if entryOf(player) == entry then
 		Travel.move(player, start + Vector3.new(0, 5, 0))
 	end
 end
 
-function Portals.open(wanted: PortalModel.Disguise?, isTest: boolean?)
-	if hiddenCount() >= Portal.MOST_HIDDEN then
+-- Builds a world and hides the door to it. Does nothing while there are enough.
+function Portals.open(wanted: PortalModel.Disguise?, seconds: number?)
+	local slot = 1
+	while usedSlots[slot] do
+		slot += 1
+	end
+	if slot > Portal.MOST then
 		return
 	end
+	usedSlots[slot] = true
+	local world = Worlds.build(slot)
 	local free = {}
 	for _, spot in spots do
 		if not open[spot] then
 			table.insert(free, spot)
 		end
 	end
-	if #free == 0 then
-		return
-	end
 	local spot = free[random:NextInteger(1, #free)]
+	Field.openWorld(world.spots, Hunt.RARITIES)
+	local well, wayBack = PortalModel.build("well", world.start * WAY_BACK)
+	wayBack.ActionText = "Go home"
+	wayBack.Triggered:Connect(Portals.goHome)
+	well.Parent = world.folder
+
 	local outdoors = PortalModel.OUTDOORS
-	local disguise = if spot:GetAttribute("Place") == "cave"
-		then "crack"
-		else wanted or outdoors[random:NextInteger(1, #outdoors)]
-	local model, prompt = PortalModel.build(disguise, spot.CFrame)
-	local entry: Entry = { status = "hidden", spot = spot, model = model, trip = nil, isTest = isTest == true }
+	local model, prompt = PortalModel.build(wanted or outdoors[random:NextInteger(1, #outdoors)], spot.CFrame)
+	local entry: Entry = {
+		status = "hidden",
+		spot = spot,
+		section = Path.sectionAt(spot.Position.X, spot.Position.Z) or 1,
+		model = model,
+		world = world,
+		seconds = seconds or Hunt.SECONDS,
+		trip = nil,
+	}
 	open[spot] = entry
 	prompt.Triggered:Connect(function(player)
 		enter(player, entry)
 	end)
-	entry.model.Parent = Workspace
-	onOpened()
+	model.Parent = Workspace
+	count()
+	handlers.opened(entry.section)
 end
 
--- A dead player respawns at home on their own, so they aren't moved or told about it.
-function Portals.leave(player: Player, isDead: boolean?)
-	for _, entry in table.clone(open) do
-		if entry.trip and entry.trip.player == player then
-			finish(entry, isDead)
-		end
+-- For someone who left the game. What they found stays behind.
+function Portals.leave(player: Player)
+	local entry = entryOf(player)
+	if entry then
+		close(entry)
 	end
 end
 
-function Portals.setUp(opened: typeof(onOpened), entered: typeof(onEntered), returned: typeof(onReturned))
-	onOpened, onEntered, onReturned = opened, entered, returned
-	local map = Workspace:WaitForChild("Map")
-	spots = map:WaitForChild("PortalSpots"):GetChildren() :: any
-	worlds = map:WaitForChild("Worlds")
-	-- Kept away from players until someone needs a copy.
-	worlds.Parent = ServerStorage
-	opensAt = os.clock() + Portal.FIRST_AFTER
+function Portals.setUp(newHandlers: Handlers)
+	handlers = newHandlers
+	spots = Workspace:WaitForChild("Map"):WaitForChild("PortalSpots"):GetChildren() :: any
+	lastHour = Portal.at(os.time())
+	count()
 end
 
 function Portals.tick()
 	local now = os.clock()
-	local date = os.date("!*t") :: any
-	local holiday = Holidays.on(date.month, date.day)
 	for _, entry in table.clone(open) do
 		if entry.trip and now >= entry.trip.endsAt then
-			finish(entry)
-		elseif not holiday and not entry.isTest then
-			send(entry, "faded")
+			finish(entry, "timeUp")
 		end
 	end
-	if now >= opensAt then
-		opensAt = now + Portal.EVERY
-		if holiday then
-			Portals.open()
-		end
+	local hour = Portal.at(os.time())
+	if hour ~= lastHour then
+		lastHour = hour
+		-- Building takes a few seconds, and the main loop has other things to do.
+		task.spawn(Portals.open)
 	end
 end
 

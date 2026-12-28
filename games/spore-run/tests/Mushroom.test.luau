@@ -38,7 +38,7 @@ for index = 1, 600 do
 	toxic += if one.poisonous then 1 else 0
 end
 assert(toxic > 180 and toxic < 300, "about 4 in 10 are toxic")
-assert(not Mushroom.growSecret(warnings, roll, 1).poisonous, "the secret one is always good")
+assert(not Mushroom.growGood(Mushroom.SECRET, warnings, roll, 1).poisonous, "the secret one is always good")
 
 local mushroom = Mushroom.grow(3, warnings, roll, 4)
 local view: any = Mushroom.describe(mushroom, 0, 4)

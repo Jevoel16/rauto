@@ -1,24 +1,26 @@
 export type Status = "hidden" | "occupied" | "closed"
-export type Event = "entered" | "finished" | "faded"
+export type Event = "entered" | "finished"
 
 local transitions: { [Status]: { [Event]: Status } } = {
-	hidden = { entered = "occupied", faded = "closed" },
+	hidden = { entered = "occupied" },
 	occupied = { finished = "closed" },
 	closed = {},
 }
 
 local Portal = {}
 
-Portal.FIRST_AFTER = 600
-Portal.EVERY = 1_800
-Portal.TRIP_SECONDS = 600
--- Portals nobody has found yet. No new one opens while there are this many.
-Portal.MOST_HIDDEN = 10
--- Extra basket slots inside, because the merchant is far away.
-Portal.EXTRA_SLOTS = 12
+-- One opens at every full hour by UTC, so every server does it at the same moment.
+Portal.EVERY = 3_600
+-- Hidden and occupied ones together. No new one opens while there are this many.
+Portal.MOST = 3
 
 function Portal.next(status: Status, event: Event): Status?
 	return transitions[status][event]
+end
+
+-- Which hour it is, and how many seconds until the next one.
+function Portal.at(now: number): (number, number)
+	return now // Portal.EVERY, Portal.EVERY - now % Portal.EVERY
 end
 
 return Portal

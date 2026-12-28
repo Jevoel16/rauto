@@ -136,7 +136,7 @@ Any other pair is rejected. Answers only count in `asking`, one for each player 
 
 ## Don't Wake the Mushroom: the same as Toxic or Tasty
 
-Player session, riding, portal, fight and daily quiz have the same tables, in `games/spore-run/src/shared/`. There is no health machine.
+Player session, riding, fight and daily quiz have the same tables, in `games/spore-run/src/shared/`. There is no health machine.
 
 ## Don't Wake the Mushroom: keeper
 
@@ -152,6 +152,27 @@ Owner: `games/spore-run/src/shared/Keeper.luau`. One for each section, moved by 
 | `returning` | `arrived` | `sleeping`  |
 
 `lost` means that nobody who picked something is left on the path: they reached home, or it caught them. Any other pair is ignored.
+
+## Don't Wake the Mushroom: portal
+
+Owner: `games/spore-run/src/shared/Portal.luau`. Each portal has its own state.
+
+| State      | Event      | Next state |
+| ---------- | ---------- | ---------- |
+| `hidden`   | `entered`  | `occupied` |
+| `occupied` | `finished` | `closed`   |
+
+## Don't Wake the Mushroom: hunt
+
+Owner: `games/spore-run/src/shared/Hunt.luau`. One for each player in a secret world.
+
+| State       | Event      | Next state |
+| ----------- | ---------- | ---------- |
+| `searching` | `foundAll` | `complete` |
+| `searching` | `left`     | `home`     |
+| `searching` | `timeUp`   | `late`     |
+
+`complete` and `home` keep what was found, `late` loses it. All three are final.
 
 ## Don't Wake the Mushroom: mushroom
 

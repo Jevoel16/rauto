@@ -62,7 +62,7 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 
 | Place         | What is there                                     |
 | ------------- | ------------------------------------------------- |
-| Left          | Shop, Index, Go home                              |
+| Left          | Shop, Index, Stats, Go home                              |
 | Bottom left   | Speed, coins, coins a second (top left on a phone) |
 | Right         | Pots with their timers, Awards, Wheel             |
 | Bottom right  | Spore Rain, quiz and running potions (top on a phone) |
@@ -77,11 +77,20 @@ The places follow Steal an Egg. The colours, icons, names and art are ours.
 - **Secret mushroom:** hides somewhere past Haze Hollow, always tasty. Everyone hears that it grew, but not where.
 - **Rare news:** everyone hears which section a Legendary or Mythic mushroom grew in, in one line at most every 30 seconds.
 
+## Secret worlds
+
+- A portal opens at every full hour (UTC), hidden as a well, a log or a burrow. Everyone hears which section it is in. At most 3 exist at once, and one that nobody finds stays.
+- Behind each one is a new valley, 600 studs across, for one player: Snow Glade, Ember Hollow or Moon Garden.
+- 10 tasty mushrooms hide there: 6 Legendary, 3 Mythic and 1 Secret. They don't need room in the basket.
+- 5 minutes. All 10, or home early with some, and they are kept. Too late, or leaving the game, and all are lost.
+- Everyone hears who went in and how it ended.
+- Numbers are in `src/shared/Hunt.luau`, `Portal.luau` and `World.luau`.
+
 ## Fights
 
 - Three bonks make a combo with a toadstool mallet: over the head, a sweep and a spin. They all hurt the same.
 - A mushroom stomps, headbutts or spins. The orange disc fills the red ring, and then it hits everyone inside.
-- Brewed potions raise attack, defense and health for good, up to 100. The Potions page shows them. Standing still, Legendary needs about 8 of each, Mythic 26 and Secret 39.
+- Brewed potions raise attack, defense and health for good, up to 100. The Stats and Potions pages show them. Standing still, Legendary needs about 8 of each, Mythic 26 and Secret 39.
 - The joint angles are in `src/shared/Moves.luau`, the mushroom's in `src/shared/FoeMoves.luau`.
 
 ## The four extras
@@ -92,7 +101,7 @@ Each has a switch in `src/shared/Extras.luau`. Set one to `false` and build agai
 | --------- | ----------------------------------------------------------------------- |
 | `quiz`    | Daily quiz at 12:00 UTC. Its prize is a wheel spin, so keep `rides` with it |
 | `rides`   | Rides from the wheel, 6% to 25% faster than walking. Keepers still reach them |
-| `portals` | Hidden doors to solo worlds, on holidays                                |
+| `portals` | Hidden doors to secret worlds, one every hour                           |
 | `fights`  | Taking a grown mushroom out is a fight. Without it, it just comes along |
 
 The quiz photos and the music are the ones in `games/toxic-or-tasty`.
@@ -104,7 +113,7 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 | Command                                 | What it does               |
 | --------------------------------------- | -------------------------- |
 | `A:FireServer("testCoins")`             | 10 million coins           |
-| `A:FireServer("testPortal", "log")`     | A portal, on any day       |
+| `A:FireServer("testPortal", "log", 30)` | A portal right now. The number is its time in seconds, 300 without it |
 | `A:FireServer("testQuiz")`              | The quiz, in 15 seconds    |
 | `A:FireServer("testFight")`             | Strong fight stats         |
 | `A:FireServer("testSecret")`            | The secret mushroom        |

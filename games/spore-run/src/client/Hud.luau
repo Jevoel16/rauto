@@ -13,6 +13,7 @@ local Hud = {}
 export type Choices = {
 	shop: () -> (),
 	index: () -> (),
+	stats: () -> (),
 	home: () -> (),
 	pots: () -> (),
 	awards: () -> (),
@@ -26,6 +27,7 @@ local right: Frame
 local numbers: Frame
 local shop: Button
 local index: Button
+local stats: TextButton
 local home: TextButton
 local pots: Button
 local speed: TextLabel
@@ -151,14 +153,15 @@ function Hud.setUp(gui: ScreenGui, choose: Choices)
 		Name = "Left",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 14, 0.5, -30),
-		Size = UDim2.fromOffset(136, 150),
+		Size = UDim2.fromOffset(136, 207),
 		BackgroundTransparency = 1,
 	})
 	Ui.list(left, 9)
 	shop = addWide(1, "Shop", "boots", Ui.GREEN, choose.shop)
 	index = addWide(2, "Index", "notebook", Ui.BLUE, choose.index)
 	home = Ui.button(left, "Go home", Ui.CREAM, choose.home)
-	home.LayoutOrder = 3
+	home.LayoutOrder = 4
+	stats = addWide(3, "Stats", "attackPotion", Ui.PURPLE, choose.stats).button
 
 	numbers = Ui.make("Frame", gui, {
 		Name = "Numbers",
@@ -213,11 +216,14 @@ function Hud.draw(state: any, newKinds: number, canBuy: boolean)
 	setBadge(pots, if free > 0 and #state.basket > 0 then tostring(free) else "")
 end
 
-function Hud.show(isShown: boolean, hasButtons: boolean, mayGoHome: boolean)
+-- homeText: what the button says, or nil without one.
+function Hud.show(isShown: boolean, hasButtons: boolean, homeText: string?)
 	numbers.Visible = isShown
 	left.Visible = isShown and hasButtons
+	stats.Visible = isShown and hasButtons
 	right.Visible = isShown and hasButtons
-	home.Visible = mayGoHome
+	home.Visible = homeText ~= nil
+	home.Text = homeText or ""
 end
 
 -- Smaller on a phone. The numbers move to the top there, because the thumbstick needs the corner.
@@ -227,6 +233,10 @@ function Hud.fit(isSmall: boolean)
 		local scale = frame:FindFirstChild("Fit") or Ui.make("UIScale", frame, { Name = "Fit" })
 		scale.Scale = size
 	end
+	-- Four buttons on the left would reach the thumbstick, so this one goes next to the coins.
+	stats.Parent = if isSmall then left.Parent else left
+	stats.Position = UDim2.fromOffset(150, 8)
+	stats.Size = if isSmall then UDim2.fromOffset(112, 40) else UDim2.fromOffset(136, 48)
 	numbers.AnchorPoint = Vector2.new(0, if isSmall then 0 else 1)
 	numbers.Position = if isSmall then UDim2.fromOffset(12, 0) else UDim2.new(0, 12, 1, -12)
 	left.Position = UDim2.new(0, 14, if isSmall then 0.52 else 0.5, if isSmall then 0 else -30)

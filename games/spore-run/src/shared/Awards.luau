@@ -340,7 +340,7 @@ local ALL: { Award } = {
 	{
 		id = "portal1",
 		name = "Wrong Door",
-		about = "Step through a holiday portal",
+		about = "Step through a secret portal",
 		goal = 1,
 		coins = 1_000,
 		extra = "portals",

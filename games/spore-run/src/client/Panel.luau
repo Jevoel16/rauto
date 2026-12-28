@@ -14,6 +14,7 @@ local Finder = require(ReplicatedStorage.Shared.Finder)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
 local Passes = require(ReplicatedStorage.Shared.Passes)
+local Path = require(ReplicatedStorage.Shared.Path)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rarities = require(ReplicatedStorage.Shared.Rarities)
@@ -68,6 +69,7 @@ local TITLES = {
 	rides = "Rides",
 	wheel = "Ride Wheel",
 	awards = "Achievements",
+	stats = "Your stats",
 }
 local TOP = 52
 -- The band behind the title of each page.
@@ -76,6 +78,7 @@ local BANDS = {
 	notebook = Ui.BLUE,
 	signs = Ui.BLUE,
 	awards = Ui.PURPLE,
+	stats = Ui.PURPLE,
 	wheel = Ui.ORANGE,
 	rides = Ui.ORANGE,
 	basket = Ui.RED,
@@ -110,6 +113,7 @@ export type Page =
 	| "rides"
 	| "wheel"
 	| "awards"
+	| "stats"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
 local Panel = {}
@@ -382,8 +386,8 @@ local function addPricing(card: Frame, potion: any)
 end
 
 -- What the potions so far have added, and how far it goes.
-local function addFightStats(stats: Fight.Stats)
-	local card = row(0)
+local function addFightStats(order: number, stats: Fight.Stats)
+	local card = row(order)
 	Ui.text(card, "Your strength in garden fights", { LayoutOrder = 1, TextSize = 18 })
 	local line = Ui.make("Frame", card, {
 		LayoutOrder = 2,
@@ -417,9 +421,63 @@ local function addFightStats(stats: Fight.Stats)
 	})
 end
 
+-- How fast the player is, what adds to it, and how far that gets them.
+local function addSpeed(order: number, state: any)
+	local card = row(order)
+	Ui.text(card, `Running speed: {state.speed}`, { LayoutOrder = 1, TextSize = 18 })
+	local pace = state.pace
+	local parts = { `You {Profile.WALK}`, `Boots +{pace.boots}` }
+	if pace.potion > 0 then
+		table.insert(parts, `Potion +{pace.potion}`)
+	end
+	if pace.ride > 0 then
+		table.insert(parts, `Ride +{pace.ride}%`)
+	end
+	Ui.text(card, table.concat(parts, "   "), { LayoutOrder = 2, TextColor3 = Ui.AMBER })
+	local boots = Equipment.boots.levels
+	local most = Profile.WALK + boots[#boots].value
+	local back = Ui.make("Frame", card, {
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundColor3 = Ui.INK,
+	})
+	Ui.corner(back, 6)
+	local own = Profile.WALK + pace.boots
+	local fill = Ui.make("Frame", back, { Size = UDim2.fromScale(own / most, 1), BackgroundColor3 = Ui.ORANGE })
+	Ui.corner(fill, 6)
+	local words = Ui.text(back, `{own}/{most} with the best boots`, {
+		AutomaticSize = Enum.AutomaticSize.None,
+		Size = UDim2.fromScale(1, 1),
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 2,
+	})
+	Ui.outline(words, 1.5)
+	local nextGoal = "You are fast enough for every section."
+	for _, section in Path.SECTIONS do
+		if section.speed > state.speed then
+			nextGoal = `Next goal: speed {section.speed} for {section.name}.`
+			break
+		end
+	end
+	Ui.text(card, `{nextGoal} Boots are in the Shop.`, { LayoutOrder = 4, TextColor3 = Ui.MUTED })
+	local felt = math.round(pace.debuffs * 100)
+	Ui.text(card, `You feel {felt}% of every debuff. A Leaf Charm or a brewed potion makes it less.`, {
+		LayoutOrder = 5,
+		TextColor3 = Ui.MUTED,
+	})
+end
+
+local function drawStats(state: any)
+	addSpeed(1, state)
+	if Extras.fights then
+		addFightStats(2, state.fight)
+	end
+end
+
 local function drawPotions(state: any, friend: Player?)
 	if Extras.fights then
-		addFightStats(state.fight)
+		addFightStats(0, state.fight)
 	end
 	Ui.text(
 		content,
@@ -946,6 +1004,8 @@ local function contents(state: any, friend: Player?): any
 			state.boosts.speed ~= nil,
 			replacing or "",
 		}
+	elseif page == "stats" then
+		return { state.speed, state.pace, state.fight }
 	elseif page == "stall" then
 		return { stall, state.coins }
 	elseif page == "notebook" then
@@ -1008,6 +1068,8 @@ function Panel.draw(state: any, results: { Result })
 		drawBasket(state)
 	elseif page == "potions" then
 		drawPotions(state, friend)
+	elseif page == "stats" then
+		drawStats(state)
 	elseif page == "stall" then
 		drawStall(state)
 	elseif page == "notebook" then
