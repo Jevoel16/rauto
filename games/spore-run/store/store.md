@@ -10,22 +10,26 @@ Everything to paste or upload for Don't Wake the Mushroom. Sizes were checked on
 
 ## Description
 
+At most 1,000 characters.
+
 ```
 🍄 Sneak in. Grab a mushroom. RUN!
 
-Every section of the path has a giant mushroom sleeping at the end. Pick something and it wakes up. Carry your mushroom over the yellow line before it catches you!
+A giant mushroom sleeps at the end of every biome. Pick something and it wakes up. Get home before it catches you!
 
-🌱 PLANT it in a pot and wait
-😋 TASTY ones walk out and earn coins every second
-🤢 TOXIC ones are Stinkers. Brew them into potions!
-💤 Your garden earns up to 8 hours of coins while you're away
+🏃 8 BIOMES: mud, fog, ice, wind, lava and more. Faster boots take you farther.
+🌱 GROW mushrooms that earn coins, even while you're away.
+🧪 BREW toxic ones into potions to use, give or sell.
+🔨 FIGHT a mushroom to take it out of your garden.
+🚪 SECRET WORLDS: a hidden portal every hour. One player, 5 minutes and a boss that keeps getting faster.
+🐗 RIDES: spin the wheel for brooms and boars.
+❓ DAILY QUIZ about real mushrooms at 12:00 UTC. Every right answer is a free spin!
+💧 FRIENDS: water gardens, trade potions and dance to the music box.
+☔ SPORE RAIN: better mushrooms every 8 minutes.
+📖 COLLECT 200 kinds and one secret mushroom.
+🏆 39 achievements and 3 leaderboards.
 
-🥾 Buy faster boots and go farther
-🌫️ 8 sections: mud, fog, ice, wind, dizzy spells, darkness...
-☔ Spore Rain every 8 minutes brings better mushrooms
-📖 Find all 200 kinds, and one secret
-
-Tip: look at a mushroom's signs before you plant it. Two warnings mean toxic!
+Tip: two warning signs on a mushroom mean toxic!
 
 Just a game: never pick or eat wild mushrooms.
 ```
@@ -37,8 +41,9 @@ Just a game: never pick or eat wild mushrooms.
 | `icon.png`               | Icon, 512 x 512        | none needed                                                               |
 | `thumbnail-1-chase.png`  | Thumbnail, first       | A player runs from a giant angry mushroom while carrying a glowing one    |
 | `thumbnail-2-sneak.png`  | Thumbnail              | A player tiptoes past a giant sleeping mushroom                           |
-| `thumbnail-3-garden.png` | Thumbnail              | Mushrooms with happy faces earn coins in front of their pots              |
-| `thumbnail-4-path.png`   | Thumbnail              | One long path with sections in different colors, seen from above           |
+| `thumbnail-3-garden.png` | Thumbnail              | Mushrooms with happy faces earn coins in front of snowy mountains         |
+| `thumbnail-4-path.png`   | Thumbnail              | One long path through snow, sand, pink forest and lava, between mountains |
+| `thumbnail-5-secret.png` | Thumbnail              | A player runs from a giant mushroom boss at night                         |
 
 The scenes use the game's own models, posed for the picture. The numbers over the mushrooms are what those kinds really earn. Keep 2 to 5 thumbnails active on the **Home Page** tab: Roblox then shows each player the one that works best.
 
