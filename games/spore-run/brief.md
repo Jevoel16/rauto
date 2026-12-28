@@ -31,7 +31,8 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 
 ## Keepers
 
-- Each section has one, asleep at the far end. Picking a mushroom wakes it after 1.2 seconds, and it chases to the edge of its section.
+- Each section has one, asleep at the far end. Picking a mushroom wakes it after 1.2 seconds, and it chases all the way to the yellow line at home. Then it hurries back.
+- It feels the slowdown of every section it runs through, so the speed on its own sign is enough all the way.
 - Caught: everything picked on this trip lies on the path for 25 seconds, for anyone.
 - A mushroom is only safe after the yellow line at home. Dying or leaving the game before that loses it, and "Go home" doesn't work while carrying one.
 

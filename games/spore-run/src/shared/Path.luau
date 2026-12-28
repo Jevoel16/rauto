@@ -177,12 +177,14 @@ function Path.pace(index: number?, seconds: number, strength: number): number
 	return 1 - section.slow / 100 * grown * strength
 end
 
--- Just slower than someone with the advised speed and no protection.
-function Path.keeperSpeed(index: number): number
-	local section = Path.SECTIONS[index]
-	local speed = section.speed * Path.pace(index, Path.CHILL_SECONDS / 2, 1) * Path.HEAD_START
+-- Just slower than someone with the speed its own section asks for and no protection.
+-- "here" is the section it runs through, which slows it as much as a player.
+function Path.keeperSpeed(index: number, here: number): number
+	local speed = Path.SECTIONS[index].speed * Path.pace(here, Path.CHILL_SECONDS / 2, 1) * Path.HEAD_START
 	-- The wind doesn't push a keeper, so it walks slower instead.
-	return if section.effect == "windy" then speed - Path.WIND * Path.GUST.seconds / Path.GUST.every else speed
+	return if Path.SECTIONS[here].effect == "windy"
+		then speed - Path.WIND * Path.GUST.seconds / Path.GUST.every
+		else speed
 end
 
 return Path

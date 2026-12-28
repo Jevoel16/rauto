@@ -17,6 +17,8 @@ Keeper.WAKE_SECONDS = 1.2
 Keeper.REACH = 7
 -- How long someone it caught can't move.
 Keeper.STUN_SECONDS = 1.5
+-- How much faster it goes back, so its section isn't empty for long.
+Keeper.RETURN_PACE = 2.5
 
 function Keeper.next(status: Status, event: Event): Status?
 	return transitions[status][event]

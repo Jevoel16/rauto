@@ -11,7 +11,7 @@ type Entry = {
 	z: number,
 	homeZ: number,
 	wakesAt: number,
-	-- Who picked something here and hasn't left the section yet.
+	-- Who picked something here and isn't home yet.
 	thieves: { [Player]: boolean },
 	-- Every screen draws the keeper from the attributes of this.
 	marker: Configuration,
@@ -88,13 +88,13 @@ function Keepers.forget(player: Player)
 	end
 end
 
--- The closest thief who is still in the section.
+-- The closest thief who is still on the path.
 local function target(entry: Entry): (Player?, Vector3?)
 	local best, nearest, place = math.huge, nil, nil
 	for player in table.clone(entry.thieves) do
 		local character = player.Character
 		local at = if character then character:GetPivot().Position else nil
-		if not at or Path.sectionAt(at.X, at.Z) ~= entry.section then
+		if not at or not Path.sectionAt(at.X, at.Z) then
 			letGo(entry, player)
 			continue
 		end
@@ -116,16 +116,17 @@ local function step(entry: Entry, delta: number)
 	elseif entry.status == "waking" and os.clock() >= entry.wakesAt then
 		send(entry, "woke")
 	end
-	local studs = Path.keeperSpeed(entry.section) * delta
+	local studs = Path.keeperSpeed(entry.section, Path.sectionAt(entry.x, entry.z) or entry.section) * delta
 	if entry.status == "chasing" and player and place then
 		entry.x, entry.z = Keeper.step(entry.x, entry.z, place.X, place.Z, studs)
 		if math.sqrt((place.X - entry.x) ^ 2 + (place.Z - entry.z) ^ 2) <= Keeper.REACH then
-			letGo(entry, player)
+			-- Everything they carried is gone, so no other keeper wants them either.
+			Keepers.forget(player)
 			onCaught(player, Vector3.new(entry.x, 0, entry.z))
 		end
 	elseif entry.status == "returning" then
 		local isHome
-		entry.x, entry.z, isHome = Keeper.step(entry.x, entry.z, 0, entry.homeZ, studs)
+		entry.x, entry.z, isHome = Keeper.step(entry.x, entry.z, 0, entry.homeZ, studs * Keeper.RETURN_PACE)
 		if isHome then
 			send(entry, "arrived")
 		end

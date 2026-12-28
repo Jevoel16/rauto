@@ -151,7 +151,7 @@ Owner: `games/spore-run/src/shared/Keeper.luau`. One for each section, moved by 
 | `returning` | `robbed`  | `chasing`   |
 | `returning` | `arrived` | `sleeping`  |
 
-`lost` means that nobody who picked something is left in the section, also because it caught them. Any other pair is ignored.
+`lost` means that nobody who picked something is left on the path: they reached home, or it caught them. Any other pair is ignored.
 
 ## Don't Wake the Mushroom: mushroom
 
