@@ -4,6 +4,9 @@ local Workspace = game:GetService("Workspace")
 local Meshes = require(ReplicatedStorage.Shared.Meshes)
 local Path = require(ReplicatedStorage.Shared.Path)
 
+local Lamps = require(script.Parent.Lamps)
+local Stalls = require(script.Parent.Stalls)
+
 local Scenery = {}
 
 -- The same path on every server.
@@ -18,6 +21,7 @@ local MOSS = rgb(122, 168, 90)
 local SIGN_WOOD = rgb(122, 86, 60)
 local DARK_WOOD = rgb(74, 52, 40)
 local CREAM = rgb(246, 236, 212)
+local FOREST = { rgb(226, 88, 72), rgb(240, 160, 74), rgb(160, 116, 214), rgb(88, 158, 220) }
 
 local function add(parent: Instance, design: string, at: CFrame, scale: Vector3, color: Color3?): MeshPart
 	local mesh = Meshes.place(design, at, scale, color) :: MeshPart
@@ -49,14 +53,6 @@ local function dressSpawn(spawn: BasePart)
 	end
 end
 
-local function light(parent: Instance, brightness: number, range: number)
-	local glow = Instance.new("PointLight")
-	glow.Color = rgb(255, 196, 112)
-	glow.Brightness = brightness
-	glow.Range = range
-	glow.Parent = parent
-end
-
 -- A soft board in the place of a flat one. The words stay on the hidden part.
 local function dressBoard(sign: BasePart, color: Color3)
 	hide(sign)
@@ -81,49 +77,6 @@ local function dressSigns()
 				end
 			end
 		end
-	end
-end
-
-local function dressGoods(stall: Instance)
-	for _, part in stall:GetChildren() do
-		if not part:IsA("BasePart") then
-			continue
-		end
-		-- The top of the counter is 3.2 high.
-		local on = CFrame.new(part.Position.X, 3.15, part.Position.Z) * part.CFrame.Rotation
-		if part.Name == "Goods" then
-			local size = Vector3.one * part.Size.X * 0.42
-			add(stall, "stem", on, size, rgb(246, 236, 212))
-			add(stall, "capRound", on, size, part.Color)
-		elseif part.Name == "Basket" then
-			local upright = CFrame.new(on.Position)
-			add(stall, "basketBowl", upright * CFrame.new(0, 0.6, 0), Vector3.new(1.8, 1.1, 1.8), rgb(206, 158, 96))
-			add(
-				stall,
-				"ring",
-				upright * CFrame.new(0, 1.1, 0) * CFrame.Angles(math.pi / 2, 0, 0),
-				Vector3.new(1.6, 1.2, 1.6),
-				rgb(206, 158, 96)
-			)
-		elseif part.Name == "Boot" then
-			add(stall, "boot", on * CFrame.Angles(0, math.pi, 0), Vector3.one * 0.95, rgb(168, 104, 66))
-		elseif part.Name == "Lens" then
-			local stand = CFrame.new(on.Position) * CFrame.Angles(0, math.rad(95), 0)
-			add(
-				stall,
-				"ring",
-				stand * CFrame.new(0, 1.3, 0) * CFrame.Angles(math.pi / 2, 0, 0),
-				Vector3.new(1.5, 1.6, 1.5),
-				rgb(240, 190, 84)
-			)
-			local glass =
-				add(stall, "ball", stand * CFrame.new(0, 1.3, 0), Vector3.new(1.25, 1.25, 0.14), rgb(188, 232, 244))
-			glass.Transparency = 0.45
-			add(stall, "rod", stand * CFrame.new(0, 0.3, 0), Vector3.new(0.24, 0.8, 0.24), SIGN_WOOD)
-		else
-			continue
-		end
-		part:Destroy()
 	end
 end
 
@@ -157,44 +110,15 @@ local function dressCamp()
 	local camp = map.Camp
 	dressSpawn(camp.Spawn)
 	dressLeaderboards(camp.Leaderboards)
-	for name, design in { Merchant = "awningRed", Shop = "awningBlue" } do
-		local stall = camp[name]
-		local base = stall.Counter.CFrame * CFrame.new(0, -1.5, 0)
-		hide(stall.Counter)
-		add(stall, "counter", base, Vector3.one, nil)
-		dressGoods(stall)
-		for _, part in stall:GetChildren() do
-			if part.Name == "Awning" then
-				part:Destroy()
-			end
-		end
-		add(
-			stall,
-			design,
-			base * CFrame.new(0, 9.7, 1.2) * CFrame.Angles(0, math.pi, 0),
-			Vector3.new(1.08, 1, 1.05),
-			nil
-		)
-		for step, x in { -6.4, -7.9, 6.6 } do
-			local place = base * CFrame.new(x, 0, 0.6 + step * 0.5)
-			add(stall, "barrel", place, Vector3.one * (0.85 + step * 0.08), nil)
-		end
-		for _, x in { -4.6, 4.6 } do
-			local lamp = add(stall, "lantern", base * CFrame.new(x, 5.4, -2.3), Vector3.one * 0.9, nil)
-			light(lamp, 0.5, 11)
-			add(stall, "bush", base * CFrame.new(x * 1.05, 0, -1.6), Vector3.one * 0.55, MOSS)
-		end
-		-- A crossbeam that carries the sign.
-		local beam = base * CFrame.new(0, 8.5, -2) * CFrame.Angles(0, 0, math.pi / 2)
-		add(stall, "log", beam, Vector3.new(0.55, 10.5, 0.55), nil)
-	end
 	-- Two rows of lanterns that lead to the path.
 	for step = 0, 5 do
 		for _, x in { -16, 16 } do
-			local place = Vector3.new(x, 0, 14 + step * 28)
-			add(camp, "log", CFrame.new(place + Vector3.new(0, 3.5, 0)), Vector3.new(0.75, 7.2, 0.75), nil)
-			local lamp = add(camp, "lantern", CFrame.new(place + Vector3.new(0, 6.9, 0)), Vector3.one * 1.1, nil)
-			light(lamp, 0.45, 14)
+			-- Turned so that the arm points at the path.
+			local place = CFrame.new(x, 0, 14 + step * 28) * CFrame.Angles(0, if x > 0 then math.pi else 0, 0)
+			add(camp, "log", place * CFrame.new(0, 4.7, 0), Vector3.new(0.7, 9.6, 0.7), nil)
+			add(camp, "capRound", place * CFrame.new(0, 7.9, 0), Vector3.one * 0.7, FOREST[step % #FOREST + 1])
+			add(camp, "rock", place, Vector3.one * 0.8, rgb(150, 146, 140))
+			Lamps.bracket(camp, place * CFrame.new(0, 8.4, 0), 1.9, 1.25)
 		end
 	end
 end
@@ -205,8 +129,6 @@ local function addToadstool(parent: Instance, at: CFrame, size: number, color: C
 	add(parent, "gillsPale", at * CFrame.new(0, size * 0.75, 0), Vector3.one * size, nil)
 	add(parent, "capRound", at * CFrame.new(0, size * 0.75, 0), Vector3.one * size, color)
 end
-
-local FOREST = { rgb(226, 88, 72), rgb(240, 160, 74), rgb(160, 116, 214), rgb(88, 158, 220) }
 
 -- Giant toadstools in the gaps between the houses, against the wall.
 local function dressHome()
@@ -345,6 +267,7 @@ function Scenery.setUp(hasMeshes: boolean)
 		return
 	end
 	dressCamp()
+	Stalls.dress(map.Camp)
 	dressHome()
 	dressSigns()
 	for index, section in Path.SECTIONS do

@@ -218,6 +218,21 @@ local function lantern(): Shapes.Mesh
 	)
 end
 
+-- An iron cage with a pointed hat. What glows inside is a part of its own.
+local function lampFrame(): Shapes.Mesh
+	local iron = plain({ 0.29, 0.25, 0.28 })
+	local light = plain({ 0.42, 0.36, 0.38 })
+	local hat = { { 0, 1.8 }, { 0.1, 1.76 }, { 0.12, 1.6 }, { 0.3, 1.4 }, { 0.68, 1.24 }, { 0.68, 1.14 }, { 0, 1.14 } }
+	local foot = { { 0, 0.26 }, { 0.54, 0.26 }, { 0.6, 0.18 }, { 0.6, 0.08 }, { 0.42, 0 }, { 0, 0 } }
+	local parts = { Shapes.lathe(hat, 8, iron), Shapes.lathe(foot, 8, light) }
+	for step = 0, 3 do
+		local turn = step / 4 * math.pi * 2 + math.pi / 4
+		local x, z = math.cos(turn) * 0.46, math.sin(turn) * 0.46
+		table.insert(parts, Shapes.tube({ { x, 1.2, z, 0.055 }, { x, 0.2, z, 0.055 } }, 5, iron))
+	end
+	return Shapes.join(parts)
+end
+
 local function roof(): Shapes.Mesh
 	return Shapes.surface(6, 18, function(ring, angle)
 		local radius = 9.6 * ring ^ 1.25
@@ -603,6 +618,7 @@ local Designs: { [string]: () -> Shapes.Mesh } = {
 	cauldron = cauldron,
 	barrel = barrel,
 	lantern = lantern,
+	lampFrame = lampFrame,
 	roof = roof,
 	wheelFace = wheelFace,
 	-- The board of a sign, 1 wide and 1 high, facing the front.

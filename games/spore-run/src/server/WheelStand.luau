@@ -5,6 +5,8 @@ local Chests = require(ReplicatedStorage.Shared.Chests)
 local Meshes = require(ReplicatedStorage.Shared.Meshes)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 
+local Lamps = require(script.Parent.Lamps)
+
 local WOOD = Color3.fromRGB(122, 86, 60)
 local DARK_WOOD = Color3.fromRGB(58, 42, 34)
 local CREAM = Color3.fromRGB(246, 236, 212)
@@ -62,15 +64,6 @@ local function oddsText(): string
 	return table.concat(lines, "<br/>")
 end
 
-local function hangLantern(model: Model, at: CFrame)
-	local lamp = add(model, "Lantern", "lantern", at, Vector3.one * 0.7)
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 206, 128)
-	light.Brightness = 0.5
-	light.Range = 12
-	light.Parent = lamp
-end
-
 function WheelStand.build()
 	local model = Instance.new("Model")
 	model.Name = "Wheel"
@@ -91,7 +84,7 @@ function WheelStand.build()
 		add(model, "Leg", "log", leg, Vector3.new(0.9, 7.4, 0.9))
 		add(model, "Post", "log", CFrame.new(side * 2.6, 9, -0.9), Vector3.new(0.7, 8.4, 0.7))
 		add(model, "Bush", "bush", CFrame.new(side * 3.7, 0, -1), Vector3.one * 0.75, MOSS)
-		hangLantern(model, CFrame.new(side * 4.1, HUB_HEIGHT + 3.9, -0.6))
+		Lamps.hang(model, PLACE * CFrame.new(side * 4.2, HUB_HEIGHT + 5.6, -0.8), 0.85)
 		add(
 			model,
 			"Arm",
