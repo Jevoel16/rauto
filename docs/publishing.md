@@ -9,7 +9,7 @@ I publish by hand. Claude never does.
 1. Check that the account may publish on the [eligibility page](https://create.roblox.com/settings/eligibility/public-publish).
 2. Open `build/<game>.rbxl` in Studio, then **File > Publish to Roblox**. The first time, create a new experience. After that, choose the same one.
 3. Fill in the content and maturity questionnaire on the Creator Dashboard. A game can't go public without it.
-4. For Toxic or Tasty, open **Experience Settings > Security** and turn on **Allow Mesh / Image APIs**. Without it, players see simple block shapes and plain panels.
+4. For Toxic or Tasty and Don't Wake the Mushroom, open **Experience Settings > Security** and turn on **Allow Mesh / Image APIs**. Without it, players see simple block shapes and plain panels.
 5. Add the icon, thumbnails and description, then set the game to public.
 6. Write the place ID in the game's `brief.md`.
 
@@ -22,7 +22,7 @@ Publish the game first. Then, on the [Creator Dashboard](https://create.roblox.c
 1. Create each pass or developer product and set its price.
 2. Copy its ID into the game's `Passes.luau` or `Products.luau`, then build and publish again.
 3. Buy one of each yourself to check that it arrives.
-4. For paid random items, such as Toxic or Tasty's ride wheel spins, say so in the maturity questionnaire. Keep the product **unlisted**, so it is only sold in the game, next to its odds. Roblox's rules: [paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items).
+4. For paid random items, such as ride wheel spins, say so in the maturity questionnaire. Keep the product **unlisted**, so it is only sold in the game, next to its odds. Roblox's rules: [paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items).
 
 Roblox doesn't refund a purchase the game fails to grant, so test every product after each change to the purchase code.
 

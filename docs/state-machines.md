@@ -134,11 +134,11 @@ Owner: `games/toxic-or-tasty/src/shared/Quiz.luau`. Each server runs one, in `sr
 
 Any other pair is rejected. Answers only count in `asking`, one for each player and question. The right answer is sent to players only in `revealing`.
 
-## Spore Run: the same as Toxic or Tasty
+## Don't Wake the Mushroom: the same as Toxic or Tasty
 
 Player session, riding, portal, fight and daily quiz have the same tables, in `games/spore-run/src/shared/`. There is no health machine.
 
-## Spore Run: keeper
+## Don't Wake the Mushroom: keeper
 
 Owner: `games/spore-run/src/shared/Keeper.luau`. One for each section, moved by `src/server/Keepers.luau`.
 
@@ -153,7 +153,7 @@ Owner: `games/spore-run/src/shared/Keeper.luau`. One for each section, moved by 
 
 `lost` means that nobody who picked something is left in the section, also because it caught them. Any other pair is ignored.
 
-## Spore Run: mushroom
+## Don't Wake the Mushroom: mushroom
 
 Owner: `games/spore-run/src/shared/Mushroom.luau`
 
@@ -167,7 +167,7 @@ Owner: `games/spore-run/src/shared/Mushroom.luau`
 
 `lost` is what a keeper does: the mushroom lies on the path again. `held` ones are saved only after they were brought home.
 
-## Spore Run: pot
+## Don't Wake the Mushroom: pot
 
 Owner: `games/spore-run/src/shared/Garden.luau`. Saved with the player.
 
@@ -179,7 +179,7 @@ Owner: `games/spore-run/src/shared/Garden.luau`. Saved with the player.
 
 With room in the yard, `woke` and `walkedOut` happen in the same moment.
 
-## Spore Run: tutorial
+## Don't Wake the Mushroom: tutorial
 
 Owner: `games/spore-run/src/shared/Tutorial.luau`. Saved with the player. `skipped` goes to `done` from every other state.
 

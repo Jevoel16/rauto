@@ -112,21 +112,21 @@
 **Choice:** the numbers. The server moves a point ten times a second, checks distances and counts health. Each screen moves the model smoothly toward that point.
 **Trade-off:** with a slow connection a stomp can hit just outside the ring, so the ring appears 0.8 seconds ahead.
 
-## Spore Run: a second game, not an update
+## Don't Wake the Mushroom: a second game, not an update
 
 **Problem:** the straight path changes the map, the goal and most numbers of Toxic or Tasty.
 **Options:** replace the forest, or copy the game and change the copy.
 **Choice:** a copy in `games/spore-run`. Toxic or Tasty stays as it is, and the two can be compared with real players.
 **Trade-off:** a fix in shared parts, such as saving or the quiz, has to be made twice.
 
-## Spore Run: speed instead of gates
+## Don't Wake the Mushroom: speed instead of gates
 
 **Problem:** far sections need a reason to wait.
 **Options:** gates with a price, or keepers that are too fast for beginners.
 **Choice:** keepers. Anyone can walk anywhere and look, but only fast boots bring something home.
 **Trade-off:** a lucky beginner can get a rare mushroom early when the keeper chases someone else.
 
-## Spore Run: a mushroom is yours at the line
+## Don't Wake the Mushroom: a mushroom is yours at the line
 
 **Problem:** leaving, resetting or teleporting home would be ways past the keeper.
 **Options:** block each of them, or decide that nothing counts until it is home.

@@ -1,6 +1,6 @@
-# Spore Run
+# Don't Wake the Mushroom
 
-Working title. It started as a copy of Toxic or Tasty and keeps its mushrooms, quiz, rides and saving.
+The title on Roblox, chosen on 2026-12-28. The folder keeps its first name, `spore-run`. The game started as a copy of Toxic or Tasty and keeps its mushrooms, quiz, rides and saving.
 
 - **Pitch:** Run down one long path, grab a mushroom from under its keeper's nose and carry it home. Plant it in a pot and see who walks out.
 - **Players do this over and over:** pick, outrun the keeper, plant, wait, collect coins, buy faster boots, go one section farther.
@@ -102,4 +102,4 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 
 - Turn on **Allow Mesh / Image APIs** in Experience Settings > Security, or players see blocks instead of models.
 - Turn on **Enable Studio Access to API Services** to test saving.
-- Choose the real name. The keepers, sections and mushrooms are original, so only the title is open.
+- Upload what is in `store/`: the steps, texts and images are in [store/store.md](store/store.md).
