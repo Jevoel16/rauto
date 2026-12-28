@@ -25,9 +25,9 @@ type Button = { button: TextButton, badge: TextLabel }
 local left: Frame
 local right: Frame
 local numbers: Frame
+local numbersList: UIListLayout
 local shop: Button
 local index: Button
-local stats: TextButton
 local home: TextButton
 local pots: Button
 local speed: TextLabel
@@ -161,7 +161,7 @@ function Hud.setUp(gui: ScreenGui, choose: Choices)
 	index = addWide(2, "Index", "notebook", Ui.BLUE, choose.index)
 	home = Ui.button(left, "Go home", Ui.CREAM, choose.home)
 	home.LayoutOrder = 4
-	stats = addWide(3, "Stats", "attackPotion", Ui.PURPLE, choose.stats).button
+	addWide(3, "Stats", "attackPotion", Ui.PURPLE, choose.stats)
 
 	numbers = Ui.make("Frame", gui, {
 		Name = "Numbers",
@@ -170,7 +170,8 @@ function Hud.setUp(gui: ScreenGui, choose: Choices)
 		Size = UDim2.fromOffset(260, 104),
 		BackgroundTransparency = 1,
 	})
-	Ui.list(numbers, 0).VerticalAlignment = Enum.VerticalAlignment.Bottom
+	numbersList = Ui.list(numbers, 0)
+	numbersList.Wraps = true
 	speed = addNumber(1, "boots", 26, Ui.AMBER)
 	coins = addNumber(2, "stats", 32, Ui.TOXIC)
 	income = Ui.text(numbers, "", { LayoutOrder = 3, TextSize = 17, TextWrapped = false })
@@ -220,7 +221,6 @@ end
 function Hud.show(isShown: boolean, hasButtons: boolean, homeText: string?)
 	numbers.Visible = isShown
 	left.Visible = isShown and hasButtons
-	stats.Visible = isShown and hasButtons
 	right.Visible = isShown and hasButtons
 	home.Visible = homeText ~= nil
 	home.Text = homeText or ""
@@ -233,13 +233,16 @@ function Hud.fit(isSmall: boolean)
 		local scale = frame:FindFirstChild("Fit") or Ui.make("UIScale", frame, { Name = "Fit" })
 		scale.Scale = size
 	end
-	-- Four buttons on the left would reach the thumbstick, so this one goes next to the coins.
-	stats.Parent = if isSmall then left.Parent else left
-	stats.Position = UDim2.fromOffset(150, 8)
-	stats.Size = if isSmall then UDim2.fromOffset(112, 40) else UDim2.fromOffset(136, 48)
 	numbers.AnchorPoint = Vector2.new(0, if isSmall then 0 else 1)
 	numbers.Position = if isSmall then UDim2.fromOffset(12, 0) else UDim2.new(0, 12, 1, -12)
-	left.Position = UDim2.new(0, 14, if isSmall then 0.52 else 0.5, if isSmall then 0 else -30)
+	-- Speed and coins share a line there, so all four buttons fit between them and the thumbstick.
+	numbersList.FillDirection = if isSmall then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+	numbersList.VerticalAlignment = if isSmall then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+	for label, width in { [speed] = 92, [coins] = 160 } do
+		(label.Parent :: Frame).Size = UDim2.fromOffset(if isSmall then width else 260, 38)
+	end
+	left.AnchorPoint = Vector2.new(0, if isSmall then 0 else 0.5)
+	left.Position = if isSmall then UDim2.fromOffset(14, 52) else UDim2.new(0, 14, 0.5, -30)
 	right.Position = UDim2.new(1, -14, if isSmall then 0.34 else 0.5, if isSmall then 0 else -30)
 end
 
