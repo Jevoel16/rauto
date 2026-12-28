@@ -99,7 +99,6 @@ local function grow(spot: BasePart, section: number, mushroom: Mushroom.Mushroom
 	-- A name from far away would give it away.
 	prompt.ObjectText = if isSecret then "" else `{Kinds[mushroom.kind].name} ({Rarities[mushroom.rarity].name})`
 	prompt.HoldDuration = 0.4
-	prompt.MaxActivationDistance = if isSecret then 7 else 10
 	prompt.RequiresLineOfSight = false
 	local entry: Growing = {
 		mushroom = mushroom,
@@ -124,6 +123,8 @@ local function grow(spot: BasePart, section: number, mushroom: Mushroom.Mushroom
 		model:SetAttribute("Secret", true)
 	elseif mushroom.rarity >= 3 then
 		local light = Instance.new("PointLight")
+	-- After the size is final, because scaling a model also scales how far its prompt reaches.
+	prompt.MaxActivationDistance = if isSecret then 8 else 10
 		light.Color = Colors.rarities[mushroom.rarity]
 		light.Range = 8 + mushroom.rarity * 2
 		light.Brightness = 2
