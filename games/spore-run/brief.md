@@ -6,7 +6,7 @@ The title on Roblox, chosen on 2026-12-28. The folder keeps its first name, `spo
 - **Players do this over and over:** pick, outrun the keeper, plant, wait, collect coins, buy faster boots, go one section farther.
 - **Reason to come back:** the garden earns for 8 hours while the player is away, and pots keep growing.
 - **First five minutes:** pick the first mushroom (no keeper, never toxic), plant it, watch it leave its pot after 10 seconds, collect 25 coins, buy a new pot.
-- **For sale:** speed potion (+6 speed for 5 minutes), ride wheel spins, Big Basket pass. All IDs are 0 until I make the products.
+- **For sale:** speed potion (+6 speed for 5 minutes), ride wheel spins, Big Basket pass. Their IDs are in `Passes.luau` and `Products.luau`.
 - **Leave out for now:** stealing from other players, a training machine for speed, trails, rebirths, server-wide bosses.
 
 ## The path
@@ -93,7 +93,6 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 | Command                                 | What it does               |
 | --------------------------------------- | -------------------------- |
 | `A:FireServer("testCoins")`             | 10 million coins           |
-| `A:FireServer("testPurchase", "rideRoll")` | A free spin             |
 | `A:FireServer("testPortal", "log")`     | A portal, on any day       |
 | `A:FireServer("testQuiz")`              | The quiz, in 15 seconds    |
 | `A:FireServer("testFight")`             | Strong fight stats         |
