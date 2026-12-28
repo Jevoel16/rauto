@@ -49,8 +49,8 @@ local AGAIN_SECONDS = 1.4
 -- How often a pad looks again whether there are enough coins by now.
 local RETRY_SECONDS = 0.5
 local COLLECT_EVERY = 3
--- As long as games/toxic-or-tasty/audio/caplings-dance.mp3.
-local DANCE_SECONDS = 18
+-- As long as the music in client/Sounds.
+local DANCE_SECONDS = 29
 
 type View = {
 	base: BasePart,

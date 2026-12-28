@@ -9,11 +9,18 @@ local Riding = require(ReplicatedStorage.Shared.Riding)
 local Ui = require(script.Parent.Ui)
 
 local SEAT_ANIMATION = "rbxassetid://2506281703"
-local BOAR_LIFT = 1.9
+-- How far the hooves of a boar in RideParts are below the middle of its rider.
+local HOOVES = 4.32
+-- Roblox keeps characters this much above their hip height.
+local HOVER = 0.1
 -- Straight up or down, compared to flying ahead.
 local CLIMB = 0.7
 -- The rider's middle stays this far above the ground, so the broom and the feet never touch it.
 local LOWEST = 4.6
+-- How many seconds ahead a broom looks for hills.
+local AHEAD = 0.3
+-- Rises and drops higher than this are cliffs, and a broom doesn't follow those.
+local STEEPEST = 10
 
 local Flight = {}
 
@@ -51,6 +58,16 @@ local function floorSpeed(root: BasePart, velocity: Vector3, speed: number): num
 		end
 	end
 	return math.min(lowest, speed)
+end
+
+local onTerrain = RaycastParams.new()
+onTerrain.FilterType = Enum.RaycastFilterType.Include
+onTerrain.FilterDescendantsInstances = { Workspace.Terrain }
+
+-- How high the land is at a place. The path and home are flat parts at 0, and the hills of a secret world are terrain.
+local function landAt(place: Vector3): number
+	local hit = Workspace:Raycast(place + Vector3.new(0, 60, 0), Vector3.new(0, -300, 0), onTerrain)
+	return if hit then hit.Position.Y else 0
 end
 
 local input: InputContext
@@ -97,7 +114,7 @@ local function addInput(gui: ScreenGui)
 	down = Ui.make("InputAction", input, { Name = "Down" })
 	Ui.make("InputBinding", up, { KeyCode = Enum.KeyCode.Space })
 	Ui.make("InputBinding", up, { KeyCode = Enum.KeyCode.ButtonA })
-	Ui.make("InputBinding", down, { KeyCode = Enum.KeyCode.LeftShift })
+	Ui.make("InputBinding", down, { KeyCode = Enum.KeyCode.Q })
 	Ui.make("InputBinding", down, { KeyCode = Enum.KeyCode.ButtonB })
 	addPad(gui)
 end
@@ -128,7 +145,13 @@ local function fly(root: BasePart, humanoid: Humanoid): () -> ()
 	local step = RunService.PreSimulation:Connect(function(delta)
 		local character = root.Parent :: Instance
 		local speed: number = character:GetAttribute("RideSpeed") or 0
-		local ceiling: number = character:GetAttribute("RideHeight") or 0
+		local land = landAt(root.Position)
+		-- Where it really goes. Against a wall that is nowhere, whatever the rider presses.
+		local real = root.AssemblyLinearVelocity
+		local soon = landAt(root.Position + Vector3.new(real.X, 0, real.Z) * AHEAD)
+		soon = math.clamp(soon, land - STEEPEST, land + STEEPEST)
+		-- Over the land and not over 0, so a broom can cross the hills of a secret world.
+		local ceiling: number = math.max(land, soon) + (character:GetAttribute("RideHeight") or 0)
 		-- Keys and the stick only steer. Going up and down has its own keys and buttons.
 		local move = humanoid.MoveDirection
 		local climb = (if up:GetState() then 1 else 0) - (if down:GetState() then 1 else 0)
@@ -136,10 +159,11 @@ local function fly(root: BasePart, humanoid: Humanoid): () -> ()
 		if wanted.Magnitude > 1 then
 			wanted = wanted.Unit
 		end
-		wanted *= speed
+		-- Follows the slope, so the rider only presses up and down to change the height.
+		wanted = wanted * speed + Vector3.new(0, (soon - land) / AHEAD, 0)
 		-- Too high after a jump or a bump: sinks, whatever the rider presses.
 		if root.Position.Y > ceiling + 2 then
-			wanted = Vector3.new(wanted.X, -8, wanted.Z)
+			wanted = Vector3.new(wanted.X, math.min(-8, (ceiling - root.Position.Y) * 2), wanted.Z)
 		end
 		velocity = velocity:Lerp(wanted, math.min(1, delta * 5))
 		local slowest = floorSpeed(root, velocity, speed)
@@ -166,10 +190,14 @@ local function fly(root: BasePart, humanoid: Humanoid): () -> ()
 	end
 end
 
-local function gallop(humanoid: Humanoid): () -> ()
-	humanoid.HipHeight += BOAR_LIFT
+-- Lifts the rider until the hooves are on the ground. Tall and small avatars need a different lift.
+local function gallop(root: BasePart, humanoid: Humanoid): () -> ()
+	local before = humanoid.HipHeight
+	-- In the older rig, the legs count too.
+	local below = root.Size.Y / 2 + (if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else 0)
+	humanoid.HipHeight = HOOVES - HOVER - below
 	return function()
-		humanoid.HipHeight -= BOAR_LIFT
+		humanoid.HipHeight = before
 	end
 end
 
@@ -180,7 +208,7 @@ local function start(character: Model, ride: string)
 		return
 	end
 	local track = sit(humanoid)
-	local stopMoving = if ride == "broom" then fly(root, humanoid) else gallop(humanoid)
+	local stopMoving = if ride == "broom" then fly(root, humanoid) else gallop(root, humanoid)
 	current = {
 		stop = function()
 			if track then

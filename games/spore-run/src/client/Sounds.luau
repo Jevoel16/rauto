@@ -9,58 +9,8 @@ type Sound = { asset: string, volume: number, notes: { number } }
 -- Made for this game with games/toxic-or-tasty/audio/jingle.py. 0 until uploaded, which keeps them silent.
 local QUIZ_JINGLE = 0
 local QUIZ_LOOP = 0
--- Made with games/toxic-or-tasty/audio/dance.py. Until it is uploaded, the tick plays the same melody.
-local DANCE = 0
-local DANCE_BEAT = 0.5
--- Each note as steps above the lowest one and beats. -1 is a rest.
-local MELODY = {
-	{ 5, 0.5 },
-	{ 5, 0.5 },
-	{ 9, 1 },
-	{ 7, 0.5 },
-	{ 7, 0.5 },
-	{ 12, 1 },
-	{ 10, 0.5 },
-	{ 9, 0.5 },
-	{ 7, 0.5 },
-	{ 5, 0.5 },
-	{ 4, 1 },
-	{ 0, 1 },
-	{ 5, 0.5 },
-	{ 5, 0.5 },
-	{ 9, 1 },
-	{ 12, 0.5 },
-	{ 12, 0.5 },
-	{ 17, 1 },
-	{ 16, 0.5 },
-	{ 14, 0.5 },
-	{ 12, 0.5 },
-	{ 10, 0.5 },
-	{ 12, 2 },
-	{ 14, 0.5 },
-	{ -1, 0.5 },
-	{ 14, 0.5 },
-	{ 17, 0.5 },
-	{ 12, 0.5 },
-	{ -1, 0.5 },
-	{ 12, 0.5 },
-	{ 9, 0.5 },
-	{ 10, 0.5 },
-	{ -1, 0.5 },
-	{ 10, 0.5 },
-	{ 14, 0.5 },
-	{ 9, 1 },
-	{ 5, 1 },
-	{ 7, 0.5 },
-	{ 9, 0.5 },
-	{ 10, 0.5 },
-	{ 11, 0.5 },
-	{ 12, 1 },
-	{ 4, 1 },
-	{ 5, 1 },
-	{ 12, 1 },
-	{ 5, 1 },
-}
+-- "Merry Musician", a ukulele solo of 29 seconds by APM Music, free for Roblox games.
+local DANCE = "rbxassetid://1843279591"
 
 local SOUNDS: { [string]: Sound } = {
 	click = { asset = TICK, volume = 0.3, notes = { 1.4 } },
@@ -81,8 +31,8 @@ local SOUNDS: { [string]: Sound } = {
 local BIRDS = "rbxassetid://9112802617"
 local NOTE_GAP = 0.11
 local SILENT = "rbxassetid://0"
--- Longer than the longest sound, the 22-second jingle.
-local MOST_SECONDS = 30
+-- Longer than the longest sound, the music of the dance.
+local MOST_SECONDS = 40
 
 local Sounds = {}
 
@@ -112,18 +62,9 @@ local function playOnce(asset: string, volume: number, speed: number)
 	task.delay(MOST_SECONDS, player.Destroy, player)
 end
 
+-- Only on this screen. Whoever is close to the garden plays it on their own.
 function Sounds.playDance()
-	if DANCE ~= 0 then
-		playOnce(`rbxassetid://{DANCE}`, 0.5, 1)
-		return
-	end
-	local at = 0
-	for _, note in MELODY do
-		if note[1] >= 0 then
-			task.delay(at * DANCE_BEAT, playOnce, TICK, 0.5, 0.8 * 2 ^ (note[1] / 12))
-		end
-		at += note[2]
-	end
+	playOnce(DANCE, 0.6, 1)
 end
 
 function Sounds.play(name: string)

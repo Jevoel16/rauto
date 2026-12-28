@@ -369,6 +369,28 @@ function GardenView.built()
 	end
 end
 
+-- Drops over a pot that somebody watered, and the music while a garden dances.
+local function watchPlot(child: Instance)
+	local plot = child :: BasePart
+	plot:GetAttributeChangedSignal("Watered"):Connect(function()
+		local index = tonumber(string.match(plot:GetAttribute("Watered") or "", "^%d+"))
+		local spot = index and Plot.POTS[index]
+		if spot then
+			local at = plot.CFrame * CFrame.new(spot.x, 2.6, spot.z)
+			for delay = 0.3, 1.1, 0.4 do
+				task.delay(delay, Motion.puff, at.Position, DROPS, 10)
+			end
+		end
+	end)
+	plot:GetAttributeChangedSignal("DancesUntil"):Connect(function()
+		local character = player.Character
+		local isOn = (plot:GetAttribute("DancesUntil") or 0) > Workspace:GetServerTimeNow()
+		if isOn and character and (character:GetPivot().Position - plot.Position).Magnitude < HEAR_DISTANCE then
+			Sounds.playDance()
+		end
+	end)
+end
+
 function GardenView.setUp()
 	each("GardenPrompt", function(prompt: ProximityPrompt)
 		if prompt:GetAttribute("Owner") == player.UserId then
@@ -393,25 +415,11 @@ function GardenView.setUp()
 		creatures[model] = nil
 	end)
 	task.spawn(function()
-		for _, plot in Workspace:WaitForChild("Map"):WaitForChild("Gardens"):GetChildren() do
-			plot:GetAttributeChangedSignal("Watered"):Connect(function()
-				local index = tonumber(string.match(plot:GetAttribute("Watered") or "", "^%d+"))
-				local spot = index and Plot.POTS[index]
-				if spot then
-					local at = (plot :: BasePart).CFrame * CFrame.new(spot.x, 2.6, spot.z)
-					for delay = 0.3, 1.1, 0.4 do
-						task.delay(delay, Motion.puff, at.Position, DROPS, 10)
-					end
-				end
-			end)
-			plot:GetAttributeChangedSignal("DancesUntil"):Connect(function()
-				local character = player.Character
-				local isOn = (plot:GetAttribute("DancesUntil") or 0) > Workspace:GetServerTimeNow()
-				local place = (plot :: BasePart).Position
-				if isOn and character and (character:GetPivot().Position - place).Magnitude < HEAR_DISTANCE then
-					Sounds.playDance()
-				end
-			end)
+		local gardens = Workspace:WaitForChild("Map"):WaitForChild("Gardens")
+		-- They arrive one by one, and often after this runs.
+		gardens.ChildAdded:Connect(watchPlot)
+		for _, plot in gardens:GetChildren() do
+			watchPlot(plot)
 		end
 	end)
 	local nextLook = 0
