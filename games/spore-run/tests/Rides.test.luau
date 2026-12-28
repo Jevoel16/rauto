@@ -9,7 +9,7 @@ local function always(value: number)
 end
 
 local total, names = 0, {}
-local best = {}
+local best, boosts = {}, {}
 for index, chest in Chests do
 	total += chest.odds
 	local before = Chests[index - 1]
@@ -27,14 +27,21 @@ for index, chest in Chests do
 		assert(Rarities[look.rarity] and look.rarity >= rarity, `{look.name} is at least as rare`)
 		rarity = look.rarity
 		local ride = assert(Rides.find(look.name), "every ride can be found")
-		local last = best[ride.kind] or { boost = 0, chest = 0 }
-		assert(ride.boost >= last.boost and ride.chest >= last.chest, `{ride.name} is at least as fast`)
+		local power = index * 2 + look.rarity
+		assert(not boosts[power] or boosts[power] == ride.boost, `{ride.name} is as fast as its equals`)
+		boosts[power] = ride.boost
 		assert(ride.boost <= 25, `{ride.name} is no way to skip the path`)
 		best[ride.kind] = ride
 	end
 	assert(inside == 100, `the odds inside {chest.name} add up to 100%`)
 	assert(kinds.broom and kinds.boar, `{chest.name} has both kinds`)
 end
+local slower = 0
+for power = 3, 20 do
+	assert(boosts[power] > slower, "every step up is faster")
+	slower = boosts[power]
+end
+assert(Rides.find("Frosty Snout").boost == Rides.find("Prism Sweeper").boost, "Silver Mythic equals Crystal Uncommon")
 assert(total == 1_000_000, "the chest odds add up to 100%")
 assert(best.broom.guard == 15 and best.broom.sale == 40 and best.broom.slots == 5, "the rarest chest has every bonus")
 assert(Rides.find("Twig Sweeper").slots == 0, "the first chest has no bonus")

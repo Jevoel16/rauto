@@ -177,13 +177,14 @@ function Path.pace(index: number?, seconds: number, strength: number): number
 	return 1 - section.slow / 100 * grown * strength
 end
 
--- Just slower than someone with the speed its own section asks for and no protection.
--- "here" is the section it runs through, which slows it as much as a player.
-function Path.keeperSpeed(index: number, here: number): number
-	local speed = Path.SECTIONS[index].speed * Path.pace(here, Path.CHILL_SECONDS, 1) * Path.HEAD_START
+-- Just slower than someone with the speed its own section asks for.
+-- "here" is the section it runs through, and strength is how much of a debuff the thief feels. It feels the same,
+-- so a charm makes the way easier but doesn't replace speed.
+function Path.keeperSpeed(index: number, here: number, strength: number): number
+	local speed = Path.SECTIONS[index].speed * Path.pace(here, Path.CHILL_SECONDS, strength) * Path.HEAD_START
 	-- The wind doesn't push a keeper, so it walks slower instead.
 	return if Path.SECTIONS[here].effect == "windy"
-		then speed - Path.WIND * Path.GUST.seconds / Path.GUST.every
+		then speed - Path.WIND * strength * Path.GUST.seconds / Path.GUST.every
 		else speed
 end
 

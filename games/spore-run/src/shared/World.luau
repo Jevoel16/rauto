@@ -3,11 +3,14 @@ export type Place = { x: number, z: number }
 
 local World = {}
 
+-- boss: the kind of mushroom that hunts there, by its number in Kinds.
 World.THEMES = {
-	{ id = "SnowGlade", name = "Snow Glade" },
-	{ id = "EmberHollow", name = "Ember Hollow" },
-	{ id = "MoonGarden", name = "Moon Garden" },
+	{ id = "SnowGlade", name = "Snow Glade", boss = 191 },
+	{ id = "EmberHollow", name = "Ember Hollow", boss = 161 },
+	{ id = "MoonGarden", name = "Moon Garden", boss = 111 },
 }
+
+World.BOSS_SCALE = 7
 
 -- From the middle to the foot of the cliffs. The path is 84 wide, so this feels huge.
 World.RADIUS = 300

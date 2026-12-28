@@ -32,7 +32,8 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 ## Keepers
 
 - Each section has one, asleep at the far end. Picking a mushroom wakes it after 1.2 seconds, and it chases all the way to the yellow line at home. Then it hurries back.
-- It feels the slowdown of every section it runs through, so the speed on its own sign is enough all the way.
+- It feels a debuff as much as the player it is after, so the speed on its own sign is enough all the way, and nothing less.
+- More than 30 studs behind, it sprints at twice its speed, or faster than the player if that is more. Close by it runs at its own speed again.
 - Caught: everything picked on this trip is gone. Only the secret mushroom gets away, and hides in a new place.
 - A mushroom is only safe after the yellow line at home. Dying or leaving the game before that loses it, and "Go home" doesn't work while carrying one.
 
@@ -76,16 +77,17 @@ The places follow Steal an Egg. The colours, icons, names and art are ours.
 ## Events
 
 - **Spore Rain:** every 8 minutes for a minute, mushrooms grow as if two sections farther. The same moment on every server.
-- **Secret mushroom:** hides somewhere past Haze Hollow, always tasty. Everyone hears that it grew, but not where.
+- **Secret mushroom:** hides somewhere past Haze Hollow, never in the first three sections, and is always tasty. Everyone hears that it grew, but not where.
 - **Rare news:** everyone hears which section a Legendary or Mythic mushroom grew in, in one line at most every 30 seconds.
 
 ## Secret worlds
 
-- A portal opens at every full hour (UTC), hidden as a well, a log or a burrow. Everyone hears which section it is in. At most 3 exist at once, and one that nobody finds stays.
+- A portal opens at every full hour (UTC), hidden as a well, a log or a burrow. Everyone hears that it opened, but never where. It can be in any section. At most 3 exist at once, and one that nobody finds stays.
 - Behind each one is a new valley, 600 studs across, for one player: Snow Glade, Ember Hollow or Moon Garden.
 - 10 tasty mushrooms hide there: 6 Legendary, 3 Mythic and 1 Secret. None of them shines.
 - A player can take as many as still fit in the basket. With a full basket, nobody gets in.
 - 5 minutes. A full basket, or home early with some, and they are kept. Too late, or leaving the game, and all are lost.
+- A boss sleeps for 10 seconds, then hunts the player. It starts at half their speed on foot and ends at 1.2 times. When it catches them, what they found is gone, it sleeps for 10 seconds more, and they can go on.
 - Everyone hears who went in and how it ended.
 - Numbers are in `src/shared/Hunt.luau`, `Portal.luau` and `World.luau`.
 
@@ -103,7 +105,7 @@ Each has a switch in `src/shared/Extras.luau`. Set one to `false` and build agai
 | Switch    | What it is                                                              |
 | --------- | ----------------------------------------------------------------------- |
 | `quiz`    | Daily quiz at 12:00 UTC. Every right answer is a wheel spin, so keep `rides` with it |
-| `rides`   | Rides from the wheel, 6% to 25% faster than walking. Keepers still reach them |
+| `rides`   | Rides from the wheel, 6% to 25% faster than walking. One chest is worth two rarities. Keepers still reach them |
 | `portals` | Hidden doors to secret worlds, one every hour                           |
 | `fights`  | Taking a grown mushroom out is a fight. Without it, it just comes along |
 
@@ -131,10 +133,11 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 
 ## Home
 
-- Invisible walls stand on top of the ones players see, so nobody climbs out.
+- Forest and mountains surround home and the path, each section in its own style. Invisible walls keep players out of them. The land is written by `src/server/Mountains.luau` from the numbers in `src/shared/Land.luau`.
 - Pip runs the shop and Old Morel the merchant's stall. They look at whoever comes close and say something.
-- The board next to the leaderboards thanks the creator and the playtesters. The names are in `Testers.CREDITS`, which stays when the list of testers is emptied.
-- Spins go one, 5 or 10 at a time, at normal or double speed.
+- The Music Box plays a ukulele tune for 29 seconds. Players near that garden hear it, each on their own device.
+- The board next to the leaderboards thanks the playtesters. The names are in `Testers.CREDITS`, which stays when the list of testers is emptied.
+- Spins go one, 5 or 10 at a time, at normal or double speed. Only the player who spins sees the wheel turn and the chest open.
 - Every achievement has a Roblox badge: see [store/badges.md](store/badges.md).
 
 ## Before publishing

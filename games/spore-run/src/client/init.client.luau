@@ -10,7 +10,6 @@ local Extras = require(ReplicatedStorage.Shared.Extras)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Keeper = require(ReplicatedStorage.Shared.Keeper)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
-local Path = require(ReplicatedStorage.Shared.Path)
 local Portal = require(ReplicatedStorage.Shared.Portal)
 local Rain = require(ReplicatedStorage.Shared.Rain)
 local Rides = require(ReplicatedStorage.Shared.Rides)
@@ -163,15 +162,15 @@ local function arrange()
 	local mayGoHome = isPlaying
 		and not (trip and trip.isOver)
 		and not FightView.isOn()
-		and not SectionView.isChased()
+		and (trip ~= nil or not SectionView.isChased())
 		and (trip ~= nil or (state.hasGarden and not Stations.isInGarden(player)))
 	local homeText = if trip then `Go home with {trip.found}` else "Go home"
 	Hotbar.show(not isCovered and isPlaying)
 	Hud.show(state ~= nil and not isCovered and hasSides, isPlaying, if mayGoHome then homeText else nil)
 	SectionView.setWorld(if trip then trip.id else nil)
 	-- Below the clock of a secret world.
-	gui.Banner.Position = UDim2.new(0.5, 0, 0, if trip then 134 else BANNER_TOP)
-	HuntView.draw(trip, not isPageOpen() and not CaseStrip.isOpen())
+	gui.Banner.Position = UDim2.new(0.5, 0, 0, if trip then 158 else BANNER_TOP)
+	HuntView.draw(trip, if state then state.speed else 0, not isPageOpen() and not CaseStrip.isOpen())
 	Events.show(isPlaying and not isCovered and hasSides)
 	PotsList.refresh(isPlaying and not isPageOpen() and not CaseStrip.isOpen() and not FightView.isOn())
 	SectionView.refresh(if state then state.speed else 0, not isPageOpen() and not CaseStrip.isOpen(), isSmall)
@@ -413,8 +412,7 @@ local function onPortal(notice: any)
 	local isMine = notice.userId == player.UserId
 	local news = notice.news
 	if news == "opened" then
-		local place = Path.SECTIONS[notice.section].name
-		showBanner("A secret portal has opened!", `It is hidden in {place}, and only one player can go in.`)
+		showBanner("A secret portal has opened!", "It hides somewhere on the path, and only one player can go in.")
 	elseif news == "entered" then
 		if isMine then
 			local what = if notice.most == 1
@@ -422,11 +420,10 @@ local function onPortal(notice: any)
 				else `Your basket has room for {notice.most}`
 			showBanner(
 				`{what}. Choose well!`,
-				"10 rare ones hide here, and none of them shine. Too late means empty hands, and you can go home early."
+				"10 rare ones hide here. In 10 seconds a boss wakes up, and it gets faster all the time. You can go home early."
 			)
 		else
-			local place = Path.SECTIONS[notice.section].name
-			showFor(toast, `{notice.name} found the portal in {place}!`, Ui.CREAM, 8)
+			showFor(toast, `{notice.name} found the secret portal!`, Ui.CREAM, 8)
 		end
 	elseif news == "complete" then
 		local what = if notice.found == 1 then "1 mushroom" else `{notice.found} mushrooms`
@@ -533,21 +530,15 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			Remotes.Act:FireServer("stir", stops)
 		end)
 	elseif notice.kind == "spin" then
-		if notice.userId == player.UserId then
-			Panel.show("closed")
-		end
+		Panel.show("closed")
 		local ride = Rides.find(notice.ride)
 		if ride then
-			local isMine = notice.userId == player.UserId
-			local isKnown = isMine or (state ~= nil and table.find(state.rides, ride.name) ~= nil)
-			if isMine then
-				if #notice.prizes > 1 then
-					task.spawn(CaseStrip.playMany, notice.prizes, notice.isFast)
-				else
-					task.spawn(CaseStrip.play, ride, if state then state.rides else {}, notice.isFast)
-				end
+			if #notice.prizes > 1 then
+				task.spawn(CaseStrip.playMany, notice.prizes, notice.isFast)
+			else
+				task.spawn(CaseStrip.play, ride, if state then state.rides else {}, notice.isFast)
 			end
-			task.spawn(Wheel.spin, notice.landing, ride, isKnown, notice.isFast)
+			task.spawn(Wheel.spin, notice.landing, ride, notice.isFast)
 		end
 	elseif notice.kind == "choosePlant" then
 		QuizPanel.hide()

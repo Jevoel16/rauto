@@ -19,8 +19,8 @@ local CHANGE_WARNINGS_AFTER = 900
 local SECRET_FIRST = 480
 local SECRET_EVERY = NumberRange.new(1_200, 2_100)
 local SECRET_STAYS = 600
--- It never hides close to home.
-local SECRET_FROM = 3
+-- It never hides in the first three sections.
+local SECRET_FROM = 4
 -- At most one line about rare mushrooms in this many seconds.
 local NEWS_EVERY = 30
 -- After other news, so that stays readable.

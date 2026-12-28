@@ -9,6 +9,7 @@ local HURRY_SECONDS = 60
 local frame: Frame
 local name: TextLabel
 local clock: TextLabel
+local boss: TextLabel
 local row: Frame
 local dots: { Frame } = {}
 local shownFound = 0
@@ -40,6 +41,7 @@ function HuntView.setUp(gui: ScreenGui)
 	end
 	name, clock = line(1, 18), line(2, 34)
 	Ui.outline(clock, 2)
+	boss = line(4, 15)
 	row = Ui.make("Frame", frame, {
 		LayoutOrder = 3,
 		AutomaticSize = Enum.AutomaticSize.XY,
@@ -49,8 +51,8 @@ function HuntView.setUp(gui: ScreenGui)
 	list.FillDirection = Enum.FillDirection.Horizontal
 end
 
--- hunt: what the server says about it, or nil at home.
-function HuntView.draw(hunt: any, mayShow: boolean)
+-- hunt: what the server says about it, or nil at home. speed: how fast the player is.
+function HuntView.draw(hunt: any, speed: number, mayShow: boolean)
 	frame.Visible = hunt ~= nil and mayShow
 	if not hunt then
 		shownFound = 0
@@ -59,6 +61,13 @@ function HuntView.draw(hunt: any, mayShow: boolean)
 	name.Text = `{hunt.name}: {hunt.found} of {hunt.most} found`
 	clock.Text = if hunt.isOver then "All found!" else Events.time(hunt.seconds)
 	clock.TextColor3 = if hunt.isOver then Ui.TOXIC elseif hunt.seconds <= HURRY_SECONDS then Ui.RED else Ui.CREAM
+	boss.Visible = not hunt.isOver
+	if hunt.boss.sleeps > 0 then
+		boss.Text, boss.TextColor3 = `The boss wakes up in {hunt.boss.sleeps}`, Ui.CREAM
+	else
+		boss.Text = `Boss speed {hunt.boss.speed}, yours {speed}`
+		boss.TextColor3 = if hunt.boss.speed >= speed then Ui.RED else Ui.AMBER
+	end
 	for index = 1, hunt.most do
 		local dot = dots[index]
 		if not dot then
@@ -66,10 +75,15 @@ function HuntView.draw(hunt: any, mayShow: boolean)
 			Ui.corner(dot, 8)
 			dots[index] = dot
 		end
+		dot.Visible = true
 		dot.BackgroundColor3 = if index <= hunt.found then Ui.AMBER else Ui.INK
 	end
 	if hunt.found > shownFound then
 		Ui.pop(dots[hunt.found], 1.8)
+	end
+	-- A dot goes dark again when the boss takes what was found.
+	for index = hunt.most + 1, #dots do
+		dots[index].Visible = false
 	end
 	shownFound = hunt.found
 end

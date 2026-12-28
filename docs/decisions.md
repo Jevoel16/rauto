@@ -146,3 +146,17 @@
 **Options:** a limit on protection, or stronger debuffs with a weaker charm.
 **Choice:** stronger debuffs, a charm of at most 40%, and cold within 3 seconds. Keepers feel the same slowdown, so the speed on each sign is still enough.
 **Trade-off:** the charm that players already bought protects less than before.
+
+## Don't Wake the Mushroom: keepers that stay close
+
+**Problem:** keepers were left behind by anyone a little faster, so the chase was over after a few seconds.
+**Options:** double every keeper's speed, or let them sprint only while they are far behind.
+**Choice:** the sprint. Doubling everything would make most sections impossible, because the best boots and ride reach 79.
+**Trade-off:** a keeper is always near, also for players who are much too fast for it.
+
+## Don't Wake the Mushroom: land written by code
+
+**Problem:** the map looked like it floated, with brown walls around it.
+**Options:** terrain painted by hand in Studio, or written by a script when the server starts.
+**Choice:** the script. The map file stays small, and each section can have its own ground, plants and mountains.
+**Trade-off:** the land appears a few seconds after a new server starts.

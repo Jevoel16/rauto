@@ -38,7 +38,8 @@ function Keepers.setUp(caught: typeof(onCaught))
 	for index, section in Path.SECTIONS do
 		local marker = Instance.new("Configuration")
 		marker.Name = section.id
-		marker:SetAttribute("Section", index)
+		marker:SetAttribute("Kind", section.keeper.kind)
+		marker:SetAttribute("Scale", section.keeper.scale)
 		marker.Parent = folder
 		-- It sleeps at the far end, so everyone can get a head start.
 		local z = Path.startOf(index) - Path.LENGTH + 14
@@ -116,15 +117,28 @@ local function step(entry: Entry, delta: number)
 	elseif entry.status == "waking" and os.clock() >= entry.wakesAt then
 		send(entry, "woke")
 	end
-	local studs = Path.keeperSpeed(entry.section, Path.sectionAt(entry.x, entry.z) or entry.section) * delta
-	if entry.status == "chasing" and player and place then
+	local here = Path.sectionAt(entry.x, entry.z) or entry.section
+	local isRunning = entry.status == "chasing" or entry.status == "sprinting"
+	if isRunning and player and place then
+		local character = player.Character :: Model
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local gap = math.sqrt((place.X - entry.x) ^ 2 + (place.Z - entry.z) ^ 2)
+		local own = Path.keeperSpeed(entry.section, here, character:GetAttribute("Debuff") :: number? or 1)
+		local studs = Keeper.studs(entry.status, own, if humanoid then humanoid.WalkSpeed else 0, gap, delta)
 		entry.x, entry.z = Keeper.step(entry.x, entry.z, place.X, place.Z, studs)
-		if math.sqrt((place.X - entry.x) ^ 2 + (place.Z - entry.z) ^ 2) <= Keeper.REACH then
+		-- After the step. Before it, the thief has just moved on and a sprint would never count as over.
+		local left = math.sqrt((place.X - entry.x) ^ 2 + (place.Z - entry.z) ^ 2)
+		local change = Keeper.hurry(entry.status, left)
+		if change then
+			send(entry, change)
+		end
+		if left <= Keeper.REACH then
 			-- Everything they carried is gone, so no other keeper wants them either.
 			Keepers.forget(player)
 			onCaught(player, Vector3.new(entry.x, 0, entry.z))
 		end
 	elseif entry.status == "returning" then
+		local studs = Path.keeperSpeed(entry.section, here, 1) * delta
 		local isHome
 		entry.x, entry.z, isHome = Keeper.step(entry.x, entry.z, 0, entry.homeZ, studs * Keeper.RETURN_PACE)
 		if isHome then

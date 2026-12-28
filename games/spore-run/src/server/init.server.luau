@@ -42,6 +42,7 @@ local Fights = require(script.Fights)
 local Gardens = require(script.Gardens)
 local Keepers = require(script.Keepers)
 local MeshMaker = require(script.MeshMaker)
+local Mountains = require(script.Mountains)
 local Portals = require(script.Portals)
 local Quizzes = require(script.Quizzes)
 local Receipts = require(script.Receipts)
@@ -620,9 +621,9 @@ function actions.roll(player, session, count, isFast): boolean?
 	task.spawn(save, player, session)
 	local opensIn = (Rides.SPIN_SECONDS + Rides.OPEN_SECONDS) / (if isFast == true then Rides.FAST else 1)
 	session.spinsAgainAt = os.clock() + opensIn + 1
-	Remotes.Notice:FireAllClients({
+	-- Only their own screen turns the wheel, so nobody sees someone else's chest.
+	Remotes.Notice:FireClient(player, {
 		kind = "spin",
-		userId = player.UserId,
 		landing = Rides.landing(best.chest, roll),
 		ride = best.name,
 		prizes = prizes,
@@ -666,7 +667,7 @@ function actions.tester(player, session, what)
 		say(player, if session.hasBigBasket then "Big Basket is on." else "Big Basket is off.", "good")
 	elseif what == "portal" then
 		if Extras.portals and not Portals.isFull() then
-			say(player, "A portal is opening. Listen for the section.", "good")
+			say(player, "A portal is opening somewhere on the path.", "good")
 			task.spawn(Portals.open)
 		else
 			say(player, "There are already as many portals as can be open.", "plain")
@@ -897,12 +898,8 @@ local function loseFresh(session: PlayerSession): number
 	return count
 end
 
-local function onCaught(player: Player, from: Vector3)
-	local session = playing(player)
-	if not session then
-		return
-	end
-	local count = loseFresh(session)
+-- Knocked over by a keeper or by the boss of a secret world.
+local function knockOver(player: Player, session: PlayerSession, from: Vector3, count: number)
 	getOff(session)
 	session.stunnedUntil = os.clock() + Keeper.STUN_SECONDS
 	session.profile = Profile.tally(session.profile, "caught")
@@ -915,6 +912,13 @@ local function onCaught(player: Player, from: Vector3)
 			refreshBody(player, session)
 		end
 	end)
+end
+
+local function onCaught(player: Player, from: Vector3)
+	local session = playing(player)
+	if session then
+		knockOver(player, session, from, loseFresh(session))
+	end
 end
 
 -- Home: what they carried is theirs now.
@@ -1188,6 +1192,8 @@ if not isDressed then
 	warn(`The scenery is unfinished: {problem}`)
 end
 Credits.build()
+-- On its own, so nobody waits for the land before they can play.
+task.spawn(Mountains.build)
 if Extras.rides then
 	WheelStand.build()
 end
@@ -1334,10 +1340,11 @@ end
 
 if Extras.portals then
 	Portals.setUp({
-		opened = function(section)
-			tellPortal("opened", nil, { section = section })
+		-- Nobody's device is told where, or a cheater could read it.
+		opened = function()
+			tellPortal("opened", nil, {})
 		end,
-		entered = function(player, section)
+		entered = function(player)
 			local session = playing(player)
 			if not session or brews[player] or Tutorial.isOn(session.profile.tutorial) then
 				return nil
@@ -1355,10 +1362,20 @@ if Extras.portals then
 				return nil
 			end
 			session.profile = Profile.tally(session.profile, "portals")
-			tellPortal("entered", player, { section = section, userId = player.UserId, most = most })
+			tellPortal("entered", player, { userId = player.UserId, most = most })
 			return most
 		end,
 		ended = onHuntEnded,
+		caught = function(player, from, count)
+			local session = playing(player)
+			if session then
+				knockOver(player, session, from, count)
+			end
+		end,
+		speed = function(player)
+			local session = playing(player)
+			return if session then Profile.walkSpeed(session.profile, session.boosts) else Profile.WALK
+		end,
 		bringHome = function(player)
 			local session = playing(player)
 			local home = Gardens.position(player) or Workspace.Map.Camp.Spawn.Position
@@ -1530,6 +1547,9 @@ task.spawn(function()
 		try(Fights.step, delta)
 		try(trackSections)
 		try(Keepers.step, delta)
+		if Extras.portals then
+			try(Portals.step, delta)
+		end
 	end
 end)
 

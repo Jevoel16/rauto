@@ -148,10 +148,13 @@ Owner: `games/spore-run/src/shared/Keeper.luau`. One for each section, moved by 
 | `waking`    | `woke`    | `chasing`   |
 | `waking`    | `lost`    | `returning` |
 | `chasing`   | `lost`    | `returning` |
+| `chasing`   | `fellBehind` | `sprinting` |
+| `sprinting` | `closedIn` | `chasing`  |
+| `sprinting` | `lost`    | `returning` |
 | `returning` | `robbed`  | `chasing`   |
 | `returning` | `arrived` | `sleeping`  |
 
-`lost` means that nobody who picked something is left on the path: they reached home, or it caught them. Any other pair is ignored.
+`lost` means that nobody who picked something is left on the path: they reached home, or it caught them. The boss of a secret world (`src/server/Hunter.luau`) uses the same states without `sprinting`; its own clock sends `robbed`. Any other pair is ignored.
 
 ## Don't Wake the Mushroom: portal
 

@@ -5,23 +5,16 @@ local LIST = { 4068754690, 243415370 }
 local Testers = {}
 
 -- Thanked in the game for good, also when the list above is empty.
-Testers.CREDITS = {
-	{ userId = 4068754690, title = "Creator" },
-	{ userId = 243415370, title = "Playtester" },
-}
+Testers.CREDITS = { { userId = 243415370, title = "Playtester" } }
+-- What stands over their head.
+local TITLES: { [number]: string } = { [4068754690] = "Creator", [243415370] = "Playtester" }
 
 function Testers.has(userId: number): boolean
 	return table.find(LIST, userId) ~= nil
 end
 
--- What stands over the head of someone from the credits, or nil.
 function Testers.titleOf(userId: number): string?
-	for _, credit in Testers.CREDITS do
-		if credit.userId == userId then
-			return credit.title
-		end
-	end
-	return nil
+	return TITLES[userId]
 end
 
 return Testers

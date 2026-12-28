@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Path = require(ReplicatedStorage.Shared.Path)
 
@@ -295,11 +296,23 @@ local function swapSteering()
 	player:Move(Vector3.new(-move.X, move.Y, move.Z), true)
 end
 
+-- The floor carries the player like a belt. Moving the player instead would stop their feet.
 local function blow(delta: number)
 	local now = section()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if now and now.effect == "windy" and root and isOn(Path.GUST) then
-		root.CFrame += Vector3.new(0, 0, -Path.WIND * strength() * delta)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local isGust = now ~= nil and now.effect == "windy" and isOn(Path.GUST)
+	local push = if isGust then Vector3.new(0, 0, -Path.WIND * strength()) else Vector3.zero
+	local sections = Workspace.Map:FindFirstChild("Sections")
+	local folder = sections and sections:FindFirstChild("GustyGap")
+	local floor = folder and folder:FindFirstChild("Floor") :: BasePart?
+	if floor and floor.AssemblyLinearVelocity ~= push then
+		floor.AssemblyLinearVelocity = push
+	end
+	-- A broom doesn't touch the floor.
+	if isGust and root and humanoid and humanoid.PlatformStand then
+		root.CFrame += push * delta
 	end
 end
 
@@ -344,7 +357,7 @@ function SectionView.refresh(speed: number, mayShow: boolean, isSmall: boolean)
 	-- On a phone the path behind it matters more than its size.
 	run.Size = UDim2.fromOffset(if isSmall then 150 else 236, if isSmall then 40 else 60)
 	runText.TextSize = if isSmall then 28 else 42
-	run.Position = UDim2.new(0.5, 0, 0, if isSmall then 62 else 74)
+	run.Position = UDim2.new(0.5, 0, 0, if world then 158 elseif isSmall then 62 else 74)
 end
 
 return SectionView

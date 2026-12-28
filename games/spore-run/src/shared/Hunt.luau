@@ -20,6 +20,17 @@ function Hunt.most(room: number): number
 	return math.clamp(room, 0, #Hunt.RARITIES)
 end
 
+-- The boss sleeps this long, at the start and after it caught someone.
+Hunt.WAKE_SECONDS = 10
+-- How fast it runs compared to the player on foot, at the start and when the time is up.
+Hunt.BOSS_FROM, Hunt.BOSS_TO = 0.5, 1.2
+
+-- The longer someone stays, the faster it gets. It goes by their own speed, so it is as hard for everyone.
+function Hunt.bossSpeed(left: number, seconds: number, walk: number): number
+	local gone = math.clamp(1 - left / seconds, 0, 1)
+	return walk * (Hunt.BOSS_FROM + (Hunt.BOSS_TO - Hunt.BOSS_FROM) * gone)
+end
+
 function Hunt.next(status: Status, event: Event): Status?
 	return transitions[status][event]
 end

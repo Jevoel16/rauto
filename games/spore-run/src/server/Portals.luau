@@ -3,10 +3,10 @@ local Workspace = game:GetService("Workspace")
 
 local Hunt = require(ReplicatedStorage.Shared.Hunt)
 local Mushroom = require(ReplicatedStorage.Shared.Mushroom)
-local Path = require(ReplicatedStorage.Shared.Path)
 local Portal = require(ReplicatedStorage.Shared.Portal)
 
 local Field = require(script.Parent.Field)
+local Hunter = require(script.Parent.Hunter)
 local PortalModel = require(script.Parent.PortalModel)
 local Travel = require(script.Parent.Travel)
 local Worlds = require(script.Parent.Worlds)
@@ -20,20 +20,30 @@ local CHEER_SECONDS = 4
 type Entry = {
 	status: Portal.Status,
 	spot: BasePart,
-	section: number,
 	model: Model,
 	world: Worlds.Built,
 	seconds: number,
 	trip: Trip?,
 }
-type Trip = { player: Player, status: Hunt.Status, found: { Mushroom.Mushroom }, most: number, endsAt: number }
+type Trip = {
+	player: Player,
+	status: Hunt.Status,
+	found: { Mushroom.Mushroom },
+	most: number,
+	endsAt: number,
+	hunter: Hunter.Hunter,
+}
 
 export type Handlers = {
-	opened: (section: number) -> (),
+	opened: () -> (),
 	-- Returns how many they can carry home, or nil for someone who may not go in now.
-	entered: (Player, section: number) -> number?,
+	entered: (Player) -> number?,
 	-- The hunt is over. The player is still in the world, and what they found is in the list.
 	ended: (Player, Hunt.Status, { Mushroom.Mushroom }, most: number) -> (),
+	-- The boss got them. What they found so far is gone, and they can go on.
+	caught: (Player, from: Vector3, count: number) -> (),
+	-- How fast they are on foot.
+	speed: (Player) -> number,
 	bringHome: (Player) -> (),
 }
 
@@ -91,6 +101,7 @@ local function finish(entry: Entry, event: Hunt.Event)
 		return
 	end
 	trip.status = status
+	Hunter.stop(trip.hunter, trip.player)
 	handlers.ended(trip.player, status, trip.found, trip.most)
 	if status == "complete" then
 		task.delay(CHEER_SECONDS, close, entry)
@@ -108,18 +119,26 @@ local function enter(player: Player, entry: Entry)
 		return
 	end
 	local status = Portal.next(entry.status, "entered")
-	local most = if status then handlers.entered(player, entry.section) else nil
+	local most = if status then handlers.entered(player) else nil
 	if not status or not most then
 		return
 	end
 	entry.status = status
 	entry.model:Destroy()
-	entry.trip = { player = player, status = "searching", found = {}, most = most, endsAt = os.clock() + entry.seconds }
+	entry.trip = {
+		player = player,
+		status = "searching",
+		found = {},
+		most = most,
+		endsAt = os.clock() + entry.seconds,
+		hunter = Hunter.new(entry.world.id, entry.world.start.Position),
+	}
 	count()
 	Portals.place(player)
 	-- The clock starts when they can see something.
 	local trip = entry.trip :: Trip
 	trip.endsAt = os.clock() + entry.seconds
+	trip.hunter.wakesAt = os.clock() + Hunt.WAKE_SECONDS
 end
 
 -- What a screen shows about the hunt, or nil at home.
@@ -136,6 +155,7 @@ function Portals.view(player: Player): any
 		most = trip.most,
 		seconds = math.max(0, math.ceil(trip.endsAt - os.clock())),
 		isOver = trip.status ~= "searching",
+		boss = { speed = math.round(trip.hunter.speed), sleeps = Hunter.sleepsFor(trip.hunter) },
 	}
 end
 
@@ -219,7 +239,6 @@ function Portals.open(wanted: PortalModel.Disguise?, seconds: number?)
 	local entry: Entry = {
 		status = "hidden",
 		spot = spot,
-		section = Path.sectionAt(spot.Position.X, spot.Position.Z) or 1,
 		model = model,
 		world = world,
 		seconds = seconds or Hunt.SECONDS,
@@ -231,13 +250,14 @@ function Portals.open(wanted: PortalModel.Disguise?, seconds: number?)
 	end)
 	model.Parent = Workspace
 	count()
-	handlers.opened(entry.section)
+	handlers.opened()
 end
 
 -- For someone who left the game. What they found stays behind.
 function Portals.leave(player: Player)
 	local entry = entryOf(player)
 	if entry then
+		Hunter.stop((entry.trip :: Trip).hunter, player)
 		close(entry)
 	end
 end
@@ -247,6 +267,23 @@ function Portals.setUp(newHandlers: Handlers)
 	spots = Workspace:WaitForChild("Map"):WaitForChild("PortalSpots"):GetChildren() :: any
 	lastHour = Portal.at(os.time())
 	count()
+end
+
+-- Moves the boss of every world that someone is in.
+function Portals.step(delta: number)
+	for _, entry in table.clone(open) do
+		local trip = entry.trip
+		if not trip or trip.status ~= "searching" then
+			continue
+		end
+		local player = trip.player
+		local speed = Hunt.bossSpeed(trip.endsAt - os.clock(), entry.seconds, handlers.speed(player))
+		if Hunter.step(trip.hunter, player, speed, delta) then
+			local lost = #trip.found
+			trip.found = {}
+			handlers.caught(player, Vector3.new(trip.hunter.x, 0, trip.hunter.z), lost)
+		end
+	end
 end
 
 function Portals.tick()

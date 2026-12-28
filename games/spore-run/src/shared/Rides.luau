@@ -30,20 +30,24 @@ Rides.OPEN_SECONDS = 4.4
 Rides.BUNDLES = { 1, 5, 10 }
 -- How much faster everything goes at double speed.
 Rides.FAST = 2
--- How high a broom flies, in studs. Low enough for a keeper to reach.
+-- How high a broom flies over the ground, in studs. Low enough for a keeper to reach.
 Rides.HEIGHT = 8
+
+-- Percent added by a Common ride from Wooden and a Mythic one from Mythic.
+local SLOWEST, FASTEST = 6, 25
+-- What the rarest ride of the rarest chest gets: two for each chest above the first, one for each rarity.
+local BEST_POWER = (#Chests - 1) * 2 + 5
 
 local all: { [string]: Ride } = {}
 for index, chest in Chests do
-	for place, look in chest.rides do
-		-- From 0 for the first wooden ride to nearly 1 for the last mythic one.
-		local power = (index - 1 + (place - 1) / #chest.rides) / #Chests
-		local isBroom = look.kind == "broom"
+	for _, look in chest.rides do
+		-- One chest is worth two rarities: a Mythic ride from Silver is as fast as an Uncommon one from Crystal.
+		local power = (index - 1) * 2 + look.rarity - 1
 		all[look.name] = {
 			name = look.name,
 			kind = look.kind,
 			chest = index,
-			boost = math.round((if isBroom then 6 else 8) + power * 17),
+			boost = math.round(SLOWEST + (FASTEST - SLOWEST) * power / BEST_POWER),
 			slots = math.max(0, index - 2),
 			sale = math.max(0, index - 3) * 10,
 			guard = math.max(0, index - 4) * 5,

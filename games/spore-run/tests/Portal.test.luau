@@ -20,3 +20,14 @@ assert(Hunt.next("searching", "timeUp") == "late", "and the clock")
 assert(Hunt.next("complete", "timeUp") == nil, "the clock can't take back a win")
 assert(Hunt.next("late", "left") == nil and Hunt.next("home", "timeUp") == nil, "an end is final")
 assert(Hunt.keeps("complete") and Hunt.keeps("home") and not Hunt.keeps("late"), "too late means empty hands")
+
+assert(
+	Hunt.bossSpeed(300, 300, 60) == 30 and Hunt.bossSpeed(0, 300, 60) == 72,
+	"from half the speed to more than all of it"
+)
+local slower = 0
+for rest = 300, 0, -20 do
+	local speed = Hunt.bossSpeed(rest, 300, 18)
+	assert(speed > slower, "faster and faster")
+	slower = speed
+end

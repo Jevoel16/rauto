@@ -14,18 +14,23 @@ for index, section in Path.SECTIONS do
 	last = { speed = section.speed, best = better }
 
 	local walk = section.speed * Path.pace(index, Path.CHILL_SECONDS, 1)
-	assert(Path.keeperSpeed(index, index) < walk, `the advised speed is enough in {section.name}`)
+	assert(Path.keeperSpeed(index, index, 1) < walk, `the advised speed is enough in {section.name}`)
 	local before = Path.SECTIONS[index - 1]
 	if before then
 		local slower = before.speed * Path.pace(index, Path.CHILL_SECONDS, 1)
-		assert(Path.keeperSpeed(index, index) > slower, `the speed for {before.name} is not`)
+		assert(Path.keeperSpeed(index, index, 1) > slower, `the speed for {before.name} is not`)
 	end
 	for here = 1, index do
-		local wind = if Path.SECTIONS[here].effect == "windy"
-			then Path.WIND * Path.GUST.seconds / Path.GUST.every
-			else 0
-		local run = section.speed * Path.pace(here, Path.CHILL_SECONDS, 1) - wind
-		assert(Path.keeperSpeed(index, here) < run, `the speed for {section.name} is enough all the way home`)
+		for _, strength in { 1, 0.6, 0.25 } do
+			local wind = if Path.SECTIONS[here].effect == "windy"
+				then Path.WIND * strength * Path.GUST.seconds / Path.GUST.every
+				else 0
+			local run = section.speed * Path.pace(here, Path.CHILL_SECONDS, strength) - wind
+			assert(
+				Path.keeperSpeed(index, here, strength) < run,
+				`the speed for {section.name} is enough all the way home`
+			)
+		end
 	end
 	assert(Path.sectionAt(0, Path.startOf(index) - 1) == index, "a section starts at its line")
 	assert(Path.sectionAt(0, Path.startOf(index) - Path.LENGTH + 1) == index, "and ends at the next")

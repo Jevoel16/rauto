@@ -79,6 +79,9 @@ Lessons from building:
 - `screen_capture` with a camera position leaves the playtest's camera fixed there. Set `CameraType` back to `Custom` before testing prompts.
 - A capture right after a camera jump can show half a cave dark. The light is still catching up: wait 8 seconds and capture again before calling it a bug.
 - To press a prompt from a script, `InputHoldBegin` only works on the one that is showing, which is the nearest one. Read its `ActionText` first.
+- Setting a character's `CFrame` every frame stops its walking. To push a player who runs, give the floor an `AssemblyLinearVelocity`.
+- With streaming on, parts of the map arrive on a player's device after its scripts start. Listen to `ChildAdded` as well as looping over `GetChildren`.
+- To test a chase, make the character really run with `Humanoid:MoveTo`, in steps shorter than 8 seconds. `Player:Move` is undone by the control script.
 - Taking a photo material off a mesh makes it much brighter. Darken its colour in the same change.
 
 A free model from the Creator Store can carry hidden scripts. Read every script in it before keeping it, and delete any that you don't need.

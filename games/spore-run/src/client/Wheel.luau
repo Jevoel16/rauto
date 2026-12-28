@@ -7,7 +7,6 @@ local RideParts = require(ReplicatedStorage.Shared.RideParts)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 
 local Chest = require(script.Parent.Chest)
-local Pictures = require(script.Parent.Pictures)
 
 local TURNS = 6
 local PEGS = 20
@@ -88,7 +87,7 @@ local function addPillar(ground: CFrame, color: Color3, parent: Instance): Beam
 end
 
 -- A chest drops in front of the wheel, rattles until the case is settled, then opens.
-local function openChest(hub: CFrame, ride: Rides.Ride, isKnown: boolean)
+local function openChest(hub: CFrame, ride: Rides.Ride)
 	local color = Chest.color(ride.chest)
 	local chest = Chest.build(ride.chest)
 	local ground = hub * CFrame.new(0, -hub.Position.Y, 4.2)
@@ -113,9 +112,6 @@ local function openChest(hub: CFrame, ride: Rides.Ride, isKnown: boolean)
 	local pillar = addPillar(ground, color, chest.model)
 	burst(chest.pieces[1].part, color, 14 + ride.chest * 10)
 	local prize = RideParts.build(ride)
-	if not isKnown then
-		Pictures.hide(prize)
-	end
 	prize.WorldPivot = CFrame.new(0, -1.5, 0)
 	prize.Parent = Workspace
 	animate(SHOW_SECONDS, function(time)
@@ -185,9 +181,8 @@ local function turnTo(stand: Instance, face: BasePart, landing: number)
 end
 
 -- Turns the wheel until the winning slice is under the pointer, then opens its chest.
--- "landing" goes from 0 to 1 around the wheel. A ride this player hasn't won stays a silhouette.
--- When several players spin at once, the wheel shows the first one.
-function Wheel.spin(landing: number, ride: Rides.Ride, isKnown: boolean, isFast: boolean)
+-- "landing" goes from 0 to 1 around the wheel. Everyone only sees their own spins.
+function Wheel.spin(landing: number, ride: Rides.Ride, isFast: boolean)
 	local camp = Workspace.Map:FindFirstChild("Camp")
 	local stand = camp and camp:FindFirstChild("Wheel")
 	local face = stand and stand:FindFirstChild("Face") :: BasePart?
@@ -197,7 +192,7 @@ function Wheel.spin(landing: number, ride: Rides.Ride, isKnown: boolean, isFast:
 	isBusy = true
 	pace = if isFast then Rides.FAST else 1
 	turnTo(stand, face, landing)
-	openChest(face:GetAttribute("Hub") :: CFrame, ride, isKnown)
+	openChest(face:GetAttribute("Hub") :: CFrame, ride)
 	isBusy = false
 end
 
