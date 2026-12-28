@@ -62,6 +62,8 @@ lune run build template
 
 In Claude, describe the game: "make a game where players run a floating noodle stall and upgrade it". Claude writes the brief, builds the game in `games/<name>/`, plays it and says what it couldn't test. To publish it, follow [docs/publishing.md](docs/publishing.md).
 
+For an example, see [Spore Run](games/spore-run/brief.md): run down one long path, take a mushroom from its keeper and carry it home. It grows in a pot, then walks out and earns coins. To play it, run `lune run build spore-run` and open `build/spore-run.rbxl` in Studio.
+
 <details>
 <summary>Scripts</summary>
 
