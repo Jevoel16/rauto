@@ -9,11 +9,11 @@ One for each of the 39 achievements. Roblox gives 5 free badges in 24 hours (GMT
 
 | Day | Achievement | Name | Description | Badge ID |
 | --- | ----------- | ---- | ----------- | -------- |
-| 1 | `pick1` | First Find | Pick a mushroom. | |
-| 1 | `bring10` | Home Run | Bring home 10 mushrooms. | |
-| 1 | `caught1` | Rude Awakening | Get caught by a keeper. | |
-| 1 | `brew1` | First Batch | Brew a potion. | |
-| 1 | `legendary1` | Living Legend | Find a Legendary kind or better. | |
+| 1 | `pick1` | First Find | Pick a mushroom. | 4312056524448720 |
+| 1 | `bring10` | Home Run | Bring home 10 mushrooms. | 297263544903568 |
+| 1 | `caught1` | Rude Awakening | Get caught by a keeper. | 353847160660148 |
+| 1 | `brew1` | First Batch | Brew a potion. | 2542784611599537 |
+| 1 | `legendary1` | Living Legend | Find a Legendary kind or better. | 3762666150977535 |
 | 2 | `ride1` | Off Your Feet | Win a ride. | |
 | 2 | `portal1` | Wrong Door | Step through a secret portal. | |
 | 2 | `quizWin1` | Top of the Class | Win the daily quiz. | |

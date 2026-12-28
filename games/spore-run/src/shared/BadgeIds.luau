@@ -1,11 +1,11 @@
 -- The Roblox badge of each achievement, by its id in Awards. 0 means the badge doesn't exist yet.
 -- In the order they are made, five a day: see store/badges.md.
 local BadgeIds: { [string]: number } = {
-	pick1 = 0,
-	bring10 = 0,
-	caught1 = 0,
-	brew1 = 0,
-	legendary1 = 0,
+	pick1 = 4312056524448720,
+	bring10 = 297263544903568,
+	caught1 = 353847160660148,
+	brew1 = 2542784611599537,
+	legendary1 = 3762666150977535,
 	ride1 = 0,
 	portal1 = 0,
 	quizWin1 = 0,
