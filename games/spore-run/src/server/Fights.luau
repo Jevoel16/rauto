@@ -47,7 +47,9 @@ end
 
 local function finish(player: Player, entry: Entry)
 	entries[player] = nil
-	entry.model:Destroy()
+	-- The fight is over. The model only stays for its last move.
+	entry.model:SetAttribute("Ending", if entry.fight.status == "won" then "beaten" else "proud")
+	task.delay(Fight.END_SECONDS, entry.model.Destroy, entry.model)
 	player:SetAttribute("FightHealth", nil)
 	player:SetAttribute("FightMost", nil)
 	entry.onEnd(entry.fight.status == "won")
@@ -63,6 +65,8 @@ function Fights.start(
 	local mood: Capling.Mood = if mushroom.poisonous then "grumpy" else "angry"
 	local model = Capling.build(mushroom.kind, mushroom.looks, mood, CFrame.new(home))
 	model.Name = "Foe"
+	-- Screens bend every part of it, so it has to arrive in one piece.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:ScaleTo(model:GetScale() * 1.3)
 	local fight = Fight.new(mushroom.rarity, stats)
 	local now = os.clock()

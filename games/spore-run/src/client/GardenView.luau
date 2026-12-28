@@ -17,11 +17,24 @@ local Ui = require(script.Parent.Ui)
 local MOVE_DISTANCE = 70
 local MOST_MOVING = 24
 local HEAR_DISTANCE = 60
+-- The others stay this far from a fight.
+local WATCH_FROM = 9
 local LEAF = Color3.fromRGB(116, 168, 86)
 local DROPS = Color3.fromRGB(120, 200, 255)
 local DRY = Color3.fromRGB(158, 130, 98)
 
-type Creature = { model: Model, id: number, base: CFrame, at: Vector3, born: number, yaw: number, plot: BasePart }
+type Creature = {
+	model: Model,
+	id: number,
+	base: CFrame,
+	at: Vector3,
+	born: number,
+	yaw: number,
+	plot: BasePart,
+	-- How far it stepped away from a fight.
+	aside: Vector3,
+	names: BillboardGui?,
+}
 
 local GardenView = {}
 
@@ -138,6 +151,7 @@ local function addCreature(model: Model)
 		yaw = 0,
 		plot = plot,
 	}
+		aside = Vector3.zero,
 	if isNew then
 		Motion.puff(place + Vector3.new(0, 1.5, 0), Ui.AMBER, 22)
 	end
@@ -162,6 +176,18 @@ local function chooseMoving()
 end
 
 -- Walks around the yard, and jumps for joy when it has just left its pot.
+-- Where the fight in a garden is, if there is one.
+local function fightIn(plot: BasePart): Vector3?
+	local foes = Workspace:FindFirstChild("Foes")
+	for _, foe in if foes then foes:GetChildren() else {} do
+		local at = foe:GetAttribute("At") :: Vector3?
+		if at and (at - plot.Position).Magnitude < Plot.HALF * 1.6 then
+			return at
+		end
+	end
+	return nil
+end
+
 local function moveCreatures(time: number, delta: number)
 	local serverTime = Workspace:GetServerTimeNow()
 	for _, creature in moving do
@@ -185,9 +211,32 @@ local function moveCreatures(time: number, delta: number)
 			turn = serverTime * 3
 		end
 		-- The short way around.
+		local place = creature.base * CFrame.new(x, 0.1, z)
+		local fight = fightIn(creature.plot)
+		if fight then
+			-- Everyone else steps back, looks on and cheers.
+			local way = (place.Position - fight) * Vector3.new(1, 0, 1)
+			local away = if way.Magnitude > 0.1 then way.Unit else Vector3.xAxis
+			local spot = fight + away * math.max(way.Magnitude, WATCH_FROM)
+			place = CFrame.new(spot.X, place.Y, spot.Z) * creature.base.Rotation
+			local look = creature.base:VectorToObjectSpace(-away)
+			turn = math.atan2(-look.X, -look.Z)
+			hop = math.abs(math.sin(time * 8 + creature.id)) * 0.9
+		end
+		-- Steps aside instead of jumping there.
+		creature.aside = creature.aside:Lerp(
+			if fight then place.Position - (creature.base * CFrame.new(x, 0.1, z)).Position else Vector3.zero,
+			math.min(1, delta * 5)
+		)
+		-- It can arrive later than the mushroom itself.
+		local names = creature.names or creature.model:FindFirstChildWhichIsA("BillboardGui", true)
+		creature.names = names
+		if names then
+			names.Enabled = fight == nil
+		end
 		local left = (turn - creature.yaw + math.pi) % (math.pi * 2) - math.pi
 		creature.yaw += left * math.min(1, delta * 5)
-		local place = creature.base * CFrame.new(x, 0.1 + hop, z)
+		place = creature.base * CFrame.new(x, 0.1 + hop, z) + creature.aside
 		creature.at = place.Position
 		creature.model:PivotTo(place * CFrame.Angles(0, creature.yaw, lean))
 	end

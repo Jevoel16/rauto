@@ -9,6 +9,7 @@ local Awards = require(ReplicatedStorage.Shared.Awards)
 local Brew = require(ReplicatedStorage.Shared.Brew)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Extras = require(ReplicatedStorage.Shared.Extras)
+local Fight = require(ReplicatedStorage.Shared.Fight)
 local Garden = require(ReplicatedStorage.Shared.Garden)
 local Chests = require(ReplicatedStorage.Shared.Chests)
 local Keeper = require(ReplicatedStorage.Shared.Keeper)
@@ -640,6 +641,32 @@ function actions.testFight(_, session)
 end
 
 -- Lets me try the secret mushroom in Studio without waiting for it.
+-- Plants one of every rarity in Studio, awake after a second.
+function actions.testYard(_, session)
+	if not RunService:IsStudio() then
+		return
+	end
+	for rarity = 1, #Rarities do
+		local pot = Garden.freePot(session.profile.garden)
+		local garden = pot
+			and Garden.plant(session.profile.garden, pot, {
+				status = "held",
+				kind = Mushroom.pickKind(rarity, function(most)
+					return math.random(most)
+				end),
+				rarity = rarity,
+				looks = { cap = "round", spots = "none", gills = "pale", smell = "sweet" },
+				warnings = {},
+				poisonous = false,
+				day = Field.today(),
+			}, os.time(), 1)
+		if garden then
+			session.profile = table.clone(session.profile)
+			session.profile.garden = garden
+		end
+	end
+end
+
 function actions.testSecret()
 	if RunService:IsStudio() then
 		Field.growSecret()
@@ -853,6 +880,12 @@ local function takeOut(player: Player, session: PlayerSession, id: number)
 		end
 		Gardens.hide(player, id, false)
 		local profile = if isWon then Profile.take(session.profile, id) else nil
+		if profile then
+			Gardens.hide(player, id, false)
+		else
+			-- Back in the yard once it is done jumping for joy.
+			task.delay(if Extras.fights then Fight.END_SECONDS else 0, Gardens.hide, player, id, false)
+		end
 		if profile then
 			session.profile = profile
 			nextMushroomId += 1

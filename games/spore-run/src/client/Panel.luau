@@ -9,6 +9,7 @@ local Chests = require(ReplicatedStorage.Shared.Chests)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
 local Extras = require(ReplicatedStorage.Shared.Extras)
+local Fight = require(ReplicatedStorage.Shared.Fight)
 local Finder = require(ReplicatedStorage.Shared.Finder)
 local Kinds = require(ReplicatedStorage.Shared.Kinds)
 local MushroomModel = require(ReplicatedStorage.Shared.MushroomModel)
@@ -380,7 +381,46 @@ local function addPricing(card: Frame, potion: any)
 	sell.LayoutOrder = 2
 end
 
+-- What the potions so far have added, and how far it goes.
+local function addFightStats(stats: Fight.Stats)
+	local card = row(0)
+	Ui.text(card, "Your strength in garden fights", { LayoutOrder = 1, TextSize = 18 })
+	local line = Ui.make("Frame", card, {
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundTransparency = 1,
+	})
+	for index, stat in Fight.STATS do
+		local back = Ui.make("Frame", line, {
+			Position = UDim2.new((index - 1) / 3, if index == 1 then 0 else 4, 0, 0),
+			Size = UDim2.new(1 / 3, -4, 1, 0),
+			BackgroundColor3 = Ui.INK,
+		})
+		Ui.corner(back, 6)
+		local fill = Ui.make("Frame", back, {
+			Size = UDim2.fromScale(stats[stat] / Fight.MOST_POINTS, 1),
+			BackgroundColor3 = Ui.ORANGE,
+		})
+		Ui.corner(fill, 6)
+		local words = Ui.text(back, `{Ui.capital(stat)} {stats[stat]}/{Fight.MOST_POINTS}`, {
+			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.fromScale(1, 1),
+			TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 2,
+		})
+		Ui.outline(words, 1.5)
+	end
+	Ui.text(card, "Drink brewed potions to raise it for good. Legendary, Mythic and Secret mushrooms fight hard.", {
+		LayoutOrder = 3,
+		TextColor3 = Ui.MUTED,
+	})
+end
+
 local function drawPotions(state: any, friend: Player?)
+	if Extras.fights then
+		addFightStats(state.fight)
+	end
 	Ui.text(
 		content,
 		if #state.potions == 0
@@ -900,6 +940,7 @@ local function contents(state: any, friend: Player?): any
 	elseif page == "potions" then
 		return {
 			state.potions,
+			state.fight,
 			if friend then friend.UserId else 0,
 			state.boosts.ward ~= nil,
 			state.boosts.speed ~= nil,

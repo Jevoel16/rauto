@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Fighter = require(script.Parent.Fighter)
 local Riders = require(script.Parent.Riders)
 local WaterCan = require(script.Parent.WaterCan)
 
@@ -41,13 +42,6 @@ local POSES: { [string]: Pose } = {
 		turn = function(time)
 			local tilt = math.min(1, time * 2) * 26
 			return { RightShoulder = bend(82 + tilt, 34), RightElbow = bend(92), Neck = bend(tilt) }
-		end,
-	},
-	bonk = {
-		seconds = 0.35,
-		turn = function(time)
-			local swing = math.clamp(time / 0.16, 0, 1)
-			return { RightShoulder = bend(170 - swing * 120, 0, 8), RightElbow = bend(20), Waist = bend(8 - swing * 26) }
 		end,
 	},
 	water = {
@@ -116,6 +110,13 @@ local function follow(character: Model)
 	character:GetAttributeChangedSignal("Pose"):Connect(function()
 		-- "pull 3": the number makes the same pose twice in a row a new value.
 		local name = string.match(character:GetAttribute("Pose") or "", "^%a+")
+		if name == "bonk" then
+			-- The player's own swing started when they pressed, without waiting for the server.
+			if character ~= Players.LocalPlayer.Character then
+				Fighter.swing(character)
+			end
+			return
+		end
 		local pose = name and POSES[name]
 		local now = os.clock()
 		if pose then
@@ -137,6 +138,7 @@ end
 local function step(delta: number)
 	-- Riding comes first, so cheering still shows on top of it.
 	Riders.step(delta)
+	Fighter.step()
 	local now = os.clock()
 	for character, state in playing do
 		if now >= state.stopAt or not character.Parent then

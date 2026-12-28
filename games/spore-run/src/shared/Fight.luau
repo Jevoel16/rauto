@@ -29,6 +29,8 @@ Fight.BONK_GAP = 0.4
 -- Farther from the bed than this counts as running away.
 Fight.FLEE = 40
 Fight.LIMIT = 90
+-- How long the mushroom stays to fall over, or to jump for joy.
+Fight.END_SECONDS = 1.1
 
 -- In the same order as Rarities. rest: seconds between two stomps.
 Fight.FOES = {

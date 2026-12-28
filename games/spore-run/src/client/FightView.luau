@@ -8,7 +8,10 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Fight = require(ReplicatedStorage.Shared.Fight)
+local FoeMoves = require(ReplicatedStorage.Shared.FoeMoves)
 
+local Fighter = require(script.Parent.Fighter)
+local FoeRig = require(script.Parent.FoeRig)
 local Motion = require(script.Parent.Motion)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
@@ -17,7 +20,26 @@ local Act = ReplicatedStorage.Remotes.Act
 -- A little longer than the server allows, so no press is wasted.
 local PRESS_GAP = Fight.BONK_GAP + 0.03
 
-type Foe = { model: Model, at: Vector3, yaw: number, ring: BasePart, health: number, hitAt: number, fill: Frame }
+-- Farther ones stand still, which keeps phones fast.
+local MOVE_DISTANCE = 140
+
+type Foe = {
+	model: Model,
+	rig: FoeRig.Rig,
+	at: Vector3,
+	yaw: number,
+	-- Where it is about to hit, and how soon.
+	ring: BasePart,
+	timer: BasePart,
+	health: number,
+	hitAt: number,
+	-- The last hit of its own that already shook the ground.
+	landedAt: number,
+	rivalHealth: number,
+	endedAt: number?,
+	board: BillboardGui,
+	fill: Frame,
+}
 
 -- Every screen draws every fight. Only the player in it gets the bars and the button.
 local FightView = {}
@@ -52,21 +74,80 @@ local function addBar(parent: Instance, order: number, color: Color3): { fill: F
 	return { fill = fill, words = words }
 end
 
+local function rivalOf(foe: Foe): Player?
+	return Players:GetPlayerByUserId(foe.model:GetAttribute("Rival") or 0)
+end
+
 local function myFoe(): Foe?
 	for _, foe in foes do
-		if foe.model:GetAttribute("Rival") == player.UserId then
+		if foe.model:GetAttribute("Rival") == player.UserId and not foe.model:GetAttribute("Ending") then
 			return foe
 		end
 	end
 	return nil
 end
 
+-- Turns toward the mushroom, so a swing never goes past it.
+local function face(character: Model, foe: Foe)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local goal = Vector3.new(foe.at.X, root.Position.Y, foe.at.Z)
+	local distance = (goal - root.Position).Magnitude
+	if distance > 1 and distance < Fight.REACH + 4 then
+		root.CFrame = CFrame.lookAt(root.Position, goal)
+	end
+end
+
 local function bonk()
 	local now = os.clock()
-	if now - bonkedAt >= PRESS_GAP and myFoe() then
+	local foe = myFoe()
+	if now - bonkedAt >= PRESS_GAP and foe then
 		bonkedAt = now
+		local character = player.Character
+		if character then
+			face(character, foe)
+			Fighter.swing(character)
+		end
 		Ui.pop(button, 0.85)
 		Act:FireServer("bonk")
+	end
+end
+
+local function addRing(name: string, color: Color3): BasePart
+	return Ui.make("Part", Workspace, {
+		Name = name,
+		Shape = Enum.PartType.Cylinder,
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+		Color = color,
+		Material = Enum.Material.SmoothPlastic,
+		Size = Vector3.new(0.15, Fight.RING * 2, Fight.RING * 2),
+		Transparency = 1,
+	})
+end
+
+local FLAT = CFrame.Angles(0, 0, math.pi / 2)
+
+-- A wave that runs over the ground where it hit.
+local function shakeGround(at: Vector3)
+	local wave = addRing("Wave", Ui.CREAM)
+	wave.Size = Vector3.new(0.12, 3, 3)
+	wave.CFrame = CFrame.new(at + Vector3.new(0, 0.3, 0)) * FLAT
+	wave.Transparency = 0.6
+	local wide = Fight.RING * 2.3
+	TweenService:Create(wave, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.12, wide, wide),
+		Transparency = 1,
+	}):Play()
+	task.delay(0.4, wave.Destroy, wave)
+	for step = 1, 6 do
+		local turn = CFrame.Angles(0, step * math.pi / 3, 0) * Vector3.new(3, 0.4, 0)
+		Motion.puff(at + turn, Ui.CREAM, 5)
 	end
 end
 
@@ -122,19 +203,7 @@ function FightView.setUp(gui: ScreenGui)
 	action.Pressed:Connect(bonk)
 
 	local function add(model: Model)
-		local ring = Ui.make("Part", Workspace, {
-			Name = "StompRing",
-			Shape = Enum.PartType.Cylinder,
-			Anchored = true,
-			CanCollide = false,
-			CanQuery = false,
-			CanTouch = false,
-			CastShadow = false,
-			Color = Ui.RED,
-			Material = Enum.Material.Neon,
-			Size = Vector3.new(0.15, Fight.RING * 2, Fight.RING * 2),
-			Transparency = 1,
-		})
+		local ring, timer = addRing("StompRing", Ui.RED), addRing("StompTimer", Ui.ORANGE)
 		local stem = (model.PrimaryPart or model:WaitForChild("Stem")) :: BasePart
 		-- The stem lies on its side, and so would the offset.
 		local holder = Ui.make("Attachment", stem, { CFrame = stem.CFrame.Rotation:Inverse() })
@@ -149,11 +218,17 @@ function FightView.setUp(gui: ScreenGui)
 		local at = model:GetPivot().Position
 		foes[model] = {
 			model = model,
+			rig = FoeRig.new(model),
 			at = at,
 			yaw = 0,
 			ring = ring,
+			timer = timer,
 			health = model:GetAttribute("Health") or 0,
 			hitAt = 0,
+			landedAt = 0,
+			rivalHealth = 0,
+			endedAt = nil,
+			board = board,
 			fill = fill,
 		}
 		Motion.puff(at + Vector3.new(0, 2, 0), Ui.AMBER, 24)
@@ -167,6 +242,11 @@ function FightView.setUp(gui: ScreenGui)
 		if foe then
 			foes[model :: any] = nil
 			foe.ring:Destroy()
+			foe.timer:Destroy()
+			local rival = rivalOf(foe)
+			if rival and rival.Character then
+				Fighter.stop(rival.Character)
+			end
 			Motion.puff(foe.at + Vector3.new(0, 2, 0), Ui.CREAM, 30)
 		end
 	end)
@@ -203,48 +283,100 @@ local function sayDamage(foe: Foe, damage: number)
 	task.delay(0.7, holder.Destroy, holder)
 end
 
+-- Shows what a bonk did. The last one of a combo looks stronger, but does the same.
+local function onBonked(foe: Foe, damage: number, rival: Player?)
+	local character = rival and rival.Character
+	local isLast = character ~= nil and Fighter.isLastHit(character)
+	sayDamage(foe, damage)
+	Motion.puff(foe.at + Vector3.new(0, 3, 0), Ui.AMBER, if isLast then 26 else 12)
+	if isLast then
+		shakeGround(foe.at)
+	end
+	if rival == player then
+		Sounds.play("pull")
+	end
+end
+
+-- The rival holds the mallet for as long as the fight goes on.
+local function showRival(foe: Foe, rival: Player?)
+	local character = rival and rival.Character
+	if not rival or not character then
+		return
+	end
+	if foe.endedAt then
+		Fighter.stop(character)
+		return
+	end
+	Fighter.start(character)
+	local health = rival:GetAttribute("FightHealth") or 0
+	if health < foe.rivalHealth then
+		Fighter.hurt(character)
+	end
+	foe.rivalHealth = health
+end
+
+-- The red ring is where it will hit. The amber one fills it up, and then it does.
+local function showRing(foe: Foe, wait: number)
+	local isComing = wait > 0 and not foe.endedAt
+	foe.ring.Transparency = if isComing then 0.72 else 1
+	foe.timer.Transparency = if isComing then 0.55 else 1
+	if not isComing then
+		return
+	end
+	local width = math.max(0.5, (1 - math.clamp(wait / Fight.WIND_UP, 0, 1)) * Fight.RING * 2)
+	foe.ring.CFrame = CFrame.new(foe.at + Vector3.new(0, 0.12, 0)) * FLAT
+	foe.timer.Size = Vector3.new(0.15, width, width)
+	foe.timer.CFrame = CFrame.new(foe.at + Vector3.new(0, 0.17, 0)) * FLAT
+end
+
 function FightView.move(foe: Foe, time: number, serverTime: number, delta: number)
 	local model = foe.model
 	local goal = model:GetAttribute("At") or foe.at
+	local before = foe.at
 	foe.at = foe.at:Lerp(goal, math.min(1, delta * 10))
+	local rival = rivalOf(foe)
 	local health = model:GetAttribute("Health") or 0
 	if health < foe.health then
 		foe.hitAt = time
-		sayDamage(foe, foe.health - health)
-		Motion.puff(foe.at + Vector3.new(0, 2.5, 0), Ui.CREAM, 8)
-		if model:GetAttribute("Rival") == player.UserId then
-			Sounds.play("pull")
-		end
+		onBonked(foe, foe.health - health, rival)
 	end
 	foe.health = health
 	foe.fill.Size = UDim2.fromScale(math.clamp(health / (model:GetAttribute("Most") or 1), 0, 1), 1)
+	local ending = model:GetAttribute("Ending")
+	if ending and not foe.endedAt then
+		foe.endedAt = time
+		foe.board.Enabled = false
+	end
+	showRival(foe, rival)
 
-	local rival = Players:GetPlayerByUserId(model:GetAttribute("Rival") or 0)
+	local hitsAt = model:GetAttribute("StompsAt") or 0
+	local wait = hitsAt - serverTime
+	showRing(foe, wait)
+	local here = (Workspace.CurrentCamera :: Camera).CFrame.Position
+	if (foe.at - here).Magnitude > MOVE_DISTANCE then
+		return
+	end
+	if wait <= 0 and wait > -0.3 and foe.landedAt ~= hitsAt and not ending then
+		foe.landedAt = hitsAt
+		shakeGround(foe.at)
+	end
 	local character = rival and rival.Character
-	if character then
+	if character and not ending then
 		local way = character:GetPivot().Position - foe.at
 		local left = (math.atan2(-way.X, -way.Z) - foe.yaw + math.pi) % (math.pi * 2) - math.pi
 		foe.yaw += left * math.min(1, delta * 8)
 	end
-	local hop = math.abs(math.sin(time * 9)) * 0.5
-	-- Leans back and rises before a stomp, and shakes when it was hit.
-	local wait = (model:GetAttribute("StompsAt") or 0) - serverTime
-	local lean = 0
-	if wait > 0 then
-		local share = 1 - math.clamp(wait / Fight.WIND_UP, 0, 1)
-		hop, lean = share * 3, share * 0.5
-		foe.ring.Transparency = 0.75 - share * 0.35
-		foe.ring.CFrame = CFrame.new(foe.at + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	else
-		foe.ring.Transparency = 1
-		if wait > -0.15 then
-			Motion.puff(foe.at, Ui.CREAM, 4)
-		end
-	end
-	local shake = if time - foe.hitAt < 0.18 then math.sin(time * 90) * 0.25 else 0
-	model:PivotTo(
-		CFrame.new(foe.at + Vector3.new(0, hop, 0)) * CFrame.Angles(0, foe.yaw, 0) * CFrame.Angles(lean, 0, shake)
-	)
+	local motion = FoeMoves.at({
+		time = time,
+		wait = wait,
+		windUp = Fight.WIND_UP,
+		attack = FoeMoves.attackOf(hitsAt),
+		sinceHurt = time - foe.hitAt,
+		walking = math.clamp((foe.at - before).Magnitude / math.max(delta, 1e-3) / 6, 0, 1),
+		ending = ending,
+		sinceEnd = time - (foe.endedAt or time),
+	})
+	FoeRig.show(foe.rig, CFrame.new(foe.at) * CFrame.Angles(0, foe.yaw, 0), motion)
 end
 
 function FightView.isOn(): boolean
