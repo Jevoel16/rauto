@@ -14,7 +14,7 @@ local Worlds = require(script.Parent.Worlds)
 local ENTER_DISTANCE = 14
 -- Beside the start.
 local WAY_BACK = CFrame.new(-9, 0, -3)
--- Someone who found all of them has a moment to enjoy it.
+-- Someone with a full basket has a moment to enjoy it.
 local CHEER_SECONDS = 4
 
 type Entry = {
@@ -26,14 +26,14 @@ type Entry = {
 	seconds: number,
 	trip: Trip?,
 }
-type Trip = { player: Player, status: Hunt.Status, found: { Mushroom.Mushroom }, endsAt: number }
+type Trip = { player: Player, status: Hunt.Status, found: { Mushroom.Mushroom }, most: number, endsAt: number }
 
 export type Handlers = {
 	opened: (section: number) -> (),
-	-- Returns false for someone who may not go in now.
-	entered: (Player, section: number) -> boolean,
+	-- Returns how many they can carry home, or nil for someone who may not go in now.
+	entered: (Player, section: number) -> number?,
 	-- The hunt is over. The player is still in the world, and what they found is in the list.
-	ended: (Player, Hunt.Status, { Mushroom.Mushroom }) -> (),
+	ended: (Player, Hunt.Status, { Mushroom.Mushroom }, most: number) -> (),
 	bringHome: (Player) -> (),
 }
 
@@ -91,7 +91,7 @@ local function finish(entry: Entry, event: Hunt.Event)
 		return
 	end
 	trip.status = status
-	handlers.ended(trip.player, status, trip.found)
+	handlers.ended(trip.player, status, trip.found, trip.most)
 	if status == "complete" then
 		task.delay(CHEER_SECONDS, close, entry)
 	else
@@ -108,12 +108,13 @@ local function enter(player: Player, entry: Entry)
 		return
 	end
 	local status = Portal.next(entry.status, "entered")
-	if not status or not handlers.entered(player, entry.section) then
+	local most = if status then handlers.entered(player, entry.section) else nil
+	if not status or not most then
 		return
 	end
 	entry.status = status
 	entry.model:Destroy()
-	entry.trip = { player = player, status = "searching", found = {}, endsAt = os.clock() + entry.seconds }
+	entry.trip = { player = player, status = "searching", found = {}, most = most, endsAt = os.clock() + entry.seconds }
 	count()
 	Portals.place(player)
 	-- The clock starts when they can see something.
@@ -132,7 +133,7 @@ function Portals.view(player: Player): any
 		id = entry.world.id,
 		name = entry.world.name,
 		found = #trip.found,
-		most = #Hunt.RARITIES,
+		most = trip.most,
 		seconds = math.max(0, math.ceil(trip.endsAt - os.clock())),
 		isOver = trip.status ~= "searching",
 	}
@@ -150,8 +151,8 @@ function Portals.found(player: Player, mushroom: Mushroom.Mushroom): boolean
 		return false
 	end
 	table.insert(trip.found, mushroom)
-	if #trip.found >= #Hunt.RARITIES then
-		finish(entry, "foundAll")
+	if #trip.found >= trip.most then
+		finish(entry, "filled")
 	end
 	return true
 end

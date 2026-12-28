@@ -36,6 +36,7 @@ local PotsList = require(script.PotsList)
 local PullBar = require(script.PullBar)
 local QuizPanel = require(script.QuizPanel)
 local SectionView = require(script.SectionView)
+local Shopkeepers = require(script.Shopkeepers)
 local Sounds = require(script.Sounds)
 local Ui = require(script.Ui)
 local Wheel = require(script.Wheel)
@@ -108,6 +109,7 @@ Poses.setUp()
 Motion.setUp()
 GardenView.setUp()
 KeeperView.setUp()
+Shopkeepers.setUp()
 SectionView.setUp(gui)
 HuntView.setUp(gui)
 PotsList.setUp(gui)
@@ -415,16 +417,24 @@ local function onPortal(notice: any)
 		showBanner("A secret portal has opened!", `It is hidden in {place}, and only one player can go in.`)
 	elseif news == "entered" then
 		if isMine then
+			local what = if notice.most == 1
+				then "Your basket has room for 1"
+				else `Your basket has room for {notice.most}`
 			showBanner(
-				"Find all 10 before the time is up!",
-				"Too late means empty hands. You can go home early with what you have."
+				`{what}. Choose well!`,
+				"10 rare ones hide here, and none of them shine. Too late means empty hands, and you can go home early."
 			)
 		else
 			local place = Path.SECTIONS[notice.section].name
 			showFor(toast, `{notice.name} found the portal in {place}!`, Ui.CREAM, 8)
 		end
 	elseif news == "complete" then
-		showBanner(if isMine then "You found all 10!" else `{notice.name} found all 10 in a secret world!`, "")
+		local what = if notice.found == 1 then "1 mushroom" else `{notice.found} mushrooms`
+		if isMine then
+			showBanner("Your basket is full!", `You take {what} home.`)
+		else
+			showFor(toast, `{notice.name} brought {what} home from a secret world!`, Ui.AMBER, 8)
+		end
 	elseif isMine then
 		local isLate = news == "late"
 		local what = if notice.found == 1 then "1 mushroom" else `{notice.found} mushrooms`
@@ -456,7 +466,7 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 		SectionView.knock(notice.from, Keeper.STUN_SECONDS)
 		Sounds.play("bad")
 		local what = if notice.count == 1 then "your mushroom" else `{notice.count} mushrooms`
-		showFor(message, if notice.count > 0 then `Caught! You dropped {what}.` else "Caught!", Ui.RED, 5)
+		showFor(message, if notice.count > 0 then `Caught! You lost {what}.` else "Caught!", Ui.RED, 5)
 	elseif notice.kind == "brought" then
 		Sounds.play("rare")
 		local what = if notice.count == 1 then "It's yours" else `All {notice.count} are yours`
@@ -476,6 +486,8 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			return
 		elseif notice.news == "grew" then
 			showBanner("A secret mushroom is hiding", "It is small and has no light. Look beyond Haze Hollow.")
+		elseif notice.news == "moved" then
+			showBanner("The secret mushroom got away!", "It hides in a new place now. Look beyond Haze Hollow.")
 		elseif notice.news == "found" then
 			showBanner(`{notice.name} found the secret mushroom!`, "")
 		else
@@ -529,9 +541,13 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 			local isMine = notice.userId == player.UserId
 			local isKnown = isMine or (state ~= nil and table.find(state.rides, ride.name) ~= nil)
 			if isMine then
-				task.spawn(CaseStrip.play, ride, if state then state.rides else {})
+				if #notice.prizes > 1 then
+					task.spawn(CaseStrip.playMany, notice.prizes, notice.isFast)
+				else
+					task.spawn(CaseStrip.play, ride, if state then state.rides else {}, notice.isFast)
+				end
 			end
-			task.spawn(Wheel.spin, notice.landing, ride, isKnown)
+			task.spawn(Wheel.spin, notice.landing, ride, isKnown, notice.isFast)
 		end
 	elseif notice.kind == "choosePlant" then
 		QuizPanel.hide()
@@ -558,6 +574,13 @@ Remotes.Notice.OnClientEvent:Connect(function(notice)
 end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if prompt.Name == "Yard" then
+		if not isBusy() then
+			QuizPanel.hide()
+			Panel.show("yard")
+		end
+		return
+	end
 	local station = prompt:FindFirstAncestorOfClass("Model")
 	local page = station and STATION_PAGES[station.Name]
 	if page then

@@ -20,13 +20,15 @@ local Wheel = {}
 
 local angle = 0
 local isBusy = false
+-- 1, or Rides.FAST for a fast spin.
+local pace = 1
 
 -- Calls the function with the time from 0 to 1 on every frame, and waits until it is done.
 local function animate(seconds: number, draw: (number) -> ())
 	local startedAt = os.clock()
 	local time = 0
 	while time < 1 do
-		time = math.min(1, (os.clock() - startedAt) / seconds)
+		time = math.min(1, (os.clock() - startedAt) * pace / seconds)
 		draw(time)
 		RunService.PreRender:Wait()
 	end
@@ -185,7 +187,7 @@ end
 -- Turns the wheel until the winning slice is under the pointer, then opens its chest.
 -- "landing" goes from 0 to 1 around the wheel. A ride this player hasn't won stays a silhouette.
 -- When several players spin at once, the wheel shows the first one.
-function Wheel.spin(landing: number, ride: Rides.Ride, isKnown: boolean)
+function Wheel.spin(landing: number, ride: Rides.Ride, isKnown: boolean, isFast: boolean)
 	local camp = Workspace.Map:FindFirstChild("Camp")
 	local stand = camp and camp:FindFirstChild("Wheel")
 	local face = stand and stand:FindFirstChild("Face") :: BasePart?
@@ -193,6 +195,7 @@ function Wheel.spin(landing: number, ride: Rides.Ride, isKnown: boolean)
 		return
 	end
 	isBusy = true
+	pace = if isFast then Rides.FAST else 1
 	turnTo(stand, face, landing)
 	openChest(face:GetAttribute("Hub") :: CFrame, ride, isKnown)
 	isBusy = false

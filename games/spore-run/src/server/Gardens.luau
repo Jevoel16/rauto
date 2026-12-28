@@ -65,6 +65,8 @@ type View = {
 	plants: { [number]: Model },
 	-- The ones in the yard, by their number.
 	walkers: { [number]: Model },
+	-- Opens the list of everyone in the yard.
+	yardPrompt: ProximityPrompt?,
 	pads: { [string]: { part: BasePart, name: TextLabel, price: TextLabel } },
 	decor: Folder,
 	shownLevels: { [string]: number }?,
@@ -85,7 +87,6 @@ type View = {
 
 type Handlers = {
 	plant: (Player, number) -> (),
-	takeOut: (Player, number) -> (),
 	-- Returns whether it was bought. A quiet try says nothing when there are too few coins.
 	buy: (Player, string, isQuiet: boolean) -> boolean,
 	collect: (Player) -> (),
@@ -308,27 +309,32 @@ local function addWalker(view: View, walker: Garden.Walker)
 	text(label, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), words).TextColor3 = if isGood
 		then GOLD
 		else rgb(166, 222, 94)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "Walker"
-	prompt.ActionText = "Take out"
-	prompt.ObjectText = Kinds[walker.kind].name
-	prompt.HoldDuration = 0.8
-	prompt.MaxActivationDistance = 6
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("Owner", (view.owner :: Player).UserId)
-	prompt.Triggered:Connect(function(player)
-		if player == view.owner and isHere(view, player) then
-			handlers.takeOut(player, walker.id)
-		end
-	end)
-	CollectionService:AddTag(prompt, "GardenPrompt")
-	prompt.Parent = stem
 	CollectionService:AddTag(model, "Capling")
 	model.Parent = view.things
 	view.walkers[walker.id] = model
 end
 
+-- One for the whole yard, in the middle, so nobody has to run after a mushroom.
+-- It only opens a page on the owner's screen. Taking one out is an action of its own.
+local function addYardPrompt(view: View): ProximityPrompt
+	local middle = part(view.things, "YardMiddle", Vector3.one, at(view, Plot.YARD, 2), CREAM)
+	middle.Transparency = 1
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Yard"
+	prompt.ActionText = "Take one out"
+	prompt.ObjectText = "Your yard"
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Owner", (view.owner :: Player).UserId)
+	CollectionService:AddTag(prompt, "GardenPrompt")
+	prompt.Parent = middle
+	return prompt
+end
+
 local function showWalkers(view: View, yard: { Garden.Walker })
+	local prompt = view.yardPrompt or addYardPrompt(view)
+	view.yardPrompt = prompt
+	prompt.Enabled = #yard > 0
 	local here = {}
 	for _, walker in yard do
 		here[walker.id] = true
@@ -572,6 +578,7 @@ end
 
 local function clear(view: View)
 	view.watered, view.musicBox, view.cauldron, view.dancesUntil = {}, nil, nil, 0
+	view.yardPrompt = nil
 	view.base:SetAttribute("DancesUntil", 0)
 	view.owner = nil
 	view.base:SetAttribute("Owner", 0)

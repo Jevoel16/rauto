@@ -16,10 +16,10 @@ local Equipment: { [string]: Item } = {
 		name = "Leaf Charm",
 		start = 0,
 		levels = {
-			{ price = 500, value = 15 },
-			{ price = 15_000, value = 30 },
-			{ price = 400_000, value = 45 },
-			{ price = 8_000_000, value = 60 },
+			{ price = 500, value = 10 },
+			{ price = 15_000, value = 20 },
+			{ price = 400_000, value = 30 },
+			{ price = 8_000_000, value = 40 },
 		},
 	},
 	basket = {

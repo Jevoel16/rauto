@@ -3,7 +3,7 @@ local Path = require("./Path")
 local Signs = require("./Signs")
 
 export type Status = "growing" | "held" | "gone"
-export type Event = "picked" | "withered" | "used" | "dropped" | "lost"
+export type Event = "picked" | "withered" | "used" | "dropped" | "lost" | "escaped"
 export type Mushroom = {
 	status: Status,
 	kind: number,
@@ -26,8 +26,8 @@ Mushroom.SECRET = 7
 
 local transitions: { [Status]: { [Event]: Status } } = {
 	growing = { picked = "held", withered = "gone" },
-	-- "lost" is what a keeper does: it lies on the path again, for anyone.
-	held = { used = "gone", dropped = "gone", lost = "growing" },
+	-- "lost" is what a keeper does. Only the secret one escapes and hides again.
+	held = { used = "gone", dropped = "gone", lost = "gone", escaped = "growing" },
 	gone = {},
 }
 

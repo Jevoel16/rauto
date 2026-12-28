@@ -57,11 +57,16 @@ assert(Profile.walkSpeed(new, { speed = { strength = 6, secondsLeft = 1 } }) == 
 local booted = table.clone(new)
 booted.levels = table.clone(new.levels)
 booted.levels.boots, booted.levels.charm = 10, 4
-assert(Profile.walkSpeed(booted, {}) > Path.SECTIONS[#Path.SECTIONS].speed, "the best boots reach the last section")
+local LAST = #Path.SECTIONS
+assert(Profile.walkSpeed(booted, {}) == Path.SECTIONS[LAST - 2].speed, "the best boots reach the third to last section")
+local run = Profile.walkSpeed(booted, {})
+assert(run < Path.SECTIONS[LAST].speed * Path.HEAD_START, "but not the last one")
+local ridden = Profile.walkSpeed(booted, {}, Rides.find("The First Boar"))
+assert(ridden > Path.SECTIONS[LAST].speed * Path.HEAD_START, "for that it takes a good ride")
 assert(Profile.debuffStrength(new, {}) == 1, "no protection")
-assert(math.abs(Profile.debuffStrength(booted, {}) - 0.4) < 1e-9, "a charm takes its part")
+assert(math.abs(Profile.debuffStrength(booted, {}) - 0.6) < 1e-9, "a charm takes its part")
 local warded = Profile.debuffStrength(booted, { ward = { strength = 50, secondsLeft = 9 } })
-assert(math.abs(warded - 0.2) < 1e-9, "and a potion half of the rest")
+assert(math.abs(warded - 0.3) < 1e-9, "and a potion half of the rest")
 local best = assert(Rides.find("The First Boar"))
 assert(
 	Profile.walkSpeed(new, {}, best) > walk and Profile.walkSpeed(new, {}, best) <= walk * 1.25,
@@ -177,6 +182,15 @@ for index = 1, Profile.MAX_POTIONS do
 end
 assert(supplied.potions[1].fromMarket and #supplied.receipts == 0, "which aren't purchases")
 assert(Profile.giveTester(supplied, "potion", "more") == nil, "until there is no room")
+local strong = Profile.giveTester(Profile.giveTester(new, "stats", "t4") :: any, "stats", "t5") :: any
+assert(strong.fight.attack == 50 and new.fight.attack == 0, "and fight stats")
+for _ = 1, 9 do
+	strong = Profile.giveTester(strong, "stats", "t6")
+end
+assert(strong.fight.health == 100, "up to the most there is")
+local stable: any = Profile.giveTester(new, "rides", "t7")
+assert(#Profile.ridesOf(stable) == #Rides.names() and stable.isTester, "and every ride")
+assert((Profile.giveTester(winner, "quiz", "t8") :: any).quizDay == 0, "and another quiz prize")
 assert(Profile.giveTester(new, "typo", "t3") == nil, "nothing else is free")
 assert(Profile.read(rich).isTester and not Profile.read(new).isTester, "the mark is saved")
 local before: any = table.clone(new)

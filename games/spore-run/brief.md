@@ -15,16 +15,16 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 
 | Section       | Debuff        | What it does                                  | Speed |
 | ------------- | ------------- | --------------------------------------------- | ----- |
-| Dewy Meadow   | Sticky        | 8% slower                                     | 18    |
-| Gluebell Bog  | Stuck in mud  | 22% slower                                    | 22    |
-| Haze Hollow   | Hazy          | Fog hides everything past 60 studs, 10% slower | 26    |
-| Shiver Dell   | Chilled       | Slower every second, up to 35%                | 31    |
-| Gusty Gap     | Windy         | Gusts push away from home, 10% slower         | 37    |
-| Topsy Glade   | Dizzy         | Left and right swap now and then, 10% slower  | 44    |
-| Cinder Field  | Scorched      | No jumping, 25% slower                        | 52    |
-| Moon Deep     | Moonsick      | Almost dark, 25% slower                       | 60    |
+| Dewy Meadow   | Sticky        | 12% slower                                     | 18    |
+| Gluebell Bog  | Stuck in mud  | 30% slower                                    | 23    |
+| Haze Hollow   | Hazy          | Fog hides everything past 48 studs, 18% slower | 30    |
+| Shiver Dell   | Chilled       | Slower every second, up to 45% after 3                | 39    |
+| Gusty Gap     | Windy         | Gusts push away from home, 18% slower         | 50    |
+| Topsy Glade   | Dizzy         | Left and right swap now and then, 18% slower  | 63    |
+| Cinder Field  | Scorched      | No jumping, 35% slower                        | 71    |
+| Moon Deep     | Moonsick      | Almost dark, 35% slower                       | 80    |
 
-- The speed is on the sign over each section. It is just enough to outrun the keeper there. A new player has 18, the best boots give 63.
+- The speed is on the sign over each section. It is just enough to outrun the keeper there. A new player has 18. The best boots give 63, enough for Topsy Glade. The last two need a good ride or a speed potion on top.
 - Farther sections grow rarer mushrooms, but any section can have a lucky one.
 - A Leaf Charm, a brewed potion and the best rides make every debuff weaker. Together they multiply, so no debuff ever disappears completely.
 - Numbers are in `src/shared/Path.luau`. The signs read them from there.
@@ -33,7 +33,7 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 
 - Each section has one, asleep at the far end. Picking a mushroom wakes it after 1.2 seconds, and it chases all the way to the yellow line at home. Then it hurries back.
 - It feels the slowdown of every section it runs through, so the speed on its own sign is enough all the way.
-- Caught: everything picked on this trip lies on the path for 25 seconds, for anyone.
+- Caught: everything picked on this trip is gone. Only the secret mushroom gets away, and hides in a new place.
 - A mushroom is only safe after the yellow line at home. Dying or leaving the game before that loses it, and "Go home" doesn't work while carrying one.
 
 ## Pots and the yard
@@ -56,6 +56,8 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 - 3 pots and room for 6 at the start, up to 9 pots and room for 24. The fenced yard gets bigger with every upgrade.
 - Every pad shows how far it goes, such as "Pots 3/9", and says MAX at the end. The Pots window has the same numbers.
 - Each garden has a toadstool house, a gate and pots in its own cap colour. Decoration adds a fence, flowers, lamps, giant toadstools and crystals.
+- Watering takes a part off the time that is left. In a neighbor's garden the can is a quarter as strong.
+- Pressing E in the yard opens a list of who walks there. Pick one to take it out.
 - Standing on a pad for 0.6 seconds buys it. Someone who stays gets the next step 1.4 seconds later.
 
 ## The screen
@@ -81,8 +83,9 @@ The places follow Steal an Egg. The colours, icons, names and art are ours.
 
 - A portal opens at every full hour (UTC), hidden as a well, a log or a burrow. Everyone hears which section it is in. At most 3 exist at once, and one that nobody finds stays.
 - Behind each one is a new valley, 600 studs across, for one player: Snow Glade, Ember Hollow or Moon Garden.
-- 10 tasty mushrooms hide there: 6 Legendary, 3 Mythic and 1 Secret. They don't need room in the basket.
-- 5 minutes. All 10, or home early with some, and they are kept. Too late, or leaving the game, and all are lost.
+- 10 tasty mushrooms hide there: 6 Legendary, 3 Mythic and 1 Secret. None of them shines.
+- A player can take as many as still fit in the basket. With a full basket, nobody gets in.
+- 5 minutes. A full basket, or home early with some, and they are kept. Too late, or leaving the game, and all are lost.
 - Everyone hears who went in and how it ended.
 - Numbers are in `src/shared/Hunt.luau`, `Portal.luau` and `World.luau`.
 
@@ -99,7 +102,7 @@ Each has a switch in `src/shared/Extras.luau`. Set one to `false` and build agai
 
 | Switch    | What it is                                                              |
 | --------- | ----------------------------------------------------------------------- |
-| `quiz`    | Daily quiz at 12:00 UTC. Its prize is a wheel spin, so keep `rides` with it |
+| `quiz`    | Daily quiz at 12:00 UTC. Every right answer is a wheel spin, so keep `rides` with it |
 | `rides`   | Rides from the wheel, 6% to 25% faster than walking. Keepers still reach them |
 | `portals` | Hidden doors to secret worlds, one every hour                           |
 | `fights`  | Taking a grown mushroom out is a fight. Without it, it just comes along |
@@ -121,10 +124,18 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 
 ## Tester mode
 
-- The accounts in `src/server/Testers.luau` get a Tester panel in the real game: coins, spins, a Speed Potion, the Big Basket and a portal, all free.
+- The accounts in `src/server/Testers.luau` get a Tester panel in the real game: coins, spins, all rides, fight stats, a Speed Potion, the Big Basket, a portal and a quiz right away, all free.
 - The server checks the list for every press, and never sends it to a player's device.
 - Testers are left off the leaderboards. A save that took something is marked, so it stays off after the list is empty.
 - **Empty the list before opening the game to everyone.**
+
+## Home
+
+- Invisible walls stand on top of the ones players see, so nobody climbs out.
+- Pip runs the shop and Old Morel the merchant's stall. They look at whoever comes close and say something.
+- The board next to the leaderboards thanks the creator and the playtesters. The names are in `Testers.CREDITS`, which stays when the list of testers is emptied.
+- Spins go one, 5 or 10 at a time, at normal or double speed.
+- Every achievement has a Roblox badge: see [store/badges.md](store/badges.md).
 
 ## Before publishing
 

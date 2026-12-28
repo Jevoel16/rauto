@@ -26,6 +26,10 @@ local Rides = {}
 -- The strip of chests, then the strip of rides.
 Rides.SPIN_SECONDS = 4.6
 Rides.OPEN_SECONDS = 4.4
+-- How many spins one press can use.
+Rides.BUNDLES = { 1, 5, 10 }
+-- How much faster everything goes at double speed.
+Rides.FAST = 2
 -- How high a broom flies, in studs. Low enough for a keeper to reach.
 Rides.HEIGHT = 8
 
@@ -100,6 +104,26 @@ end
 -- The chance of one ride from one spin: its chest first, then the ride inside.
 function Rides.rideChance(chest: number, look: Chests.Look): string
 	return percent(Chests[chest].odds * look.odds / 1_000_000)
+end
+
+-- The one to show off from a bundle: the rarest chest, then the rarest ride in it.
+function Rides.best(rides: { Ride }): Ride
+	local best = rides[1]
+	for _, ride in rides do
+		if ride.chest > best.chest or (ride.chest == best.chest and ride.rarity > best.rarity) then
+			best = ride
+		end
+	end
+	return best
+end
+
+-- Every ride there is.
+function Rides.names(): { string }
+	local names = {}
+	for name in all do
+		table.insert(names, name)
+	end
+	return names
 end
 
 function Rides.describe(ride: Ride): string

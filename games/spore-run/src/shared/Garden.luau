@@ -53,6 +53,8 @@ Garden.UPGRADES = {
 	water = { name = "Faster pots", prices = { 300, 8_000, 250_000 } },
 	decor = { name = "Decoration", prices = { 100, 1_000, 10_000, 100_000, 1_000_000 } },
 } :: { [string]: Upgrade }
+-- Help from a neighbor is worth this much of their own can.
+Garden.HELP_SHARE = 0.25
 -- What each decoration level adds.
 Garden.DECOR = {
 	"a toadstool fence",
@@ -139,6 +141,11 @@ function Garden.plant(garden: Garden, index: number, mushroom: Mushroom.Mushroom
 		seconds = seconds,
 		day = mushroom.day,
 	})
+end
+
+-- What one watering takes off, in percent of the time that is left.
+function Garden.waterPercent(can: number, isOwn: boolean): number
+	return if isOwn then can else can * Garden.HELP_SHARE
 end
 
 -- Takes some percent off the time that is left. Only a sprout can be watered.

@@ -42,6 +42,12 @@ assert(select(2, Garden.collect(emptied)) == 0, "once")
 -- Watering.
 local watered = Garden.water(garden, 1, 110, 50) :: any
 assert(watered.pots[1].wakesAt == 120, "half the time that is left")
+assert(
+	Garden.waterPercent(50, true) == 50 and Garden.waterPercent(50, false) == 12.5,
+	"a neighbor helps a quarter as much"
+)
+local later = Garden.water(garden, 1, 120, 50) :: any
+assert(later.pots[1].wakesAt == 125, "less time left, less taken off")
 assert(Garden.water(garden, 2, 110, 50) == nil, "nothing to water in an empty pot")
 
 -- Toxic ones walk too, but earn nothing.

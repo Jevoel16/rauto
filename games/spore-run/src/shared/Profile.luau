@@ -95,7 +95,8 @@ Profile.COINS_FOR_ROLL = 5_000
 Profile.MOST_RECEIPTS = 100
 -- What a tester gets with each press.
 Profile.TESTER_COINS = 1_000_000
-Profile.TESTER_ROLLS = 5
+Profile.TESTER_ROLLS = 10
+Profile.TESTER_STATS = 25
 
 function Profile.new(): Profile
 	return {
@@ -407,6 +408,21 @@ function Profile.giveTester(profile: Profile, what: string, id: string): Profile
 		return with(after, { coins = math.min(profile.coins + Profile.TESTER_COINS, Profile.MAX_COINS) })
 	elseif what == "rolls" then
 		return with(after, { rolls = { free = profile.rolls.free + Profile.TESTER_ROLLS, paid = profile.rolls.paid } })
+	elseif what == "stats" then
+		local fight = table.clone(profile.fight) :: any
+		for _, name in Fight.STATS do
+			fight[name] = math.min(fight[name] + Profile.TESTER_STATS, Fight.MOST_POINTS)
+		end
+		return with(after, { fight = fight })
+	elseif what == "rides" then
+		local rides = table.clone(profile.rides)
+		for _, name in Rides.names() do
+			rides[name] = true
+		end
+		return with(after, { rides = rides })
+	elseif what == "quiz" then
+		-- So the prize can be tried more than once a day.
+		return with(after, { quizDay = 0 })
 	elseif what == "potion" and Profile.canBrew(profile) then
 		return withMarketPotion(after, id, Products.speedPotion.stat :: string)
 	end
@@ -465,7 +481,7 @@ function Profile.ridesOf(profile: Profile): { string }
 		if first.chest ~= second.chest then
 			return first.chest > second.chest
 		end
-		return if first.speed == second.speed then a < b else first.speed > second.speed
+		return if first.boost == second.boost then a < b else first.boost > second.boost
 	end)
 	return list
 end

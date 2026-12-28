@@ -13,18 +13,18 @@ for index, section in Path.SECTIONS do
 	assert(section.slow > 0, `{section.name} has a debuff`)
 	last = { speed = section.speed, best = better }
 
-	local walk = section.speed * Path.pace(index, Path.CHILL_SECONDS / 2, 1)
+	local walk = section.speed * Path.pace(index, Path.CHILL_SECONDS, 1)
 	assert(Path.keeperSpeed(index, index) < walk, `the advised speed is enough in {section.name}`)
 	local before = Path.SECTIONS[index - 1]
 	if before then
-		local slower = before.speed * Path.pace(index, Path.CHILL_SECONDS / 2, 1)
+		local slower = before.speed * Path.pace(index, Path.CHILL_SECONDS, 1)
 		assert(Path.keeperSpeed(index, index) > slower, `the speed for {before.name} is not`)
 	end
 	for here = 1, index do
 		local wind = if Path.SECTIONS[here].effect == "windy"
 			then Path.WIND * Path.GUST.seconds / Path.GUST.every
 			else 0
-		local run = section.speed * Path.pace(here, Path.CHILL_SECONDS / 2, 1) - wind
+		local run = section.speed * Path.pace(here, Path.CHILL_SECONDS, 1) - wind
 		assert(Path.keeperSpeed(index, here) < run, `the speed for {section.name} is enough all the way home`)
 	end
 	assert(Path.sectionAt(0, Path.startOf(index) - 1) == index, "a section starts at its line")
@@ -41,6 +41,16 @@ assert(Path.strength({ 100, 100, 100 }) > 0, "nothing removes a debuff completel
 
 assert(Path.pace(nil, 100, 1) == 1, "no debuff at home")
 assert(Path.pace(4, 0, 1) == 1, "the cold starts at nothing")
-assert(Path.pace(4, 6, 1) > Path.pace(4, 12, 1), "and grows")
-assert(Path.pace(4, 12, 1) == Path.pace(4, 90, 1), "up to a limit")
+assert(Path.pace(4, 1, 1) > Path.pace(4, 3, 1), "and grows")
+assert(Path.pace(4, 3, 1) == Path.pace(4, 90, 1), "up to a limit")
 assert(Path.pace(2, 0, 0.5) > Path.pace(2, 0, 1), "protection helps")
+
+-- Every debuff has to be felt, also with the best charm.
+for index, section in Path.SECTIONS do
+	assert(Path.pace(index, 90, 1) <= 0.88, `{section.name} slows a new player down`)
+	assert(
+		Path.LENGTH / section.speed > Path.CHILL_SECONDS / 2,
+		`nobody is through {section.name} before the cold is felt`
+	)
+	assert(Path.pace(index, 90, Path.strength({ 40 })) <= 0.93, `and {section.name} is felt with a charm`)
+end

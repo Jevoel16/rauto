@@ -6,6 +6,7 @@ local Profile = require(ReplicatedStorage.Shared.Profile)
 local Rides = require(ReplicatedStorage.Shared.Rides)
 
 local RideModel = require(script.Parent.RideModel)
+local Testers = require(script.Parent.Testers)
 
 local JUMP = 7.2
 
@@ -14,8 +15,8 @@ local Body = {}
 local function addTag(head: Instance): TextLabel
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "RankTag"
-	tag.Size = UDim2.fromOffset(180, 24)
-	tag.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+	tag.Size = UDim2.fromOffset(180, 44)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 2.8, 0)
 	tag.MaxDistance = 70
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
@@ -23,6 +24,7 @@ local function addTag(head: Instance): TextLabel
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextSize = 18
+	label.TextYAlignment = Enum.TextYAlignment.Bottom
 	label.TextStrokeTransparency = 0.5
 	label.Parent = tag
 	tag.Parent = head
@@ -76,7 +78,9 @@ function Body.update(
 
 	local tag = head:FindFirstChild("RankTag")
 	local label = if tag then tag:FindFirstChild("Label") :: TextLabel else addTag(head)
-	label.Text = Awards.RANKS[Awards.rank(Awards.countDone(Awards.progress(profile)))].name
+	local rank = Awards.RANKS[Awards.rank(Awards.countDone(Awards.progress(profile)))].name
+	local title = Testers.titleOf(player.UserId)
+	label.Text = if title then `{title}\n{rank}` else rank
 	label.TextColor3 = Color3.fromRGB(248, 236, 208)
 end
 

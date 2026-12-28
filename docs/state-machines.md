@@ -168,7 +168,7 @@ Owner: `games/spore-run/src/shared/Hunt.luau`. One for each player in a secret w
 
 | State       | Event      | Next state |
 | ----------- | ---------- | ---------- |
-| `searching` | `foundAll` | `complete` |
+| `searching` | `filled`   | `complete` |
 | `searching` | `left`     | `home`     |
 | `searching` | `timeUp`   | `late`     |
 
@@ -184,9 +184,10 @@ Owner: `games/spore-run/src/shared/Mushroom.luau`
 | `growing` | `withered` | `gone`     |
 | `held`    | `used`     | `gone`     |
 | `held`    | `dropped`  | `gone`     |
-| `held`    | `lost`     | `growing`  |
+| `held`    | `lost`     | `gone`     |
+| `held`    | `escaped`  | `growing`  |
 
-`lost` is what a keeper does: the mushroom lies on the path again. `held` ones are saved only after they were brought home.
+`lost` is what a keeper does. The secret mushroom uses `escaped` instead and hides in a new place. `held` ones are saved only after they were brought home.
 
 ## Don't Wake the Mushroom: pot
 

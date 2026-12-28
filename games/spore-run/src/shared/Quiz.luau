@@ -46,9 +46,8 @@ Quiz.TEXT_QUESTIONS = 12
 Quiz.QUESTIONS = Quiz.PHOTO_QUESTIONS + Quiz.TEXT_QUESTIONS
 Quiz.COINS_EACH = 10
 -- Without this, someone alone on a server wins with one right answer.
--- Passing gives a ride spin. The winner needs it too.
 Quiz.LEAST_TO_PASS = 10
-Quiz.TOP_PRIZE = { coins = 500, rolls = 1 }
+Quiz.TOP_COINS = 500
 
 function Quiz.next(status: Status, event: Event): Status?
 	return transitions[status][event]
@@ -167,12 +166,10 @@ function Quiz.rank(entrants: Entrants): { Placing }
 	return placings
 end
 
+-- Every right answer is a spin.
 function Quiz.prize(placing: Placing): Prize
-	if placing.isWinner then
-		return Quiz.TOP_PRIZE
-	end
-	local rolls = if placing.correct >= Quiz.LEAST_TO_PASS then 1 else 0
-	return { coins = placing.correct * Quiz.COINS_EACH, rolls = rolls }
+	local coins = if placing.isWinner then Quiz.TOP_COINS else placing.correct * Quiz.COINS_EACH
+	return { coins = coins, rolls = placing.correct }
 end
 
 local function everyoneAnswered(entrants: Entrants): boolean

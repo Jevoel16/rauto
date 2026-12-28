@@ -9,7 +9,7 @@ export type Section = {
 	effect: Effect,
 	-- Percent of walking speed it takes away. "chilled" builds up to it.
 	slow: number,
-	-- The walking speed that is just enough to outrun the keeper.
+	-- The walking speed that is just enough to outrun the keeper. The best boots reach 63, and past that it takes a ride.
 	speed: number,
 	-- The chance of each rarity from Common to Mythic, out of 1000.
 	weights: { number },
@@ -24,10 +24,10 @@ Path.LENGTH = 150
 Path.HALF = 42
 Path.HOME = 200
 Path.WALL = 26
--- Seconds until "chilled" has its full strength.
-Path.CHILL_SECONDS = 12
+-- Seconds until "chilled" has its full strength. Crossing a section takes about 4.
+Path.CHILL_SECONDS = 3
 -- A gust pushes this many studs a second, for a part of every few seconds.
-Path.WIND = 8
+Path.WIND = 14
 Path.GUST = { every = 5, seconds = 2 }
 -- A keeper is this much slower than a player with exactly the right speed.
 Path.HEAD_START = 0.94
@@ -39,7 +39,7 @@ Path.SECTIONS = {
 		debuff = "Sticky",
 		about = "Wet grass slows you down a little.",
 		effect = "sticky",
-		slow = 8,
+		slow = 12,
 		speed = 18,
 		weights = { 699, 250, 45, 5, 1, 0 },
 		ground = { 150, 212, 104 },
@@ -52,8 +52,8 @@ Path.SECTIONS = {
 		debuff = "Stuck in mud",
 		about = "Deep mud holds on to your feet.",
 		effect = "sticky",
-		slow = 22,
-		speed = 22,
+		slow = 30,
+		speed = 23,
 		weights = { 499, 370, 110, 19, 2, 0 },
 		ground = { 146, 116, 84 },
 		wall = { 122, 108, 78 },
@@ -65,8 +65,8 @@ Path.SECTIONS = {
 		debuff = "Hazy",
 		about = "Spores hide everything that isn't close.",
 		effect = "hazy",
-		slow = 10,
-		speed = 26,
+		slow = 18,
+		speed = 30,
 		weights = { 300, 420, 220, 55, 5, 0 },
 		ground = { 190, 168, 224 },
 		wall = { 146, 122, 186 },
@@ -78,8 +78,8 @@ Path.SECTIONS = {
 		debuff = "Chilled",
 		about = "The longer you stay, the slower you get.",
 		effect = "chilled",
-		slow = 35,
-		speed = 31,
+		slow = 45,
+		speed = 39,
 		weights = { 150, 350, 360, 120, 20, 0 },
 		ground = { 226, 238, 246 },
 		wall = { 168, 202, 230 },
@@ -91,8 +91,8 @@ Path.SECTIONS = {
 		debuff = "Windy",
 		about = "Gusts blow you away from home.",
 		effect = "windy",
-		slow = 10,
-		speed = 37,
+		slow = 18,
+		speed = 50,
 		weights = { 50, 250, 420, 220, 55, 5 },
 		ground = { 186, 178, 134 },
 		wall = { 204, 184, 140 },
@@ -104,8 +104,8 @@ Path.SECTIONS = {
 		debuff = "Dizzy",
 		about = "Left and right keep trading places.",
 		effect = "dizzy",
-		slow = 10,
-		speed = 44,
+		slow = 18,
+		speed = 63,
 		weights = { 0, 130, 400, 350, 110, 10 },
 		ground = { 232, 156, 182 },
 		wall = { 214, 116, 166 },
@@ -117,8 +117,8 @@ Path.SECTIONS = {
 		debuff = "Scorched",
 		about = "Too hot to jump, and heavy to walk.",
 		effect = "scorched",
-		slow = 25,
-		speed = 52,
+		slow = 35,
+		speed = 71,
 		weights = { 0, 50, 250, 450, 220, 30 },
 		ground = { 128, 96, 90 },
 		wall = { 168, 78, 54 },
@@ -130,8 +130,8 @@ Path.SECTIONS = {
 		debuff = "Moonsick",
 		about = "Almost no light, and heavy legs.",
 		effect = "moonsick",
-		slow = 25,
-		speed = 60,
+		slow = 35,
+		speed = 80,
 		weights = { 0, 0, 120, 400, 400, 80 },
 		ground = { 52, 56, 98 },
 		wall = { 62, 66, 124 },
@@ -180,7 +180,7 @@ end
 -- Just slower than someone with the speed its own section asks for and no protection.
 -- "here" is the section it runs through, which slows it as much as a player.
 function Path.keeperSpeed(index: number, here: number): number
-	local speed = Path.SECTIONS[index].speed * Path.pace(here, Path.CHILL_SECONDS / 2, 1) * Path.HEAD_START
+	local speed = Path.SECTIONS[index].speed * Path.pace(here, Path.CHILL_SECONDS, 1) * Path.HEAD_START
 	-- The wind doesn't push a keeper, so it walks slower instead.
 	return if Path.SECTIONS[here].effect == "windy"
 		then speed - Path.WIND * Path.GUST.seconds / Path.GUST.every

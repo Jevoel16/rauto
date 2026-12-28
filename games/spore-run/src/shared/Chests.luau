@@ -26,7 +26,7 @@ local Chests: { Chest } = {
 	{
 		name = "Wooden",
 		color = { 168, 120, 78 },
-		odds = 600_000,
+		odds = 500_000,
 		coins = 100,
 		rides = {
 			{
@@ -123,7 +123,7 @@ local Chests: { Chest } = {
 	{
 		name = "Silver",
 		color = { 196, 206, 218 },
-		odds = 109_000,
+		odds = 150_000,
 		coins = 800,
 		rides = {
 			{
@@ -185,7 +185,7 @@ local Chests: { Chest } = {
 	{
 		name = "Golden",
 		color = { 244, 186, 62 },
-		odds = 35_000,
+		odds = 72_000,
 		coins = 3_000,
 		rides = {
 			{
@@ -256,7 +256,7 @@ local Chests: { Chest } = {
 	{
 		name = "Crystal",
 		color = { 188, 120, 230 },
-		odds = 5_500,
+		odds = 26_000,
 		coins = 15_000,
 		rides = {
 			{
@@ -336,7 +336,7 @@ local Chests: { Chest } = {
 	{
 		name = "Starlit",
 		color = { 130, 226, 250 },
-		odds = 499,
+		odds = 1_900,
 		coins = 100_000,
 		rides = {
 			{
@@ -425,7 +425,7 @@ local Chests: { Chest } = {
 	{
 		name = "Mythic",
 		color = { 255, 92, 92 },
-		odds = 1,
+		odds = 100,
 		coins = 1_000_000,
 		rides = {
 			{

@@ -44,8 +44,21 @@ local WORLDS: { [string]: { [string]: any } } = {
 		FogColor = Color3.fromRGB(52, 46, 108),
 	},
 }
+local function rgb(red: number, green: number, blue: number): Color3
+	return Color3.fromRGB(red, green, blue)
+end
+-- lift: studs a second faster every second, up or down.
+local CLOUDS: { [Path.Effect]: { color: Color3, shine: number, lift: number } } = {
+	sticky = { color = rgb(112, 92, 60), shine = 0, lift = -16 },
+	hazy = { color = rgb(206, 184, 236), shine = 0.2, lift = 2 },
+	chilled = { color = rgb(226, 244, 255), shine = 0.6, lift = -5 },
+	windy = { color = rgb(238, 230, 196), shine = 0.1, lift = 3 },
+	dizzy = { color = rgb(255, 214, 92), shine = 0.7, lift = 1 },
+	scorched = { color = rgb(255, 140, 60), shine = 0.9, lift = 8 },
+	moonsick = { color = rgb(140, 156, 255), shine = 0.8, lift = 1 },
+}
 -- How far players can see in the haze, with no protection and with all of it.
-local FOG_NEAR, FOG_FAR = 62, 260
+local FOG_NEAR, FOG_FAR = 48, 170
 
 local player = Players.LocalPlayer
 local chip: Frame
@@ -57,6 +70,7 @@ local edges: Frame
 local normal: { [string]: any } = {}
 local atmosphere: Atmosphere?
 local lamp: PointLight? = nil
+local cloud: ParticleEmitter? = nil
 local shown: number? = nil
 local world: string? = nil
 local shownAt = 0
@@ -113,14 +127,45 @@ local function setLight(effect: Path.Effect?)
 	end
 end
 
+-- Mud, frost, sparks or dust around the feet, so a debuff also shows on the player.
+local function addCloud(now: Path.Section?)
+	if cloud then
+		cloud:Destroy()
+		cloud = nil
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not now or not root then
+		return
+	end
+	local look = CLOUDS[now.effect]
+	cloud = Ui.make("ParticleEmitter", root, {
+		Name = "Debuff",
+		Color = ColorSequence.new(look.color),
+		LightEmission = look.shine,
+		Size = NumberSequence.new(0.55, 0),
+		Lifetime = NumberRange.new(0.6, 1.1),
+		Speed = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(180, 180),
+		Acceleration = Vector3.new(0, look.lift, 0),
+		Rate = 26,
+	})
+end
+
 local function enter(now: Path.Section?)
 	shownAt = os.clock()
+	addCloud(now)
 	setLight(if now then now.effect else nil)
 	chip.Visible = now ~= nil
 	if now then
 		chipName.Text = now.name
 		Ui.pop(chip, 0.8)
 	end
+end
+
+-- What the section leaves of the player's speed, such as "speed 63 down to 47".
+local function slowed(speed: number): string
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	return `speed {speed} down to {if humanoid then math.round(humanoid.WalkSpeed) else speed}`
 end
 
 local function drawChip(now: Path.Section, speed: number)
@@ -131,9 +176,9 @@ local function drawChip(now: Path.Section, speed: number)
 	elseif now.effect == "windy" and isOn(Path.GUST) then
 		chipText.Text, chipText.TextColor3 = "Gust!", Ui.RED
 	elseif speed < now.speed then
-		chipText.Text, chipText.TextColor3 = `{now.debuff}. Speed {now.speed} is safer.`, Ui.RED
+		chipText.Text, chipText.TextColor3 = `{now.debuff}: {slowed(speed)}. You need {now.speed} here.`, Ui.RED
 	else
-		chipText.Text, chipText.TextColor3 = if isNew then now.about else now.debuff, Ui.AMBER
+		chipText.Text, chipText.TextColor3 = if isNew then now.about else `{now.debuff}: {slowed(speed)}`, Ui.AMBER
 	end
 end
 

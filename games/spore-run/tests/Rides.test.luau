@@ -60,7 +60,10 @@ for index, chest in Chests do
 	end
 end
 
-assert(Rides.chestChance(1) == "60%" and Rides.chestChance(3) == "10.9%", "whole and short odds")
-assert(Rides.chestChance(7) == "0.0001%", "the rarest chest")
-assert(Rides.rideChance(7, Chests[7].rides[10]) == "0.000002%", "tiny odds are not rounded away")
-assert(Rides.rideChance(1, Chests[1].rides[1]) == "24%", "chest and ride odds multiply")
+assert(Rides.chestChance(1) == "50%" and Rides.chestChance(4) == "7.2%", "whole and short odds")
+assert(Rides.chestChance(6) == "0.19%" and Rides.chestChance(7) == "0.01%", "the rarest chest")
+assert(Rides.rideChance(7, Chests[7].rides[10]) == "0.0002%", "tiny odds are not rounded away")
+assert(Rides.rideChance(1, Chests[1].rides[1]) == "20%", "chest and ride odds multiply")
+
+local first, last = Rides.find("Twig Sweeper"), Rides.find("The First Boar")
+assert(Rides.best({ first, last, first }) == last, "a bundle shows off its rarest ride")

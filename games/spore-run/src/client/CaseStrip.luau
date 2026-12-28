@@ -19,6 +19,9 @@ local WINNER, COUNT = 32, 38
 -- Time at the end of each strip to look at what it stopped on.
 local REST = 0.7
 local SHOW_SECONDS = 2.6
+-- How long the prizes of a bundle stay, and how they are laid out.
+local BUNDLE_SECONDS = 5
+local PER_ROW, SMALL = 5, 84
 
 local CaseStrip = {}
 
@@ -29,6 +32,8 @@ local window: Frame
 local track: Frame
 local marker: Frame
 local playing = 0
+
+export type Prize = { name: string, isNew: boolean }
 
 local function roll(most: number): number
 	return random:NextInteger(1, most)
@@ -99,17 +104,26 @@ local function slide(seconds: number, id: number, makeCard: (number) -> Frame): 
 	return cards[WINNER]
 end
 
+-- The height of what is inside, and a place low enough for a phone.
+local function fit(height: number)
+	local isLow = (frame.Parent :: ScreenGui).AbsoluteSize.Y < 420
+	frame.Size = UDim2.new(0.94, 0, 0, height + 78)
+	frame.Position = UDim2.new(0.5, 0, 1, if isLow then -8 else -92)
+end
+
 -- First a strip of chests, then a strip of the rides inside the chest that was won.
 -- The cards that slide past are drawn with the real odds, so the strip never pretends a rare one was close.
-function CaseStrip.play(prize: Rides.Ride, owned: { string })
+function CaseStrip.play(prize: Rides.Ride, owned: { string }, isFast: boolean)
+	local pace = if isFast then Rides.FAST else 1
 	playing += 1
 	local id = playing
 	local chest = Chests[prize.chest]
+	fit(HEIGHT)
 	frame.Visible = true
 	Ui.pop(frame, 0.85)
 	title.Text = "Which chest will it be?"
 	title.TextColor3 = Ui.CREAM
-	slide(Rides.SPIN_SECONDS - REST, id, function(index)
+	slide((Rides.SPIN_SECONDS - REST) / pace, id, function(index)
 		local number = if index == WINNER then prize.chest else Rides.rollChest(roll)
 		return addCard(index, Chest.color(number), Chests[number].name, function(card)
 			Pictures.chest(card, number, 90)
@@ -123,7 +137,7 @@ function CaseStrip.play(prize: Rides.Ride, owned: { string })
 	title.Text = `{chest.name} Chest! What's inside?`
 	title.TextColor3 = Chest.color(prize.chest)
 	Sounds.play("good")
-	local winner = slide(Rides.OPEN_SECONDS - REST, id, function(index)
+	local winner = slide((Rides.OPEN_SECONDS - REST) / pace, id, function(index)
 		local ride = if index == WINNER then prize else Rides.rollRide(prize.chest, roll)
 		return addCard(index, Colors.rarities[ride.rarity], Rarities[ride.rarity].name, function(card)
 			local isKnown = index ~= WINNER and table.find(owned, ride.name) ~= nil
@@ -172,6 +186,82 @@ function CaseStrip.play(prize: Rides.Ride, owned: { string })
 	end
 	Sounds.play(if prize.chest >= 4 or prize.rarity >= 5 then "rare" else "good")
 	task.wait(SHOW_SECONDS)
+	if playing == id then
+		frame.Visible = false
+		track:ClearAllChildren()
+	end
+end
+
+-- One card for each spin of a bundle. They turn over one by one until the wheel is done.
+function CaseStrip.playMany(prizes: { Prize }, isFast: boolean)
+	playing += 1
+	local id = playing
+	local rows = math.ceil(#prizes / PER_ROW)
+	fit(rows * (SMALL + GAP) + GAP - 24)
+	frame.Visible = true
+	Ui.pop(frame, 0.85)
+	title.Text = `{#prizes} spins!`
+	title.TextColor3 = Ui.CREAM
+	track:ClearAllChildren()
+	track.Position = UDim2.new()
+	marker.Visible = false
+	local cards = {}
+	for index = 1, #prizes do
+		local column, row = (index - 1) % PER_ROW, (index - 1) // PER_ROW
+		local card = Ui.make("Frame", track, {
+			Name = `Card{index}`,
+			Position = UDim2.new(column / PER_ROW, GAP / 2, 0, GAP + row * (SMALL + GAP)),
+			Size = UDim2.new(1 / PER_ROW, -GAP, 0, SMALL),
+			BackgroundColor3 = Ui.CARD,
+			BorderSizePixel = 0,
+		})
+		Ui.corner(card, 8)
+		Ui.make("UIStroke", card, { Color = Ui.MUTED, Thickness = 2 })
+		Ui.text(card, "?", {
+			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.fromScale(1, 1),
+			Font = Ui.TITLE,
+			TextSize = 34,
+			TextColor3 = Ui.MUTED,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+		cards[index] = card
+	end
+	local gap = (Rides.SPIN_SECONDS + Rides.OPEN_SECONDS) / (if isFast then Rides.FAST else 1) / (#prizes + 1)
+	for index, prize in prizes do
+		task.wait(gap)
+		if playing ~= id then
+			return
+		end
+		local ride, card = Rides.find(prize.name) :: Rides.Ride, cards[index]
+		local color = Colors.rarities[ride.rarity]
+		for _, child in card:GetChildren() do
+			if child:IsA("TextLabel") then
+				child:Destroy()
+			elseif child:IsA("UIStroke") then
+				child.Color = color
+			end
+		end
+		Pictures.ride(card, ride, true, SMALL - 22)
+		Ui.text(
+			card,
+			if prize.isNew then `New! {Rarities[ride.rarity].name}` else `+{Chests[ride.chest].coins} coins`,
+			{
+				AutomaticSize = Enum.AutomaticSize.None,
+				Position = UDim2.new(0, 0, 1, -21),
+				Size = UDim2.new(1, 0, 0, 20),
+				TextSize = 14,
+				TextWrapped = false,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextColor3 = if prize.isNew then color else Ui.MUTED,
+			}
+		)
+		title.Text = `{prize.name}  ({Chests[ride.chest].name} Chest)`
+		title.TextColor3 = Chest.color(ride.chest)
+		Ui.pop(card, 1.15)
+		Sounds.play(if ride.chest >= 4 then "rare" else "click")
+	end
+	task.wait(BUNDLE_SECONDS)
 	if playing == id then
 		frame.Visible = false
 		track:ClearAllChildren()

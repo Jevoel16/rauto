@@ -57,7 +57,7 @@ local ABOUT = {
 	basket = "Carry more mushrooms.",
 	lens = "Marks warning signs on what you pick.",
 	cauldron = "Stands in your garden. Turns toxic mushrooms into potions.",
-	can = "Water sprouts so they wake up sooner. Helping in other gardens pays coins.",
+	can = "Water sprouts so they wake up sooner. In other gardens it is a quarter as strong, but pays coins.",
 	musicBox = "Stands in your garden. Anyone can press it, and every mushroom dances.",
 }
 local TITLES = {
@@ -70,6 +70,7 @@ local TITLES = {
 	wheel = "Ride Wheel",
 	awards = "Achievements",
 	stats = "Your stats",
+	yard = "Your yard",
 	tester = "Tester",
 }
 local TOP = 52
@@ -83,6 +84,7 @@ local BANDS = {
 	wheel = Ui.ORANGE,
 	rides = Ui.ORANGE,
 	basket = Ui.RED,
+	yard = Ui.RED,
 }
 -- The pages of the book, next to each other at the top.
 local TABS = {
@@ -101,6 +103,7 @@ local FILTERS: { [string]: { string } } = {
 	potions = { Finder.ALL, "Attack", "Defense", "Health", "Yours", "Others'" },
 	rides = { Finder.ALL, "Brooms", "Boars" },
 	awards = { Finder.ALL, "To do", "Done" },
+	yard = { Finder.ALL, "Tasty", "Stinkers" },
 }
 
 export type Page =
@@ -115,6 +118,7 @@ export type Page =
 	| "wheel"
 	| "awards"
 	| "stats"
+	| "yard"
 	| "tester"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
@@ -139,21 +143,29 @@ local sheet = 1
 local drawn = ""
 -- The chest whose rides are shown on the wheel page. 0 is none.
 local openChest = 0
+local isFast = false
 -- The potion waiting for a second press, because it would end the running one.
 local replacing: string? = nil
 
-local function effects(number: number, entry: any): string
+-- What a kind is good for. Each one can grow up tasty or toxic, except the secret one.
+local function effects(number: number, entry: any): (string, string)
 	local kind = Kinds[number]
 	local rarity = Rarities[kind.rarity]
+	local tasty = `Tasty: earns {shorten(rarity.income)}/s, sells for {shorten(rarity.price)}`
+	if kind.rarity == #Rarities then
+		return tasty, "Never toxic"
+	elseif not entry or not entry.brewed then
+		return tasty, "Toxic: brew one to find out"
+	end
 	local weakest, strongest = Brew.range(kind.rarity)
-	local brew = if entry and entry.brewed then `{weakest}% to {strongest}% ward` else "?"
-	return `Tasty: +{shorten(rarity.income)}/s   Toxic: {brew}`
+	return tasty, `Toxic: potion, debuffs {weakest}% to {strongest}% weaker`
 end
 
 -- Only what the player knows can be searched, so a search never gives an effect away.
 local function kindEntry(number: number, entry: any): Finder.Entry
 	local rarity = Rarities[Kinds[number].rarity].name
-	return { words = { Kinds[number].name, rarity, effects(number, entry) }, tags = { rarity } }
+	local tasty, toxic = effects(number, entry)
+	return { words = { Kinds[number].name, rarity, tasty, toxic }, tags = { rarity } }
 end
 
 local function row(order: number, parent: Instance?): Frame
@@ -258,7 +270,8 @@ local function drawBasket(state: any)
 		})
 		Ui.list(words, 4).VerticalAlignment = Enum.VerticalAlignment.Center
 		Ui.text(words, kind.name, { LayoutOrder = 1, TextSize = 18 })
-		Ui.text(words, `{Rarities[kind.rarity].name}. {effects(mushroom.kind, entry)}`, {
+		local tasty, toxic = effects(mushroom.kind, entry)
+		Ui.text(words, `{Rarities[kind.rarity].name}. {tasty}. {toxic}.`, {
 			LayoutOrder = 2,
 			TextColor3 = Ui.MUTED,
 		})
@@ -462,12 +475,65 @@ local function addSpeed(order: number, state: any)
 			break
 		end
 	end
-	Ui.text(card, `{nextGoal} Boots are in the Shop.`, { LayoutOrder = 4, TextColor3 = Ui.MUTED })
+	local help = if state.speed < most
+		then "Boots are in the Shop."
+		else "Past the best boots, only a ride or a potion helps."
+	Ui.text(card, `{nextGoal} {help}`, { LayoutOrder = 4, TextColor3 = Ui.MUTED })
 	local felt = math.round(pace.debuffs * 100)
 	Ui.text(card, `You feel {felt}% of every debuff. A Leaf Charm or a brewed potion makes it less.`, {
 		LayoutOrder = 5,
 		TextColor3 = Ui.MUTED,
 	})
+end
+
+-- Everyone who walks around in the yard. Stinkers first, because they only take up room, then the best ones.
+local function drawYard(state: any)
+	local isFull = #state.basket >= state.basketSize
+	local note = if #state.yard.walkers == 0
+		then "Nobody walks here right now."
+		elseif isFull then "Your basket is full. Make room before you take one out."
+		elseif Extras.fights then "Pick one to put in your basket. It wants to stay, so you have to win a fight first."
+		else "Pick one to put in your basket."
+	Ui.text(content, note, { TextColor3 = if isFull then Ui.RED else Ui.MUTED })
+	local walkers = table.clone(state.yard.walkers)
+	table.sort(walkers, function(a, b)
+		local first, second = Kinds[a.kind].rarity, Kinds[b.kind].rarity
+		if a.isToxic ~= b.isToxic then
+			return a.isToxic
+		elseif first ~= second then
+			return first > second
+		end
+		return a.id < b.id
+	end)
+	local shown = 0
+	for order, walker in walkers do
+		local kind = Kinds[walker.kind]
+		local rarity = Rarities[kind.rarity]
+		local tag = if walker.isToxic then "Stinkers" else "Tasty"
+		if not Finder.keeps(FindBar.find(), { words = { kind.name, rarity.name }, tags = { tag } }) then
+			continue
+		end
+		shown += 1
+		local holder, column = pictureLine(row(order), 84, 84)
+		Pictures.mushroom(holder, walker.kind, MushroomModel.PORTRAIT_LOOKS, 84)
+		Ui.text(column, kind.name, { LayoutOrder = 1, TextSize = 18, TextColor3 = Colors.rarities[kind.rarity] })
+		local does = if walker.isToxic then "Stinker, earns nothing. Brew it!" else `+{shorten(rarity.income)}/s`
+		Ui.text(column, `{rarity.name}. {does}`, {
+			LayoutOrder = 2,
+			TextColor3 = if walker.isToxic then Ui.TOXIC else Ui.CREAM,
+		})
+		Ui.button(column, "Take out", if isFull then Ui.MUTED else Ui.AMBER, function()
+			Act:FireServer("takeOut", walker.id)
+			if not isFull then
+				-- The page would cover the fight.
+				Panel.show("closed")
+			end
+		end).LayoutOrder =
+			3
+	end
+	if shown == 0 and #walkers > 0 then
+		sayNothingFound()
+	end
 end
 
 local function drawStats(state: any)
@@ -583,7 +649,11 @@ local function drawNotebook(state: any)
 	end)
 	local sheets = math.max(1, math.ceil(#found / PER_SHEET))
 	sheet = math.clamp(sheet, 1, sheets)
-	Ui.text(content, `Found {total} of {#Kinds}. Brew a toxic one to learn its potion.`, { TextColor3 = Ui.MUTED })
+	Ui.text(
+		content,
+		`Found {total} of {#Kinds}. The same kind can grow up tasty or toxic, and its signs tell which.`,
+		{ TextColor3 = Ui.MUTED }
+	)
 	if #found == 0 and total > 0 then
 		sayNothingFound()
 	end
@@ -594,7 +664,7 @@ local function drawNotebook(state: any)
 		BackgroundTransparency = 1,
 	})
 	Ui.make("UIGridLayout", grid, {
-		CellSize = UDim2.new(0.5, -4, 0, 184),
+		CellSize = UDim2.new(0.5, -4, 0, 226),
 		CellPadding = UDim2.fromOffset(8, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
@@ -613,7 +683,9 @@ local function drawNotebook(state: any)
 			TextSize = 14,
 			TextColor3 = Colors.rarities[kind.rarity],
 		})
-		Ui.text(card, effects(number, state.notebook[tostring(number)]), { LayoutOrder = 4, TextSize = 14 })
+		local tasty, toxic = effects(number, state.notebook[tostring(number)])
+		Ui.text(card, tasty, { LayoutOrder = 4, TextSize = 14 })
+		Ui.text(card, toxic, { LayoutOrder = 5, TextSize = 14, TextColor3 = Ui.MUTED })
 	end
 	if sheets > 1 then
 		local turner = strip(content :: any, 2)
@@ -686,6 +758,12 @@ local function drawTester(state: any)
 			button = `+{Profile.TESTER_ROLLS} spins`,
 			text = `{countSpins(state)} spins for the ride wheel`,
 		},
+		{
+			id = "stats",
+			button = `+{Profile.TESTER_STATS} to every fight stat`,
+			text = `Attack {state.fight.attack}, defense {state.fight.defense}, health {state.fight.health}. `
+				.. `The most is {Fight.MOST_POINTS}`,
+		},
 		{ id = "potion", button = "+1 Speed Potion", text = `{market} in your potions` },
 		{
 			id = "basket",
@@ -693,6 +771,18 @@ local function drawTester(state: any)
 			text = `Big Basket is {if state.hasBigBasket then "on" else "off"}, until you leave`,
 		},
 	}
+	if Extras.rides then
+		table.insert(
+			choices,
+			{ id = "rides", button = "Get all rides", text = `You have {#state.rides} of {RIDE_COUNT} rides` }
+		)
+	end
+	if Extras.quiz then
+		table.insert(
+			choices,
+			{ id = "quiz", button = "Start the quiz now", text = "For everyone on this server, in 30 seconds" }
+		)
+	end
 	if Extras.portals then
 		table.insert(
 			choices,
@@ -847,10 +937,20 @@ local function drawWheel(state: any)
 	end
 	local total = countSpins(state)
 	local spins = row(1)
-	local spin = Ui.button(spins, `Spin  ({total} left)`, if total > 0 then Ui.AMBER else Ui.MUTED, function()
-		Act:FireServer("roll")
-	end)
-	spin.LayoutOrder = 1
+	Ui.text(spins, if total == 1 then "1 spin left" else `{total} spins left`, { LayoutOrder = 1, TextSize = 18 })
+	local buttons = strip(spins, 2)
+	for order, count in Rides.BUNDLES do
+		local color = if total >= count then Ui.AMBER else Ui.MUTED
+		Ui.button(buttons, if count == 1 then "Spin" else `Spin {count}x`, color, function()
+			Act:FireServer("roll", count, isFast)
+		end).LayoutOrder =
+			order
+	end
+	Ui.button(buttons, if isFast then "Speed: 2x" else "Speed: 1x", if isFast then Ui.GREEN else Ui.CREAM, function()
+		isFast = not isFast
+		Panel.draw(latest, latestResults)
+	end).LayoutOrder = #Rides.BUNDLES
+		+ 1
 
 	-- Above the buy button: Roblox requires the odds to be seen before paying.
 	local chests = row(2)
@@ -866,7 +966,11 @@ local function drawWheel(state: any)
 		addChestTile(grid, index, won)
 	end
 	if Extras.quiz then
-		Ui.text(chests, "Pass the daily quiz to get a free spin.", { LayoutOrder = 3, TextColor3 = Ui.MUTED })
+		Ui.text(
+			chests,
+			"Every right answer in the daily quiz is a free spin.",
+			{ LayoutOrder = 3, TextColor3 = Ui.MUTED }
+		)
 	end
 	if state.mayBuyRolls and isSold("rideRoll") then
 		addPurchase(row(3), 1, "rideRoll")
@@ -1045,8 +1149,10 @@ local function contents(state: any, friend: Player?): any
 		}
 	elseif page == "stats" then
 		return { state.speed, state.pace, state.fight }
+	elseif page == "yard" then
+		return { state.yard.walkers, #state.basket, state.basketSize }
 	elseif page == "tester" then
-		return { state.coins, state.rolls, state.potions, state.hasBigBasket }
+		return { state.coins, state.rolls, state.potions, state.hasBigBasket, state.fight, #state.rides }
 	elseif page == "stall" then
 		return { stall, state.coins }
 	elseif page == "notebook" then
@@ -1054,7 +1160,7 @@ local function contents(state: any, friend: Player?): any
 	elseif page == "signs" then
 		return { latestResults, math.ceil(state.secondsToChange / 60) }
 	elseif page == "wheel" then
-		return { state.rolls, state.mayBuyRolls, state.rides, openChest }
+		return { state.rolls, state.mayBuyRolls, state.rides, openChest, isFast }
 	elseif page == "awards" then
 		return { state.awards }
 	elseif page == "rides" then
@@ -1069,6 +1175,8 @@ local function hasSearch(state: any): boolean
 		return #state[page] > 0
 	elseif page == "notebook" then
 		return next(state.notebook) ~= nil
+	elseif page == "yard" then
+		return #state.yard.walkers > 0
 	end
 	return FILTERS[page] ~= nil
 end
@@ -1111,6 +1219,8 @@ function Panel.draw(state: any, results: { Result })
 		drawPotions(state, friend)
 	elseif page == "stats" then
 		drawStats(state)
+	elseif page == "yard" then
+		drawYard(state)
 	elseif page == "tester" then
 		drawTester(state)
 	elseif page == "stall" then
@@ -1181,6 +1291,8 @@ function Panel.refresh()
 		then
 			Panel.show("closed")
 		end
+	elseif page == "yard" and not Stations.isInGarden(player) then
+		Panel.show("closed")
 	elseif page == "potions" or page == "basket" then
 		Panel.draw(latest, latestResults)
 	end

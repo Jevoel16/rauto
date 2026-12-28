@@ -139,3 +139,10 @@
 **Options:** big maps made by hand in Studio, or terrain written by a script when a portal opens.
 **Choice:** the script. Every world is new, the map file stays small, and the land is gone again after the trip.
 **Trade-off:** nothing in these worlds is placed by hand, so they have no special landmarks.
+
+## Don't Wake the Mushroom: debuffs that everyone feels
+
+**Problem:** a fast player with a charm didn't notice the sections. The cold needed 12 seconds, and crossing a section takes 4.
+**Options:** a limit on protection, or stronger debuffs with a weaker charm.
+**Choice:** stronger debuffs, a charm of at most 40%, and cold within 3 seconds. Keepers feel the same slowdown, so the speed on each sign is still enough.
+**Trade-off:** the charm that players already bought protects less than before.

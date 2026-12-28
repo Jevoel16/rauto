@@ -31,9 +31,12 @@ local Trade = require(ReplicatedStorage.Shared.Trade)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local shorten = require(ReplicatedStorage.Shared.shorten)
 
+local Badges = require(script.Badges)
+local Barriers = require(script.Barriers)
 local Boards = require(script.Boards)
 local Body = require(script.Body)
 local Carry = require(script.Carry)
+local Credits = require(script.Credits)
 local Field = require(script.Field)
 local Fights = require(script.Fights)
 local Gardens = require(script.Gardens)
@@ -181,6 +184,7 @@ local function collectAwards(player: Player, session: PlayerSession)
 		names[index] = award.name
 		coins += award.coins
 	end
+	Badges.give(player, session.profile.awards)
 	Remotes.Notice:FireClient(player, { kind = "award", names = names, coins = coins })
 end
 
@@ -229,6 +233,10 @@ local function publish(player: Player, session: PlayerSession)
 				seconds = if pot.status == "sprouting" then pot.seconds else 1,
 			}
 	end
+	local walkers = {}
+	for index, walker in profile.garden.yard do
+		walkers[index] = { id = walker.id, kind = walker.kind, isToxic = walker.poisonous }
+	end
 	Remotes.State:FireClient(player, {
 		coins = profile.coins,
 		speed = math.floor(Profile.walkSpeed(profile, session.boosts, session.ride) + 0.5),
@@ -246,7 +254,7 @@ local function publish(player: Player, session: PlayerSession)
 		boosts = session.boosts,
 		fight = profile.fight,
 		pots = pots,
-		yard = { count = #profile.garden.yard, room = Garden.room(profile.garden) },
+		yard = { count = #profile.garden.yard, room = Garden.room(profile.garden), walkers = walkers },
 		gardenLevels = profile.garden.levels,
 		income = Garden.income(profile.garden),
 		hasCauldron = Profile.equipment(profile, "cauldron") > 0,
@@ -575,7 +583,11 @@ function actions.ride(player, session, name)
 	end
 end
 
-function actions.roll(player, session): boolean?
+-- count: one of Rides.BUNDLES. isFast: at double speed.
+function actions.roll(player, session, count, isFast): boolean?
+	if not table.find(Rides.BUNDLES, count) then
+		return nil
+	end
 	if not Extras.rides or not Stations.isNear(player, "Wheel") then
 		say(player, "Go to the wheel behind the gardens to spin.", "plain")
 		return nil
@@ -583,29 +595,50 @@ function actions.roll(player, session): boolean?
 	if os.clock() < session.spinsAgainAt then
 		return nil
 	end
-	local profile, ride, isNew = Profile.roll(session.profile, session.rollPolicy == "allowed", roll)
-	if not profile or not ride then
-		say(player, "You don't have a spin to use.", "plain")
+	local mayUsePaid = session.rollPolicy == "allowed"
+	local rolls = session.profile.rolls
+	if rolls.free + (if mayUsePaid then rolls.paid else 0) < count then
+		say(player, if count == 1 then "You don't have a spin to use." else `You need {count} spins for that.`, "plain")
 		return nil
 	end
+	local profile = session.profile
+	local rides, prizes, newCount, coins = {}, {}, 0, 0
+	for index = 1, count do
+		local after, ride, isNew = Profile.roll(profile, mayUsePaid, roll)
+		assert(after and ride, "the spins were counted before")
+		profile, rides[index] = after, ride
+		prizes[index] = { name = ride.name, isNew = isNew }
+		if isNew then
+			newCount += 1
+		else
+			coins += Chests[ride.chest].coins
+		end
+	end
+	local best = Rides.best(rides)
 	-- Settled and saved before the wheel turns, so leaving halfway loses nothing.
 	session.profile = profile
 	task.spawn(save, player, session)
-	local opensIn = Rides.SPIN_SECONDS + Rides.OPEN_SECONDS
+	local opensIn = (Rides.SPIN_SECONDS + Rides.OPEN_SECONDS) / (if isFast == true then Rides.FAST else 1)
 	session.spinsAgainAt = os.clock() + opensIn + 1
 	Remotes.Notice:FireAllClients({
 		kind = "spin",
 		userId = player.UserId,
-		landing = Rides.landing(ride.chest, roll),
-		ride = ride.name,
+		landing = Rides.landing(best.chest, roll),
+		ride = best.name,
+		prizes = prizes,
+		isFast = isFast == true,
 	})
 	task.delay(opensIn, function()
 		if playing(player) ~= session then
 			return
 		end
-		local chest = Chests[ride.chest]
-		local name = `{ride.name} ({Rarities[ride.rarity].name})`
-		if isNew then
+		local chest = Chests[best.chest]
+		local name = `{best.name} ({Rarities[best.rarity].name})`
+		if count > 1 then
+			Body.pose(player, if newCount > 0 then "cheer" else "none")
+			local what = if newCount == 1 then "1 new ride" else `{newCount} new rides`
+			say(player, `{count} spins: {what} and {shorten(coins)} coins. The best was {name}.`, "good")
+		elseif newCount > 0 then
 			Body.pose(player, "cheer")
 			say(player, `{chest.name} Chest: you got {name}!`, "good")
 		else
@@ -637,6 +670,13 @@ function actions.tester(player, session, what)
 			task.spawn(Portals.open)
 		else
 			say(player, "There are already as many portals as can be open.", "plain")
+		end
+	elseif what == "quiz" then
+		if Extras.quiz and Quizzes.openTest() then
+			session.profile = Profile.giveTester(session.profile, what, "") or session.profile
+			say(player, "The quiz starts in 30 seconds. Tap Quiz to join.", "good")
+		else
+			say(player, "A quiz is on already, or the daily one starts soon.", "plain")
 		end
 	else
 		local profile = Profile.giveTester(session.profile, what, HttpService:GenerateGUID(false))
@@ -789,7 +829,7 @@ local function onSecret(news: string, finder: Player?)
 	})
 end
 
--- In a secret world nothing is theirs yet, so it doesn't need room in the basket.
+-- Nothing in a secret world is theirs yet. The portal knows how much they can carry home.
 local function pickInWorld(player: Player, session: PlayerSession, mushroom: Mushroom.Mushroom): boolean
 	if not Portals.found(player, mushroom) then
 		return false
@@ -841,17 +881,16 @@ local function onPick(player: Player, mushroom: Mushroom.Mushroom, section: numb
 	return true
 end
 
--- Puts everything that isn't home yet back on the path. Returns how many there were.
-local function loseFresh(player: Player, session: PlayerSession): number
+-- Everything that isn't home yet is gone. Only the secret one hides again. Returns how many there were.
+local function loseFresh(session: PlayerSession): number
 	local count = 0
-	local character = player.Character
-	local at = if character then character:GetPivot().Position else nil
-	for id, section in table.clone(session.fresh) do
+	for id in table.clone(session.fresh) do
 		local mushroom = session.basket[id]
-		session.basket[id], session.fresh[id] = nil, nil
-		if mushroom and at then
-			-- In a row, so every one can be picked up.
-			Field.drop(mushroom, at + Vector3.new(count * 3, 0, 0), Path.sectionAt(at.X, at.Z) or section)
+		if mushroom and mushroom.rarity == Mushroom.SECRET then
+			session.basket[id], session.fresh[id] = nil, nil
+			Field.hideAgain(mushroom)
+		else
+			takeFromBasket(session, id, "lost")
 		end
 		count += 1
 	end
@@ -863,7 +902,7 @@ local function onCaught(player: Player, from: Vector3)
 	if not session then
 		return
 	end
-	local count = loseFresh(player, session)
+	local count = loseFresh(session)
 	getOff(session)
 	session.stunnedUntil = os.clock() + Keeper.STUN_SECONDS
 	session.profile = Profile.tally(session.profile, "caught")
@@ -968,6 +1007,16 @@ local function takeOut(player: Player, session: PlayerSession, id: number)
 	publish(player, session)
 end
 
+function actions.takeOut(player, session, id)
+	if type(id) ~= "number" then
+		return
+	elseif not Stations.isInGarden(player) then
+		say(player, "Stand in your garden to take one out.", "plain")
+		return
+	end
+	takeOut(player, session, id)
+end
+
 function actions.bonk(player): boolean?
 	if Fights.isOn(player) then
 		Body.pose(player, "bonk")
@@ -1006,7 +1055,7 @@ local function spawnCharacter(player: Player)
 	humanoid.Died:Once(function()
 		Fights.flee(player)
 		-- Or a reset would be the fastest way home.
-		loseFresh(player, session)
+		loseFresh(session)
 		Keepers.forget(player)
 		getOff(session)
 		task.wait(Players.RespawnTime)
@@ -1097,6 +1146,8 @@ local function onJoin(player: Player)
 		say(player, "Every garden here is taken. Join another server to get one.", "plain")
 		session.profile = Profile.learnStep(session.profile, "skipped")
 	end
+	-- Also what they reached before a badge existed.
+	Badges.give(player, session.profile.awards)
 	spawnCharacter(player)
 	if earned > 0 then
 		say(player, `Welcome back! Your garden earned {shorten(earned)} coins while you were away.`, "good", "coins")
@@ -1119,7 +1170,9 @@ local function onLeave(player: Player)
 	Travel.forget(player)
 	Keepers.forget(player)
 	brews[player] = nil
+	Badges.forget(player)
 	Fights.flee(player)
+	loseFresh(session)
 	if wasPlaying then
 		pendingSaves += 1
 		Saves.finish(player.UserId, session.token, final)
@@ -1127,12 +1180,14 @@ local function onLeave(player: Player)
 	end
 end
 
+Barriers.setUp()
 local hasMeshes = MeshMaker.setUp()
 -- Looks must never stop the game from starting.
 local isDressed, problem = pcall(Scenery.setUp, hasMeshes)
 if not isDressed then
 	warn(`The scenery is unfinished: {problem}`)
 end
+Credits.build()
 if Extras.rides then
 	WheelStand.build()
 end
@@ -1171,19 +1226,13 @@ Gardens.setUp({
 		plantInPot(player, session, first, pot)
 		publish(player, session)
 	end,
-	takeOut = function(player, id)
-		local session = playing(player)
-		if session then
-			takeOut(player, session, id)
-		end
-	end,
 	water = function(helper, owner, pot)
 		local session, theirs = playing(helper), playing(owner)
 		local one = theirs and theirs.profile.garden.pots[pot]
 		if not session or not theirs or not one or one.status ~= "sprouting" then
 			return false
 		end
-		local percent = Profile.equipment(session.profile, "can")
+		local percent = Garden.waterPercent(Profile.equipment(session.profile, "can"), helper == owner)
 		local profile = Profile.water(theirs.profile, pot, os.time(), percent)
 		if not profile then
 			return false
@@ -1195,7 +1244,12 @@ Gardens.setUp({
 		else
 			local thanked, coins = Profile.thank(session.profile, one.kind)
 			session.profile = thanked
-			say(helper, `You helped {owner.DisplayName}. +{shorten(coins)} coins.`, "good", "coins")
+			say(
+				helper,
+				`You helped {owner.DisplayName}: {percent}% less to wait. +{shorten(coins)} coins.`,
+				"good",
+				"coins"
+			)
 			say(
 				owner,
 				`{helper.DisplayName} watered your {Kinds[one.kind].name}: {percent}% less to wait.`,
@@ -1260,14 +1314,13 @@ local function tellPortal(news: string, player: Player?, details: { [string]: an
 	Remotes.Notice:FireAllClients(details)
 end
 
-local function onHuntEnded(player: Player, status: Hunt.Status, found: { Mushroom.Mushroom })
+local function onHuntEnded(player: Player, status: Hunt.Status, found: { Mushroom.Mushroom }, most: number)
 	local session = playing(player)
 	if not session then
 		return
 	end
-	tellPortal(status, player, { userId = player.UserId, found = #found, most = #Hunt.RARITIES })
+	tellPortal(status, player, { userId = player.UserId, found = #found, most = most })
 	if Hunt.keeps(status) then
-		-- Even more than the basket holds. Nothing new fits in until there is room again.
 		for _, mushroom in found do
 			nextMushroomId += 1
 			session.basket[nextMushroomId] = mushroom
@@ -1287,16 +1340,23 @@ if Extras.portals then
 		entered = function(player, section)
 			local session = playing(player)
 			if not session or brews[player] or Tutorial.isOn(session.profile.tutorial) then
-				return false
+				return nil
 			elseif next(session.fresh) then
 				-- Whoever runs from a keeper can't slip out through a door.
 				say(player, "Bring your mushroom home first. The portal waits.", "plain")
-				return false
+				return nil
 			end
+			-- First, because a ride can have its own basket slots.
 			getOff(session)
+			local most = Hunt.most(basketSize(session) - basketCount(session))
+			if most == 0 then
+				say(player, "Your basket is full. Make room first, the portal waits.", "bad")
+				publish(player, session)
+				return nil
+			end
 			session.profile = Profile.tally(session.profile, "portals")
-			tellPortal("entered", player, { section = section, userId = player.UserId })
-			return true
+			tellPortal("entered", player, { section = section, userId = player.UserId, most = most })
+			return most
 		end,
 		ended = onHuntEnded,
 		bringHome = function(player)
@@ -1325,14 +1385,13 @@ Quizzes.setUp(function(player, placing)
 		return
 	end
 	session.profile = profile
+	local spins = if prize.rolls == 1 then "1 wheel spin" else `{prize.rolls} wheel spins`
 	if placing.isWinner then
 		Body.pose(player, "cheer")
-		say(player, `You won the quiz! +{prize.coins} coins and a free spin on the ride wheel.`, "good", "coins")
+		say(player, `You won the quiz! +{prize.coins} coins and {spins}.`, "good", "coins")
 	elseif prize.rolls > 0 then
 		Body.pose(player, "cheer")
-		say(player, `You passed! +{prize.coins} coins and a free spin on the ride wheel.`, "good", "coins")
-	elseif prize.coins > 0 then
-		say(player, `{placing.correct} right: +{prize.coins} coins.`, "good", "coins")
+		say(player, `{placing.correct} right: +{prize.coins} coins and {spins}.`, "good", "coins")
 	end
 	publish(player, session)
 	task.spawn(save, player, session)

@@ -14,7 +14,9 @@ local function always(value: number)
 end
 
 assert(Mushroom.next("growing", "picked") == "held", "a pick puts it in the basket")
-assert(Mushroom.next("held", "lost") == "growing", "a keeper puts it back on the path")
+assert(Mushroom.next("held", "lost") == "gone", "a keeper leaves nothing of it")
+assert(Mushroom.next("held", "escaped") == "growing", "but the secret one hides again")
+assert(Mushroom.next("gone", "escaped") == nil, "and only out of a basket")
 assert(Mushroom.next("held", "used") == "gone" and Mushroom.next("held", "dropped") == "gone", "used up")
 assert(Mushroom.next("growing", "withered") == "gone", "withers")
 assert(Mushroom.next("gone", "picked") == nil and Mushroom.next("held", "picked") == nil, "only one can have it")

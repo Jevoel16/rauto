@@ -7,7 +7,9 @@ local QuizBank = require(script.Parent.QuizBank)
 
 local Notice = ReplicatedStorage.Remotes.Notice
 
-local TEST_LOBBY_SECONDS = 15
+local TEST_LOBBY_SECONDS = 30
+-- A quiz for testers takes about 7 minutes, and the daily one comes first.
+local KEEP_FREE_SECONDS = 720
 
 local Quizzes = {}
 
@@ -32,18 +34,22 @@ local function sendAll(news: string?)
 	end
 end
 
-local function open(seconds: number)
+local function open(seconds: number, day: number)
 	local now = os.time()
-	local questions = Quiz.pick(QuizBank.QUESTIONS, QuizBank.PHOTOS, Quiz.day(now), roll)
+	local questions = Quiz.pick(QuizBank.QUESTIONS, QuizBank.PHOTOS, day, roll)
 	show = Quiz.open(show, questions, now + seconds)
 	isReminded = seconds <= Quiz.REMIND_SECONDS
 	sendAll("opened")
 end
 
-function Quizzes.openTest()
-	if show.status == "idle" then
-		open(TEST_LOBBY_SECONDS)
+-- Starts one right away. Returns false while another runs or is about to.
+function Quizzes.openTest(): boolean
+	if show.status ~= "idle" or Quiz.startsIn(os.time()) <= KEEP_FREE_SECONDS then
+		return false
 	end
+	-- Questions of another day, so it doesn't give away the ones of today.
+	open(TEST_LOBBY_SECONDS, Quiz.day(os.time()) + roll(300))
+	return true
 end
 
 function Quizzes.join(player: Player)
@@ -71,7 +77,7 @@ function Quizzes.tick()
 	if show.status == "idle" then
 		local left = Quiz.startsIn(now)
 		if left > 0 and left <= Quiz.LOBBY_SECONDS then
-			open(left)
+			open(left, Quiz.day(now))
 		end
 		return
 	end

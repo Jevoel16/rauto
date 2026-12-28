@@ -53,8 +53,8 @@ local function drawPrizes(parent: Frame)
 	)
 	Ui.text(
 		parent,
-		`Get {Quiz.LEAST_TO_PASS} right to pass and win a free spin on the ride wheel.\n`
-			.. `{Quiz.COINS_EACH} coins for each right answer, or {Quiz.TOP_PRIZE.coins} for first place. One prize a day.`,
+		`Every right answer is a free spin on the ride wheel and {Quiz.COINS_EACH} coins.\n`
+			.. `First place gets {Quiz.TOP_COINS} coins, with at least {Quiz.LEAST_TO_PASS} right. One prize a day.`,
 		{ LayoutOrder = 2, TextSize = 18, TextColor3 = Ui.AMBER }
 	)
 end
@@ -206,8 +206,8 @@ local function drawResults()
 	if mine then
 		local text = if mine.isWinner
 			then `You won with {mine.correct} right answers!`
-			elseif mine.correct >= Quiz.LEAST_TO_PASS then `You passed with {mine.correct} right. Spin the ride wheel!`
-			else `You got {mine.correct} right. {Quiz.LEAST_TO_PASS} is a pass. Try again tomorrow.`
+			elseif mine.correct == 0 then "None right this time. Try again tomorrow."
+			else `You got {mine.correct} right. Every one is a spin on the ride wheel!`
 		Ui.text(list, text, { LayoutOrder = 1, TextSize = 19, TextColor3 = Ui.TOXIC })
 	end
 end

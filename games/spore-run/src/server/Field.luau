@@ -13,8 +13,6 @@ local Signs = require(ReplicatedStorage.Shared.Signs)
 
 local PER_SECTION = 6
 local WITHER_AFTER = 240
--- One that somebody dropped lies there this long.
-local DROP_SECONDS = 25
 local PICK_DISTANCE = 16
 local CHANGE_WARNINGS_AFTER = 900
 -- The secret mushroom: how long until the first one, the least and most time between them, and how long it stays.
@@ -66,9 +64,6 @@ end
 local function remove(entry: Growing)
 	growing[entry.spot] = nil
 	entry.model:Destroy()
-	if entry.spot.Name == "Dropped" then
-		entry.spot:Destroy()
-	end
 end
 
 local function send(entry: Growing, event: Mushroom.Event): boolean
@@ -116,6 +111,13 @@ local function grow(spot: BasePart, section: number, mushroom: Mushroom.Mushroom
 	if isSecret then
 		model:ScaleTo(0.7)
 		model:SetAttribute("Secret", true)
+	elseif section == 0 then
+		-- Nothing shines in a secret world, or everyone would see them from afar.
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and part.Material == Enum.Material.Neon then
+				part.Material = Enum.Material.SmoothPlastic
+			end
+		end
 	elseif mushroom.rarity >= 3 then
 		local light = Instance.new("PointLight")
 		light.Color = Colors.rarities[mushroom.rarity]
@@ -157,24 +159,29 @@ local function fill(section: number, most: number)
 	end
 end
 
--- Puts a mushroom back on the path where a keeper caught its owner. Anyone can take it.
-function Field.drop(mushroom: Mushroom.Mushroom, position: Vector3, section: number)
-	local status = Mushroom.next(mushroom.status, "lost")
+-- The secret mushroom slips away from whoever lost it, to a new place somewhere past Haze Hollow.
+function Field.hideAgain(mushroom: Mushroom.Mushroom)
+	local status = Mushroom.next(mushroom.status, "escaped")
 	if not status then
 		return
 	end
+	local places = {}
+	for section = SECRET_FROM, #spots do
+		for _, spot in spots[section] do
+			local entry = growing[spot]
+			if not entry or entry.mushroom.rarity ~= Mushroom.SECRET then
+				table.insert(places, { spot = spot, section = section })
+			end
+		end
+	end
+	local place = places[roll(#places)]
+	-- An ordinary one makes room, so it can hide even while Spore Rain fills every spot.
+	if growing[place.spot] then
+		send(growing[place.spot], "withered")
+	end
 	mushroom.status = status
-	local spot = Instance.new("Part")
-	spot.Name = "Dropped"
-	spot.Anchored = true
-	spot.CanCollide = false
-	spot.CanTouch = false
-	spot.CanQuery = false
-	spot.Transparency = 1
-	spot.Size = Vector3.one
-	spot.Position = Vector3.new(math.clamp(position.X, -Path.HALF + 3, Path.HALF - 3), 0.3, position.Z)
-	spot.Parent = folder.Parent
-	grow(spot, section, mushroom, DROP_SECONDS)
+	grow(place.spot, place.section, mushroom, SECRET_STAYS)
+	onSecret("moved")
 end
 
 -- Hides one mushroom of each rarity in a secret world, each at its own spot. They stay until it closes.
