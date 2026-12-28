@@ -242,15 +242,6 @@ local function dressSection(index: number, section: Path.Section)
 	for _ = 1, 4 do
 		addToadstool(folder, besideWall(index), random:NextNumber(2.4, 4), wall:Lerp(rgb(236, 96, 80), 0.55))
 	end
-	-- Soft moss hides the hard edge on top of the walls.
-	for _, side in { -1, 1 } do
-		for step = 0, 11 do
-			local z = Path.startOf(index) - 6 - step * 12.5
-			local at = CFrame.new(side * (Path.HALF + 2), Path.WALL + 0.3, z)
-			local green = rgb(section.ground[1], section.ground[2], section.ground[3])
-			add(folder, "puff", at, Vector3.new(6.5, 2.2, 14), green)
-		end
-	end
 end
 
 function Scenery.setUp(hasMeshes: boolean)
