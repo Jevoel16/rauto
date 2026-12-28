@@ -129,20 +129,20 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 - The accounts in `src/server/Testers.luau` get a Tester panel in the real game: coins, spins, all rides, fight stats, a Speed Potion, the Big Basket, a portal and a quiz right away, all free.
 - The server checks the list for every press, and never sends it to a player's device.
 - Testers are left off the leaderboards. A save that took something is marked, so it stays off after the list is empty.
-- **Empty the list before opening the game to everyone.**
+- The list is empty since the public version of 2026-12-28. Add an account to test something new, and empty it again before publishing.
 
 ## Home
 
 - Forest and mountains surround home and the path, each section in its own style. Invisible walls keep players out of them. The land is written by `src/server/Mountains.luau` from the numbers in `src/shared/Land.luau`.
 - Pip runs the shop and Old Morel the merchant's stall. They look at whoever comes close and say something.
-- The Music Box plays a ukulele tune for 29 seconds. Players near that garden hear it, each on their own device.
+- The Music Box plays a ukulele tune for 29 seconds. Players near that garden hear it, each on their own device. Pressing the box again turns it off.
 - The board next to the leaderboards thanks the playtesters. The names are in `Testers.CREDITS`, which stays when the list of testers is emptied.
 - Spins go one, 5 or 10 at a time, at normal or double speed. Only the player who spins sees the wheel turn and the chest open.
 - Every achievement has a Roblox badge: see [store/badges.md](store/badges.md).
 
 ## Before publishing
 
-- Place ID: 83135250384503. Published privately on 2026-12-28.
+- Place ID: 83135250384503. Published on 2026-12-28, open to players of 16 and older.
 - Turn on **Allow Mesh / Image APIs** in Experience Settings > Security, or players see blocks instead of models.
 - Turn on **Enable Studio Access to API Services** to test saving.
 - Upload what is in `store/`: the steps, texts and images are in [store/store.md](store/store.md).

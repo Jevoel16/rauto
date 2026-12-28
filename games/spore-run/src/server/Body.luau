@@ -94,6 +94,12 @@ function Body.pose(player: Player, name: string)
 	end
 end
 
+-- The last pose that was asked for, or nil.
+function Body.poseOf(player: Player): string?
+	local pose = player.Character and player.Character:GetAttribute("Pose") :: string?
+	return if pose then string.split(pose, " ")[1] else nil
+end
+
 -- Lets other players press E on this one to see the potions for sale.
 function Body.addStall(player: Player, onOpen: (buyer: Player, seller: Player) -> ())
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")

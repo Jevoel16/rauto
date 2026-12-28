@@ -1275,6 +1275,12 @@ Gardens.setUp({
 			Body.pose(player, "dance")
 		end
 	end,
+	stopDance = function(player)
+		-- Any other pose, such as stirring, goes on.
+		if Body.poseOf(player) == "dance" then
+			Body.pose(player, "none")
+		end
+	end,
 	buy = function(player, id, isQuiet)
 		local session = playing(player)
 		-- Dodging over a pad must not cost coins.

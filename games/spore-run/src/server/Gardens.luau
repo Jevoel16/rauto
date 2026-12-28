@@ -94,6 +94,7 @@ type Handlers = {
 	water: (helper: Player, owner: Player, pot: number) -> boolean,
 	watered: (Player) -> (),
 	dance: (Player) -> (),
+	stopDance: (Player) -> (),
 }
 
 local Gardens = {}
@@ -503,12 +504,38 @@ local function showLevels(view: View, garden: Garden.Garden)
 	end
 end
 
-local function dance(view: View, player: Player)
+local function stopDance(view: View)
+	view.dancesUntil = 0
+	view.base:SetAttribute("DancesUntil", 0)
+	local prompt = view.musicBox and view.musicBox:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if prompt then
+		prompt.ActionText = "Dance"
+	end
+	for _, guest in Players:GetPlayers() do
+		if isHere(view, guest) then
+			handlers.stopDance(guest)
+		end
+	end
+end
+
+-- The first press starts the music, and the next one turns it off.
+local function dance(view: View, player: Player, prompt: ProximityPrompt)
 	local now = Workspace:GetServerTimeNow()
-	if now < view.dancesUntil or not isHere(view, player) then
+	if not isHere(view, player) then
+		return
+	elseif now < view.dancesUntil then
+		stopDance(view)
 		return
 	end
-	view.dancesUntil = now + DANCE_SECONDS
+	local untilThen = now + DANCE_SECONDS
+	view.dancesUntil = untilThen
+	prompt.ActionText = "Turn off"
+	task.delay(DANCE_SECONDS, function()
+		-- Someone may have turned it off and on again since.
+		if view.dancesUntil == untilThen then
+			stopDance(view)
+		end
+	end)
 	-- Every screen makes the Caplings dance until then.
 	view.base:SetAttribute("DancesUntil", view.dancesUntil)
 	for _, guest in Players:GetPlayers() do
@@ -532,7 +559,7 @@ local function addMusicBox(view: View)
 	prompt.MaxActivationDistance = 5
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)
-		dance(view, player)
+		dance(view, player, prompt)
 	end)
 	prompt.Parent = model:FindFirstChildWhichIsA("BasePart")
 	model.Parent = view.things

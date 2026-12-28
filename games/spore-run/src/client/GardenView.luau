@@ -386,7 +386,9 @@ local function watchPlot(child: Instance)
 		local character = player.Character
 		local isOn = (plot:GetAttribute("DancesUntil") or 0) > Workspace:GetServerTimeNow()
 		if isOn and character and (character:GetPivot().Position - plot.Position).Magnitude < HEAR_DISTANCE then
-			Sounds.playDance()
+			Sounds.playDance(plot)
+		elseif not isOn then
+			Sounds.stopDance(plot)
 		end
 	end)
 end

@@ -1,6 +1,6 @@
 -- Who gets free things to try out in the real game. Only the server knows this list.
--- Empty it before the game opens to everyone.
-local LIST = { 4068754690, 243415370 }
+-- Empty since the game is for everyone. While testing: 4068754690, 243415370.
+local LIST: { number } = {}
 
 local Testers = {}
 

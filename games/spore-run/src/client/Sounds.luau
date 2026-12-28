@@ -38,6 +38,8 @@ local Sounds = {}
 
 local output: AudioDeviceOutput
 local quizLoop: AudioPlayer? = nil
+-- The music that plays, by its garden.
+local dances: { [Instance]: AudioPlayer } = {}
 
 local function newPlayer(asset: string, volume: number): AudioPlayer
 	local player = Instance.new("AudioPlayer")
@@ -51,7 +53,7 @@ local function newPlayer(asset: string, volume: number): AudioPlayer
 	return player
 end
 
-local function playOnce(asset: string, volume: number, speed: number)
+local function playOnce(asset: string, volume: number, speed: number): AudioPlayer
 	local player = newPlayer(asset, volume)
 	player.PlaybackSpeed = speed
 	player.Ended:Once(function()
@@ -60,11 +62,20 @@ local function playOnce(asset: string, volume: number, speed: number)
 	player:Play()
 	-- In case the file never loads and Ended never fires.
 	task.delay(MOST_SECONDS, player.Destroy, player)
+	return player
 end
 
 -- Only on this screen. Whoever is close to the garden plays it on their own.
-function Sounds.playDance()
-	playOnce(DANCE, 0.6, 1)
+function Sounds.playDance(garden: Instance)
+	Sounds.stopDance(garden)
+	dances[garden] = playOnce(DANCE, 0.6, 1)
+end
+
+function Sounds.stopDance(garden: Instance)
+	if dances[garden] then
+		dances[garden]:Destroy()
+		dances[garden] = nil
+	end
 end
 
 function Sounds.play(name: string)
