@@ -14,7 +14,7 @@ local Ui = require(script.Parent.Ui)
 -- Farther ones stand still, which keeps phones fast.
 local MOVE_DISTANCE = 320
 
-type View = { marker: Instance, model: Model, at: Vector3, yaw: number, words: TextLabel }
+type View = { marker: Instance, model: Model, at: Vector3, yaw: number, words: TextLabel, drawn: Vector3 }
 
 -- Draws the keepers. The server only says where each one is and what it does.
 local KeeperView = {}
@@ -45,7 +45,7 @@ local function add(marker: Instance)
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	Ui.outline(words, 2)
-	table.insert(views, { marker = marker, model = model, at = at, yaw = math.pi, words = words })
+	table.insert(views, { marker = marker, model = model, at = at, yaw = math.pi, words = words, drawn = at })
 end
 
 local WORDS: { [Keeper.Status]: string } = { sleeping = "Zzz", waking = "!", chasing = "!!", returning = "Hmpf" }
@@ -55,11 +55,17 @@ local function move(view: View, time: number, delta: number, here: Vector3)
 	local status = view.marker:GetAttribute("Status") :: Keeper.Status
 	local before = view.at
 	view.at = view.at:Lerp(goal, math.min(1, delta * 12))
-	if (view.at - here).Magnitude > MOVE_DISTANCE then
-		return
-	end
 	view.words.Text = WORDS[status]
 	view.words.TextColor3 = if status == "sleeping" or status == "returning" then Ui.CREAM else Ui.RED
+	if (view.at - here).Magnitude > MOVE_DISTANCE then
+		-- No hops from far away, but it still has to be where it really is. The last picture would stay behind.
+		if (view.at - view.drawn).Magnitude > 0.5 then
+			view.drawn, view.yaw = view.at, math.pi
+			view.model:PivotTo(CFrame.new(view.at) * CFrame.Angles(0, math.pi, 0))
+		end
+		return
+	end
+	view.drawn = view.at
 	local way = goal - before
 	-- Asleep it looks toward home, so its face is what players see first.
 	local turn = if status ~= "sleeping" and way.Magnitude > 0.2
