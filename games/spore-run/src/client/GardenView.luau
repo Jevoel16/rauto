@@ -18,6 +18,7 @@ local MOVE_DISTANCE = 70
 local MOST_MOVING = 24
 local HEAR_DISTANCE = 60
 local LEAF = Color3.fromRGB(116, 168, 86)
+local DROPS = Color3.fromRGB(120, 200, 255)
 local DRY = Color3.fromRGB(158, 130, 98)
 
 type Creature = { model: Model, id: number, base: CFrame, at: Vector3, born: number, yaw: number, plot: BasePart }
@@ -173,8 +174,9 @@ local function moveCreatures(time: number, delta: number)
 			hop = math.abs(math.sin(age * 6)) * 2.2 * (1 - age / 2.5)
 		end
 		local lean = hop * 0.12
-		local x, z = Plot.stroll(creature.id, serverTime)
-		local nextX, nextZ = Plot.stroll(creature.id, serverTime + 0.2)
+		local level = creature.plot:GetAttribute("YardLevel") or 0
+		local x, z = Plot.stroll(creature.id, serverTime, level)
+		local nextX, nextZ = Plot.stroll(creature.id, serverTime + 0.2, level)
 		local turn = math.atan2(-(nextX - x), -(nextZ - z))
 		if (creature.plot:GetAttribute("DancesUntil") or 0) > serverTime then
 			-- Two beats a second, like the music. All of them keep the same time.
@@ -211,6 +213,51 @@ function GardenView.showPrices(coins: number)
 	end
 end
 
+local fill: Part? = nil
+local fillPad: string? = nil
+local fillSince = 0
+
+-- A light disc grows on the pad under the player until it buys, so they know it works.
+local function fillPads(time: number)
+	local plot, character = GardenView.plot(), player.Character
+	local standing: BasePart? = nil
+	if plot and character then
+		local place = plot.CFrame:PointToObjectSpace(character:GetPivot().Position)
+		local id = Plot.padAt(place.X, place.Z, function(one)
+			return GardenView.pad(one) ~= nil
+		end)
+		local pad = if id then GardenView.pad(id) else nil
+		standing = if pad and pad.Color == LEAF then pad else nil
+	end
+	local id = if standing then standing:GetAttribute("Pad") :: string else nil
+	if id ~= fillPad then
+		fillPad, fillSince = id, time
+	end
+	if not standing then
+		if fill then
+			fill:Destroy()
+			fill = nil
+		end
+		return
+	end
+	local disc = fill
+		or Ui.make("Part", Workspace, {
+			Name = "PadFill",
+			Shape = Enum.PartType.Cylinder,
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Color = Ui.AMBER,
+			Material = Enum.Material.SmoothPlastic,
+		})
+	fill = disc
+	local width = math.max(0.2, math.clamp((time - fillSince) / Plot.STAND_SECONDS, 0, 1) * Plot.PAD_WIDTH)
+	disc.Size = Vector3.new(0.34, width, width)
+	disc.CFrame = standing.CFrame * CFrame.new(0.05, 0, 0)
+end
+
 -- Coins fly up, with how many there were.
 function GardenView.collected(coins: number)
 	local basket = GardenView.basket()
@@ -236,6 +283,8 @@ function GardenView.collected(coins: number)
 end
 
 function GardenView.built()
+	-- Starts over, for someone who stays to buy the next one.
+	fillSince = os.clock() + 0.8
 	local character = player.Character
 	Sounds.play("rare")
 	if character then
@@ -263,6 +312,16 @@ function GardenView.setUp()
 	end)
 	task.spawn(function()
 		for _, plot in Workspace:WaitForChild("Map"):WaitForChild("Gardens"):GetChildren() do
+			plot:GetAttributeChangedSignal("Watered"):Connect(function()
+				local index = tonumber(string.match(plot:GetAttribute("Watered") or "", "^%d+"))
+				local spot = index and Plot.POTS[index]
+				if spot then
+					local at = (plot :: BasePart).CFrame * CFrame.new(spot.x, 2.6, spot.z)
+					for delay = 0.3, 1.1, 0.4 do
+						task.delay(delay, Motion.puff, at.Position, DROPS, 10)
+					end
+				end
+			end)
 			plot:GetAttributeChangedSignal("DancesUntil"):Connect(function()
 				local character = player.Character
 				local isOn = (plot:GetAttribute("DancesUntil") or 0) > Workspace:GetServerTimeNow()
@@ -282,6 +341,7 @@ function GardenView.setUp()
 			growSprouts()
 		end
 		moveCreatures(time, delta)
+		fillPads(time)
 	end)
 end
 

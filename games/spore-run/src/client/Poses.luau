@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Riders = require(script.Parent.Riders)
+local WaterCan = require(script.Parent.WaterCan)
 
 type Turn = { [string]: CFrame }
 type Pose = { seconds: number, turn: (time: number) -> Turn }
@@ -86,7 +87,7 @@ local POSES: { [string]: Pose } = {
 }
 local BLEND = 0.18
 
-type Playing = { pose: Pose, startedAt: number, stopAt: number, joints: { [string]: any } }
+type Playing = { pose: Pose, startedAt: number, stopAt: number, joints: { [string]: any }, can: WaterCan.Can? }
 
 local Poses = {}
 
@@ -102,6 +103,15 @@ local function jointsOf(character: Model): { [string]: any }
 	return joints
 end
 
+-- A new pose takes the place of the old one, and its can goes with it.
+local function stop(character: Model)
+	local state = playing[character]
+	if state and state.can then
+		WaterCan.stop(state.can)
+	end
+	playing[character] = nil
+end
+
 local function follow(character: Model)
 	character:GetAttributeChangedSignal("Pose"):Connect(function()
 		-- "pull 3": the number makes the same pose twice in a row a new value.
@@ -110,7 +120,14 @@ local function follow(character: Model)
 		local now = os.clock()
 		if pose then
 			local joints = jointsOf(character)
-			playing[character] = { pose = pose, startedAt = now, stopAt = now + pose.seconds, joints = joints }
+			stop(character)
+			playing[character] = {
+				pose = pose,
+				startedAt = now,
+				stopAt = now + pose.seconds,
+				joints = joints,
+				can = if name == "water" then WaterCan.start(character) else nil,
+			}
 		elseif playing[character] then
 			playing[character].stopAt = now + BLEND
 		end
@@ -123,8 +140,11 @@ local function step(delta: number)
 	local now = os.clock()
 	for character, state in playing do
 		if now >= state.stopAt or not character.Parent then
-			playing[character] = nil
+			stop(character)
 			continue
+		end
+		if state.can then
+			WaterCan.move(state.can)
 		end
 		local strength = math.min(1, (now - state.startedAt) / BLEND, (state.stopAt - now) / BLEND)
 		for name, turn in state.pose.turn(now - state.startedAt) do

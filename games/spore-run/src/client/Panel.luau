@@ -948,7 +948,7 @@ function Panel.draw(state: any, results: { Result })
 	end
 	local isSearchable = hasSearch(state)
 	FindBar.show(isSearchable)
-	local top = TOP + (if isSearchable then FindBar.HEIGHT + 10 else 0)
+	local top = TOP + (if isSearchable then FindBar.height() + 10 else 0)
 	content.Position = UDim2.fromOffset(0, top)
 	content.Size = UDim2.new(1, 0, 1, -top)
 	local friend = nearestFriend()

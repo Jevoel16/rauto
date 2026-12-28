@@ -108,8 +108,12 @@ function Garden.freePot(garden: Garden): number?
 	return nil
 end
 
+function Garden.waterShare(garden: Garden): number
+	return WATER[garden.levels.water + 1]
+end
+
 function Garden.sproutSeconds(garden: Garden, rarity: number): number
-	return math.ceil(Rarities[rarity].sprout * WATER[garden.levels.water + 1])
+	return math.ceil(Rarities[rarity].sprout * Garden.waterShare(garden))
 end
 
 -- Returns nil when the pot isn't there or isn't empty.

@@ -6,15 +6,15 @@ local Ui = require(script.Parent.Ui)
 
 local HEIGHT = 40
 local BOX_WIDTH = 170
+local CHIP_HEIGHT = 34
 
 -- A search box with filters next to it. It sits outside the page, so a redraw never interrupts typing.
 local FindBar = {}
 
-FindBar.HEIGHT = HEIGHT
-
 local bar: Frame
 local box: TextBox
-local chips: ScrollingFrame
+local chips: Frame
+local layout: UIListLayout
 local find = Finder.new()
 local filters: { string } = {}
 local onChange: () -> ()
@@ -34,7 +34,10 @@ local function drawChips()
 		end)
 		chip.Name = name
 		chip.LayoutOrder = order
-		chip.TextSize = 15
+		chip.TextSize = 14
+		chip.Size = UDim2.fromOffset(0, CHIP_HEIGHT)
+		local padding = chip:FindFirstChildOfClass("UIPadding") :: UIPadding
+		padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 9), UDim.new(0, 9)
 	end
 end
 
@@ -69,19 +72,19 @@ function FindBar.setUp(parent: Instance, top: number, changed: () -> ())
 			onChange()
 		end
 	end)
-	chips = Ui.make("ScrollingFrame", bar, {
+	-- In as many rows as they need, so none is out of sight.
+	chips = Ui.make("Frame", bar, {
 		Name = "Filters",
 		Position = UDim2.fromOffset(BOX_WIDTH + 8, 0),
-		Size = UDim2.new(1, -BOX_WIDTH - 8, 1, 4),
+		Size = UDim2.new(1, -BOX_WIDTH - 8, 1, 0),
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollingDirection = Enum.ScrollingDirection.X,
-		ScrollBarThickness = 3,
-		ScrollBarImageColor3 = Ui.CREAM,
-		AutomaticCanvasSize = Enum.AutomaticSize.X,
-		CanvasSize = UDim2.new(),
 	})
-	Ui.list(chips, 6, true)
+	layout = Ui.list(chips, 6, true)
+	layout.Wraps = true
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		bar.Size = UDim2.new(1, 0, 0, FindBar.height())
+		onChange()
+	end)
 end
 
 -- Starts over for a page. A search from another page would hide things for no clear reason.
@@ -89,8 +92,11 @@ function FindBar.reset(newFilters: { string }?)
 	find = Finder.new()
 	box.Text = ""
 	filters = newFilters or {}
-	chips.CanvasPosition = Vector2.zero
 	drawChips()
+end
+
+function FindBar.height(): number
+	return math.max(HEIGHT, layout.AbsoluteContentSize.Y)
 end
 
 function FindBar.show(isShown: boolean)

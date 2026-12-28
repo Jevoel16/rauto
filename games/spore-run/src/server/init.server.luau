@@ -1049,6 +1049,17 @@ if Extras.rides then
 	WheelStand.build()
 end
 
+local function builtText(garden: Garden.Garden, id: string): string
+	if id == "yard" then
+		return `Bigger yard! Room for {Garden.room(garden)} mushrooms.`
+	elseif id == "pots" then
+		return `New pot! You have {#garden.pots} now.`
+	elseif id == "water" then
+		return `Pots take {math.round((1 - Garden.waterShare(garden)) * 100)}% less time now.`
+	end
+	return "Your garden looks better already."
+end
+
 Gardens.setUp({
 	plant = function(player, pot)
 		local session = playing(player)
@@ -1114,21 +1125,24 @@ Gardens.setUp({
 			Body.pose(player, "dance")
 		end
 	end,
-	buy = function(player, id)
+	buy = function(player, id, isQuiet)
 		local session = playing(player)
 		-- Dodging over a pad must not cost coins.
 		if not session or Fights.isOn(player) then
-			return
+			return false
 		end
 		local profile = Profile.buyForGarden(session.profile, id)
 		if profile then
 			session.profile = profile
 			Remotes.Notice:FireClient(player, { kind = "built" })
+			say(player, builtText(profile.garden, id), "good")
 			publish(player, session)
-		else
+			return true
+		elseif not isQuiet then
 			local missing = (Garden.nextPrice(session.profile.garden, id) or 0) - session.profile.coins
 			say(player, `You need {shorten(missing)} more {if missing == 1 then "coin" else "coins"}.`, "bad")
 		end
+		return false
 	end,
 	collect = function(player)
 		local session = playing(player)

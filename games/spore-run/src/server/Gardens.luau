@@ -25,13 +25,16 @@ local GOLD = rgb(246, 196, 72)
 local WICKER = rgb(206, 158, 96)
 local CREAM = rgb(246, 236, 212)
 local LAWN = rgb(184, 226, 128)
+local YARD = rgb(206, 166, 116)
 local CLAY = rgb(196, 112, 78)
 -- Where the soil in a pot ends.
 local POT_TOP = 1.9
 local MOSS = rgb(116, 168, 86)
 local MOST_COINS = 8
--- How long the owner has to stand on a pad to buy, so walking past costs nothing.
-local STAND_SECONDS = 0.7
+-- After a buy, someone who stays gets the next one after this pause.
+local AGAIN_SECONDS = 1.4
+-- How often a pad looks again whether there are enough coins by now.
+local RETRY_SECONDS = 0.5
 local COLLECT_EVERY = 3
 -- As long as games/toxic-or-tasty/audio/caplings-dance.mp3.
 local DANCE_SECONDS = 18
@@ -47,14 +50,16 @@ type View = {
 	plants: { [number]: Model },
 	-- The ones in the yard, by their number.
 	walkers: { [number]: Model },
-	pads: { [string]: { part: BasePart, price: TextLabel } },
+	pads: { [string]: { part: BasePart, name: TextLabel, price: TextLabel } },
 	decor: Folder,
 	shownLevels: { [string]: number }?,
 	coins: { BasePart },
 	basketLabel: TextLabel,
 	spawn: SpawnLocation,
 	standing: string?,
-	standingSince: number,
+	-- When the pad under the owner buys, and whether it already said that coins are missing.
+	buysAt: number,
+	hasRefused: boolean,
 	collectsAt: number,
 	-- Who already watered each sprout. Everyone may do it once.
 	watered: { [number]: { [number]: boolean } },
@@ -66,7 +71,8 @@ type View = {
 type Handlers = {
 	plant: (Player, number) -> (),
 	takeOut: (Player, number) -> (),
-	buy: (Player, string) -> (),
+	-- Returns whether it was bought. A quiet try says nothing when there are too few coins.
+	buy: (Player, string, isQuiet: boolean) -> boolean,
 	collect: (Player) -> (),
 	-- Returns false when nothing was watered.
 	water: (helper: Player, owner: Player, pot: number) -> boolean,
@@ -77,6 +83,7 @@ type Handlers = {
 local Gardens = {}
 
 local views: { View } = {}
+local waterings = 0
 local handlers: Handlers
 
 local function part(parent: Instance, name: string, size: Vector3, at: CFrame, color: Color3): Part
@@ -185,6 +192,9 @@ local function water(view: View, player: Player, index: number)
 		handlers.watered(player)
 	elseif handlers.water(player, view.owner :: Player, index) then
 		helpers[player.UserId] = true
+		-- Every screen shows the drops on this pot.
+		waterings += 1
+		view.base:SetAttribute("Watered", `{index} {waterings}`)
 	end
 end
 
@@ -249,10 +259,14 @@ local function showPot(view: View, index: number, pot: Garden.Pot)
 	view.plants[index] = plant
 end
 
+local function yardLevel(view: View): number
+	return if view.shownLevels then view.shownLevels.yard else 0
+end
+
 -- One that walks in the yard. Every screen moves it by itself: see Plot.stroll.
 local function addWalker(view: View, walker: Garden.Walker)
 	local isGood = not walker.poisonous
-	local x, z = Plot.stroll(walker.id, Workspace:GetServerTimeNow())
+	local x, z = Plot.stroll(walker.id, Workspace:GetServerTimeNow(), yardLevel(view))
 	local place = view.base.CFrame * CFrame.new(x, 0.1, z)
 	local model = Capling.build(walker.kind, MushroomModel.PORTRAIT_LOOKS, if isGood then "happy" else "grumpy", place)
 	model:SetAttribute("Walker", walker.id)
@@ -285,7 +299,7 @@ local function addWalker(view: View, walker: Garden.Walker)
 	view.walkers[walker.id] = model
 end
 
-local function showYard(view: View, yard: { Garden.Walker })
+local function showWalkers(view: View, yard: { Garden.Walker })
 	local here = {}
 	for _, walker in yard do
 		here[walker.id] = true
@@ -377,9 +391,30 @@ local DECOR: { (Instance, CFrame) -> () } = {
 	end,
 }
 
+-- Soft soil with a low rail around it. It gets bigger with every upgrade.
+local function showYard(view: View, level: number)
+	local halfX, halfZ = Plot.yardHalf(level)
+	halfX, halfZ = halfX + Plot.YARD_EDGE, halfZ + Plot.YARD_EDGE
+	local middle = view.base.CFrame * CFrame.new(Plot.YARD.x, 0, Plot.YARD.z)
+	part(view.decor, "Yard", Vector3.new(halfX * 2, 0.1, halfZ * 2), middle * CFrame.new(0, 0.12, 0), YARD)
+	for _, side in { -1, 1 } do
+		local long = middle * CFrame.new(0, 0.55, side * halfZ)
+		part(view.decor, "YardRail", Vector3.new(halfX * 2, 0.22, 0.22), long, CREAM)
+		local short = middle * CFrame.new(side * halfX, 0.55, 0)
+		part(view.decor, "YardRail", Vector3.new(0.22, 0.22, halfZ * 2), short, CREAM)
+		for _, end_ in { -1, 1 } do
+			local corner = middle * CFrame.new(side * halfX, 0.5, end_ * halfZ)
+			part(view.decor, "YardPost", Vector3.new(0.5, 1, 0.5), corner, CREAM)
+		end
+	end
+	-- Every screen reads how far they walk from this.
+	view.base:SetAttribute("YardLevel", level)
+end
+
 local function showLevels(view: View, garden: Garden.Garden)
 	view.shownLevels = garden.levels
 	view.decor:ClearAllChildren()
+	showYard(view, garden.levels.yard)
 	for level = 1, garden.levels.decor do
 		DECOR[level](view.decor, view.base.CFrame)
 	end
@@ -392,6 +427,9 @@ local function showLevels(view: View, garden: Garden.Garden)
 		local price = Garden.nextPrice(garden, id)
 		pad.part.Parent = if price then view.things else nil
 		pad.part:SetAttribute("Price", price)
+		if price and id == "yard" then
+			pad.name.Text = `Yard for {Garden.room(garden) + Garden.ROOM_STEP}`
+		end
 		pad.price.Text = if price then `{shorten(price)} coins` else ""
 	end
 end
@@ -524,10 +562,10 @@ local function build(base: BasePart): View
 		pad:SetAttribute("Pad", id)
 		CollectionService:AddTag(pad, "GardenPad")
 		local board = billboard(pad, 4.6, 1.8, 2, 45)
-		text(board, UDim2.fromScale(1, 0.5), UDim2.new(), Garden.UPGRADES[id].name)
+		local name = text(board, UDim2.fromScale(1, 0.5), UDim2.new(), Garden.UPGRADES[id].name)
 		local price = text(board, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), "")
 		price.TextColor3 = GOLD
-		pads[id] = { part = pad, price = price }
+		pads[id] = { part = pad, name = name, price = price }
 	end
 
 	local spawn = Instance.new("SpawnLocation")
@@ -557,7 +595,8 @@ local function build(base: BasePart): View
 		basketLabel = basketLabel,
 		spawn = spawn,
 		standing = nil,
-		standingSince = 0,
+		buysAt = 0,
+		hasRefused = false,
 		collectsAt = 0,
 		watered = {},
 		musicBox = nil,
@@ -621,7 +660,7 @@ function Gardens.walkerPosition(player: Player, id: number): Vector3?
 	if not view or not view.walkers[id] then
 		return nil
 	end
-	local x, z = Plot.stroll(id, Workspace:GetServerTimeNow())
+	local x, z = Plot.stroll(id, Workspace:GetServerTimeNow(), yardLevel(view))
 	return at(view, { x = x, z = z }, 0).Position
 end
 
@@ -654,7 +693,7 @@ function Gardens.show(player: Player, garden: Garden.Garden, has: { musicBox: bo
 			showPot(view, index, pot)
 		end
 	end
-	showYard(view, garden.yard)
+	showWalkers(view, garden.yard)
 	local waiting = math.floor(garden.waiting)
 	view.basketLabel.Text = if waiting > 0 then `{shorten(waiting)} {if waiting == 1 then "coin" else "coins"}` else ""
 	-- The pile is full after ten minutes, long before the basket is.
@@ -676,17 +715,17 @@ function Gardens.step()
 		local place = view.base.CFrame:PointToObjectSpace(character:GetPivot().Position)
 		local standing: string? = nil
 		if math.abs(place.Y) < 8 then
-			if Plot.isOn(place.X, place.Z, Plot.BASKET, Plot.PAD_WIDTH + 0.6) then
+			if Plot.isOn(place.X, place.Z, Plot.BASKET, Plot.PAD_REACH) then
 				standing = "basket"
 			end
-			for id, spot in Plot.PADS do
-				if view.pads[id].part.Parent and Plot.isOn(place.X, place.Z, spot, Plot.PAD_WIDTH) then
-					standing = id
-				end
-			end
+			standing = standing
+				or Plot.padAt(place.X, place.Z, function(id)
+					return view.pads[id].part.Parent ~= nil
+				end)
 		end
 		if standing ~= view.standing then
-			view.standing, view.standingSince, view.collectsAt = standing, now, now
+			view.standing, view.collectsAt = standing, now
+			view.buysAt, view.hasRefused = now + Plot.STAND_SECONDS, false
 		end
 		local owner = view.owner :: Player
 		if standing == "basket" then
@@ -694,10 +733,10 @@ function Gardens.step()
 				view.collectsAt = now + COLLECT_EVERY
 				handlers.collect(owner)
 			end
-		elseif standing and now - view.standingSince >= STAND_SECONDS then
-			-- One for each time they step on it.
-			view.standingSince = math.huge
-			handlers.buy(owner, standing)
+		elseif standing and now >= view.buysAt then
+			local isBought = handlers.buy(owner, standing, view.hasRefused)
+			view.hasRefused = not isBought
+			view.buysAt = now + (if isBought then AGAIN_SECONDS else RETRY_SECONDS)
 		end
 	end
 end

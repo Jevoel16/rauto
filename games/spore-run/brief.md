@@ -52,7 +52,8 @@ Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderb
 | Secret    | 3,000          | 1 hour          | 200,000       |
 
 - Coins wait at the garden's gate until the owner steps on them, up to 8 hours of income.
-- 3 pots and room for 6 at the start, up to 9 pots and room for 24.
+- 3 pots and room for 6 at the start, up to 9 pots and room for 24. The fenced yard gets bigger with every upgrade.
+- Standing on a pad for 0.6 seconds buys it. Someone who stays gets the next step 1.4 seconds later.
 
 ## The screen
 
@@ -100,6 +101,7 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 
 ## Before publishing
 
+- Place ID: 83135250384503. Published privately on 2026-12-28.
 - Turn on **Allow Mesh / Image APIs** in Experience Settings > Security, or players see blocks instead of models.
 - Turn on **Enable Studio Access to API Services** to test saving.
 - Upload what is in `store/`: the steps, texts and images are in [store/store.md](store/store.md).
