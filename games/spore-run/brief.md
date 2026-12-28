@@ -1,0 +1,105 @@
+# Spore Run
+
+Working title. It started as a copy of Toxic or Tasty and keeps its mushrooms, quiz, rides and saving.
+
+- **Pitch:** Run down one long path, grab a mushroom from under its keeper's nose and carry it home. Plant it in a pot and see who walks out.
+- **Players do this over and over:** pick, outrun the keeper, plant, wait, collect coins, buy faster boots, go one section farther.
+- **Reason to come back:** the garden earns for 8 hours while the player is away, and pots keep growing.
+- **First five minutes:** pick the first mushroom (no keeper, never toxic), plant it, watch it leave its pot after 10 seconds, collect 25 coins, buy a new pot.
+- **For sale:** speed potion (+6 speed for 5 minutes), ride wheel spins, Big Basket pass. All IDs are 0 until I make the products.
+- **Leave out for now:** stealing from other players, a training machine for speed, trails, rebirths, server-wide bosses.
+
+## The path
+
+Home is at one end: 8 gardens, the shop, the merchant, the wheel and the leaderboards. The path is one straight line of 8 sections, each 150 studs long.
+
+| Section       | Debuff        | What it does                                  | Speed |
+| ------------- | ------------- | --------------------------------------------- | ----- |
+| Dewy Meadow   | Sticky        | 8% slower                                     | 18    |
+| Gluebell Bog  | Stuck in mud  | 22% slower                                    | 22    |
+| Haze Hollow   | Hazy          | Fog hides everything past 60 studs, 10% slower | 26    |
+| Shiver Dell   | Chilled       | Slower every second, up to 35%                | 31    |
+| Gusty Gap     | Windy         | Gusts push away from home, 10% slower         | 37    |
+| Topsy Glade   | Dizzy         | Left and right swap now and then, 10% slower  | 44    |
+| Cinder Field  | Scorched      | No jumping, 25% slower                        | 52    |
+| Moon Deep     | Moonsick      | Almost dark, 25% slower                       | 60    |
+
+- The speed is on the sign over each section. It is just enough to outrun the keeper there. A new player has 18, the best boots give 63.
+- Farther sections grow rarer mushrooms, but any section can have a lucky one.
+- A Leaf Charm, a brewed potion and the best rides make every debuff weaker. Together they multiply, so no debuff ever disappears completely.
+- Numbers are in `src/shared/Path.luau`. The signs read them from there.
+
+## Keepers
+
+- Each section has one, asleep at the far end. Picking a mushroom wakes it after 1.2 seconds, and it chases to the edge of its section.
+- Caught: everything picked on this trip lies on the path for 25 seconds, for anyone.
+- A mushroom is only safe after the yellow line at home. Dying or leaving the game before that loses it, and "Go home" doesn't work while carrying one.
+
+## Pots and the yard
+
+- A planted mushroom needs its time in a pot. Then it walks out into the yard and the pot is empty again. When the yard is full, it waits in its pot.
+- **Tasty:** earns coins every second. **Toxic:** a Stinker that earns nothing. Take it out and brew it.
+- The four signs (cap, spots, gills, smell) still tell careful players before planting. Two or more warnings mean toxic. They change every 15 minutes.
+
+| Rarity    | Coins a second | Time in the pot | Merchant pays |
+| --------- | -------------- | --------------- | ------------- |
+| Common    | 1              | 30 sec          | 20            |
+| Uncommon  | 3              | 1 min           | 75            |
+| Rare      | 10             | 2.5 min         | 300           |
+| Epic      | 40             | 6 min           | 1,500         |
+| Legendary | 180            | 15 min          | 8,000         |
+| Mythic    | 900            | 40 min          | 45,000        |
+| Secret    | 3,000          | 1 hour          | 200,000       |
+
+- Coins wait at the garden's gate until the owner steps on them, up to 8 hours of income.
+- 3 pots and room for 6 at the start, up to 9 pots and room for 24.
+
+## The screen
+
+| Place         | What is there                                     |
+| ------------- | ------------------------------------------------- |
+| Left          | Shop, Index, Go home                              |
+| Bottom left   | Speed, coins, coins a second (top left on a phone) |
+| Right         | Pots with their timers, Awards, Wheel             |
+| Bottom right  | Spore Rain, quiz and running potions (top on a phone) |
+| Bottom middle | Basket, Potions, Rides (keys 1 to 3)              |
+| Top           | Section and its debuff, RUN!                      |
+
+The places follow Steal an Egg. The colours, icons, names and art are ours.
+
+## Events
+
+- **Spore Rain:** every 8 minutes for a minute, mushrooms grow as if two sections farther. The same moment on every server.
+- **Secret mushroom:** hides somewhere past Haze Hollow, always tasty.
+
+## The four extras
+
+Each has a switch in `src/shared/Extras.luau`. Set one to `false` and build again: its buttons, its place in the world and its achievements are gone.
+
+| Switch    | What it is                                                              |
+| --------- | ----------------------------------------------------------------------- |
+| `quiz`    | Daily quiz at 12:00 UTC. Its prize is a wheel spin, so keep `rides` with it |
+| `rides`   | Rides from the wheel, 6% to 25% faster than walking. Keepers still reach them |
+| `portals` | Hidden doors to solo worlds, on holidays                                |
+| `fights`  | Taking a grown mushroom out is a fight. Without it, it just comes along |
+
+The quiz photos and the music are the ones in `games/toxic-or-tasty`.
+
+## Trying things in Studio
+
+Run these in the client's command bar while playing, after `local A = game.ReplicatedStorage.Remotes.Act`:
+
+| Command                                 | What it does               |
+| --------------------------------------- | -------------------------- |
+| `A:FireServer("testCoins")`             | 10 million coins           |
+| `A:FireServer("testPurchase", "rideRoll")` | A free spin             |
+| `A:FireServer("testPortal", "log")`     | A portal, on any day       |
+| `A:FireServer("testQuiz")`              | The quiz, in 15 seconds    |
+| `A:FireServer("testFight")`             | Strong fight stats         |
+| `A:FireServer("testSecret")`            | The secret mushroom        |
+
+## Before publishing
+
+- Turn on **Allow Mesh / Image APIs** in Experience Settings > Security, or players see blocks instead of models.
+- Turn on **Enable Studio Access to API Services** to test saving.
+- Choose the real name. The keepers, sections and mushrooms are original, so only the title is open.

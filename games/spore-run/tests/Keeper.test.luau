@@ -1,0 +1,17 @@
+local Keeper = require("../src/shared/Keeper")
+
+assert(Keeper.next("sleeping", "robbed") == "waking", "a pick wakes it")
+assert(Keeper.next("waking", "woke") == "chasing", "then it runs")
+assert(Keeper.next("waking", "lost") == "returning", "unless everyone already left")
+assert(Keeper.next("chasing", "lost") == "returning", "it gives up at the edge")
+assert(Keeper.next("returning", "robbed") == "chasing", "it is still awake on the way back")
+assert(Keeper.next("returning", "arrived") == "sleeping", "and lies down again")
+assert(Keeper.next("sleeping", "woke") == nil, "it never wakes up by itself")
+assert(Keeper.next("sleeping", "lost") == nil and Keeper.next("chasing", "robbed") == nil, "nothing else happens")
+
+local x, z, arrived = Keeper.step(0, 0, 0, -10, 4)
+assert(x == 0 and z == -4 and not arrived, "walks straight toward its goal")
+x, z, arrived = Keeper.step(0, -8, 0, -10, 4)
+assert(z == -10 and arrived, "and doesn't walk past it")
+x, z, arrived = Keeper.step(3, 3, 3, 3, 0)
+assert(x == 3 and z == 3 and arrived, "standing still is fine")

@@ -133,3 +133,60 @@ Owner: `games/toxic-or-tasty/src/shared/Quiz.luau`. Each server runs one, in `sr
 | `results`   | `cleared`    | `idle`      |
 
 Any other pair is rejected. Answers only count in `asking`, one for each player and question. The right answer is sent to players only in `revealing`.
+
+## Spore Run: the same as Toxic or Tasty
+
+Player session, riding, portal, fight and daily quiz have the same tables, in `games/spore-run/src/shared/`. There is no health machine.
+
+## Spore Run: keeper
+
+Owner: `games/spore-run/src/shared/Keeper.luau`. One for each section, moved by `src/server/Keepers.luau`.
+
+| State       | Event     | Next state  |
+| ----------- | --------- | ----------- |
+| `sleeping`  | `robbed`  | `waking`    |
+| `waking`    | `woke`    | `chasing`   |
+| `waking`    | `lost`    | `returning` |
+| `chasing`   | `lost`    | `returning` |
+| `returning` | `robbed`  | `chasing`   |
+| `returning` | `arrived` | `sleeping`  |
+
+`lost` means that nobody who picked something is left in the section, also because it caught them. Any other pair is ignored.
+
+## Spore Run: mushroom
+
+Owner: `games/spore-run/src/shared/Mushroom.luau`
+
+| State     | Event      | Next state |
+| --------- | ---------- | ---------- |
+| `growing` | `picked`   | `held`     |
+| `growing` | `withered` | `gone`     |
+| `held`    | `used`     | `gone`     |
+| `held`    | `dropped`  | `gone`     |
+| `held`    | `lost`     | `growing`  |
+
+`lost` is what a keeper does: the mushroom lies on the path again. `held` ones are saved only after they were brought home.
+
+## Spore Run: pot
+
+Owner: `games/spore-run/src/shared/Garden.luau`. Saved with the player.
+
+| State       | Event       | Next state  |
+| ----------- | ----------- | ----------- |
+| `empty`     | `planted`   | `sprouting` |
+| `sprouting` | `woke`      | `ready`     |
+| `ready`     | `walkedOut` | `empty`     |
+
+With room in the yard, `woke` and `walkedOut` happen in the same moment.
+
+## Spore Run: tutorial
+
+Owner: `games/spore-run/src/shared/Tutorial.luau`. Saved with the player. `skipped` goes to `done` from every other state.
+
+| State     | Event       | Next state |
+| --------- | ----------- | ---------- |
+| `find`    | `picked`    | `plant`    |
+| `plant`   | `planted`   | `wake`     |
+| `wake`    | `woke`      | `collect`  |
+| `collect` | `collected` | `grow`     |
+| `grow`    | `bought`    | `done`     |
