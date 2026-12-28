@@ -125,6 +125,11 @@ Events.add("ward", 1, Ui.TOXIC)
 Events.add("speed", 2, Ui.TOXIC)
 Events.add("rain", 4, Ui.AMBER)
 Events.add("portal", 5, Ui.AMBER)
+-- Filled in once pages can open. Only testers ever see this one.
+local openTester: () -> ()
+Events.add("tester", 0, Ui.TOXIC, function()
+	openTester()
+end)
 Events.add("quiz", 6, Ui.AMBER, function()
 	QuizPanel.toggle()
 end)
@@ -193,6 +198,10 @@ local function openPage(page: Panel.Page)
 		Panel.toggle(page)
 		arrange()
 	end
+end
+
+function openTester()
+	openPage("tester")
 end
 
 local function chooseItem(id: string)
@@ -317,6 +326,7 @@ local function drawEvents()
 	if not state then
 		return
 	end
+	Events.set("tester", if state.isTester then "Tester" else nil, "Open")
 	local ward, speed = state.boosts.ward, state.boosts.speed
 	Events.set(
 		"ward",

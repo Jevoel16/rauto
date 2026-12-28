@@ -167,6 +167,22 @@ local thanked, thanks = Profile.thank(new, kindOf(1))
 assert(thanks > 0 and thanked.coins == thanks and thanked.tallies.helped == 1, "thanks a helper")
 assert(not pcall(Profile.tally, new, "typo"), "rejects an unknown tally")
 
+-- Testers.
+local rich = assert(Profile.giveTester(new, "coins", "t1"), "a tester gets coins")
+assert(rich.coins == Profile.TESTER_COINS and rich.isTester and not new.isTester, "and is marked for it")
+assert((Profile.giveTester(new, "rolls", "t2") :: any).rolls.free == Profile.TESTER_ROLLS, "and spins")
+local supplied: any = new
+for index = 1, Profile.MAX_POTIONS do
+	supplied = assert(Profile.giveTester(supplied, "potion", `t{index}`), "and potions")
+end
+assert(supplied.potions[1].fromMarket and #supplied.receipts == 0, "which aren't purchases")
+assert(Profile.giveTester(supplied, "potion", "more") == nil, "until there is no room")
+assert(Profile.giveTester(new, "typo", "t3") == nil, "nothing else is free")
+assert(Profile.read(rich).isTester and not Profile.read(new).isTester, "the mark is saved")
+local before: any = table.clone(new)
+before.isTester = nil
+assert(Profile.read(before).isTester == false, "older saves have no mark")
+
 -- Saves.
 assert(Profile.read(nil).tutorial == "find", "a new player starts at the beginning")
 local again = Profile.read(brewer)

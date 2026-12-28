@@ -59,6 +59,8 @@ export type Profile = {
 	savedAt: number,
 	-- Only as new as the last save. While playing, the basket is in the server's session.
 	basket: { Mushroom.Saved },
+	-- Took something free as a tester. Never on a leaderboard again, also after the list of testers is empty.
+	isTester: boolean,
 }
 
 local Profile = {}
@@ -91,6 +93,9 @@ Profile.MARKET_SPEED = 6
 -- What a paid roll becomes for a player whose country bans paid random items.
 Profile.COINS_FOR_ROLL = 5_000
 Profile.MOST_RECEIPTS = 100
+-- What a tester gets with each press.
+Profile.TESTER_COINS = 1_000_000
+Profile.TESTER_ROLLS = 5
 
 function Profile.new(): Profile
 	return {
@@ -110,6 +115,7 @@ function Profile.new(): Profile
 		farthest = 0,
 		savedAt = 0,
 		basket = {},
+		isTester = false,
 	}
 end
 
@@ -358,6 +364,19 @@ function Profile.trade(seller: Profile, buyer: Profile, id: string, price: numbe
 		with(right, { coins = right.coins - price })
 end
 
+local function withMarketPotion(profile: Profile, id: string, stat: string): Profile
+	local potions = table.clone(profile.potions)
+	table.insert(potions, {
+		id = id,
+		stat = stat,
+		strength = Profile.MARKET_SPEED,
+		brewer = 0,
+		price = 0,
+		fromMarket = true,
+	})
+	return with(profile, { potions = potions })
+end
+
 -- Grants a Robux purchase once. A repeated receipt returns the same profile.
 function Profile.grant(profile: Profile, product: string, receipt: string, mayRoll: boolean): Profile
 	if table.find(profile.receipts, receipt) then
@@ -377,16 +396,21 @@ function Profile.grant(profile: Profile, product: string, receipt: string, mayRo
 		return with(profile, { rolls = rolls, receipts = receipts })
 	end
 	-- Paid for, so it is added even when there is no room left.
-	local potions = table.clone(profile.potions)
-	table.insert(potions, {
-		id = receipt,
-		stat = stat,
-		strength = Profile.MARKET_SPEED,
-		brewer = 0,
-		price = 0,
-		fromMarket = true,
-	})
-	return with(profile, { potions = potions, receipts = receipts })
+	return with(withMarketPotion(profile, receipt, stat), { receipts = receipts })
+end
+
+-- Something free for a tester. Returns nil when there is no room, or no such thing.
+-- It isn't a purchase, so it stays out of the receipts.
+function Profile.giveTester(profile: Profile, what: string, id: string): Profile?
+	local after = with(profile, { isTester = true })
+	if what == "coins" then
+		return with(after, { coins = math.min(profile.coins + Profile.TESTER_COINS, Profile.MAX_COINS) })
+	elseif what == "rolls" then
+		return with(after, { rolls = { free = profile.rolls.free + Profile.TESTER_ROLLS, paid = profile.rolls.paid } })
+	elseif what == "potion" and Profile.canBrew(profile) then
+		return withMarketPotion(after, id, Products.speedPotion.stat :: string)
+	end
+	return nil
 end
 
 -- One quiz prize a day, so changing servers can't pay twice. Returns nil when today's was already given.
@@ -545,6 +569,7 @@ function Profile.read(raw: any): Profile
 			table.insert(profile.basket, Mushroom.save(mushroom))
 		end
 	end
+	profile.isTester = raw.isTester == true
 	for _, receipt in raw.receipts do
 		assert(type(receipt) == "string", "save has a bad receipt")
 		table.insert(profile.receipts, receipt)

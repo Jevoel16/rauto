@@ -44,6 +44,7 @@ local Quizzes = require(script.Quizzes)
 local Receipts = require(script.Receipts)
 local Saves = require(script.Saves)
 local Scenery = require(script.Scenery)
+local Testers = require(script.Testers)
 local Travel = require(script.Travel)
 local WheelStand = require(script.WheelStand)
 
@@ -260,6 +261,7 @@ local function publish(player: Player, session: PlayerSession)
 		hasGarden = session.hasGarden,
 		hasFreePot = session.hasGarden and Garden.freePot(profile.garden) ~= nil,
 		mayBuyRolls = session.rollPolicy == "allowed",
+		isTester = Testers.has(player.UserId),
 		notebook = if session.sentNotebook ~= profile.notebook then profile.notebook else nil,
 	})
 	session.sentNotebook = profile.notebook
@@ -618,6 +620,33 @@ function actions.roll(player, session): boolean?
 	end)
 	-- The prize shows when the chest opens, not before.
 	return true
+end
+
+-- Free things to try out, also in the real game. Only for the accounts in Testers.
+function actions.tester(player, session, what)
+	if not Testers.has(player.UserId) or type(what) ~= "string" then
+		return
+	end
+	if what == "basket" then
+		-- Lasts until they leave. Nobody loses a pass they paid for by this.
+		session.hasBigBasket = not session.hasBigBasket
+		say(player, if session.hasBigBasket then "Big Basket is on." else "Big Basket is off.", "good")
+	elseif what == "portal" then
+		if Extras.portals and not Portals.isFull() then
+			say(player, "A portal is opening. Listen for the section.", "good")
+			task.spawn(Portals.open)
+		else
+			say(player, "There are already as many portals as can be open.", "plain")
+		end
+	else
+		local profile = Profile.giveTester(session.profile, what, HttpService:GenerateGUID(false))
+		if profile then
+			session.profile = profile
+			say(player, "Here you go!", "good", "coins")
+		else
+			say(player, "There is no room for more potions.", "plain")
+		end
+	end
 end
 
 -- Lets me try purchases in Studio before the products exist.

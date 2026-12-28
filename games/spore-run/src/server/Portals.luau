@@ -180,6 +180,15 @@ function Portals.place(player: Player)
 	end
 end
 
+function Portals.isFull(): boolean
+	for slot = 1, Portal.MOST do
+		if not usedSlots[slot] then
+			return false
+		end
+	end
+	return true
+end
+
 -- Builds a world and hides the door to it. Does nothing while there are enough.
 function Portals.open(wanted: PortalModel.Disguise?, seconds: number?)
 	local slot = 1

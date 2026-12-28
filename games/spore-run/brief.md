@@ -119,6 +119,13 @@ Run these in the client's command bar while playing, after `local A = game.Repli
 | `A:FireServer("testSecret")`            | The secret mushroom        |
 | `A:FireServer("testYard")`              | One of each rarity, in the free pots |
 
+## Tester mode
+
+- The accounts in `src/server/Testers.luau` get a Tester panel in the real game: coins, spins, a Speed Potion, the Big Basket and a portal, all free.
+- The server checks the list for every press, and never sends it to a player's device.
+- Testers are left off the leaderboards. A save that took something is marked, so it stays off after the list is empty.
+- **Empty the list before opening the game to everyone.**
+
 ## Before publishing
 
 - Place ID: 83135250384503. Published privately on 2026-12-28.

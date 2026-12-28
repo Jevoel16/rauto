@@ -8,7 +8,11 @@ local Garden = require(ReplicatedStorage.Shared.Garden)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 local shorten = require(ReplicatedStorage.Shared.shorten)
 
+local Testers = require(script.Parent.Testers)
+
 local ROWS = 8
+-- Read a few more, because testers are left out.
+local SPARE = 12
 
 type Row = { userId: number, score: number }
 
@@ -72,7 +76,7 @@ local function saved(store: string): { Row }
 		return rows
 	end
 	local ok, problem = pcall(function()
-		local pages = DataStoreService:GetOrderedDataStore(store):GetSortedAsync(false, ROWS)
+		local pages = DataStoreService:GetOrderedDataStore(store):GetSortedAsync(false, ROWS + SPARE)
 		for _, entry in pages:GetCurrentPage() do
 			table.insert(rows, { userId = tonumber(entry.key) :: number, score = entry.value })
 		end
@@ -83,8 +87,28 @@ local function saved(store: string): { Row }
 	return rows
 end
 
+-- Free coins would beat everyone who played for theirs.
+local function isLeftOut(userId: number, profile: Profile.Profile?): boolean
+	return Testers.has(userId) or (profile ~= nil and profile.isTester)
+end
+
 function Boards.write(userId: number, profile: Profile.Profile)
 	if not canSave then
+		return
+	end
+	if isLeftOut(userId, profile) then
+		-- Also what they reached before they were a tester.
+		for _, board in BOARDS do
+			local key = `{board.store} {userId}`
+			if
+				sent[key] ~= 0
+				and pcall(function()
+					DataStoreService:GetOrderedDataStore(board.store):RemoveAsync(tostring(userId))
+				end)
+			then
+				sent[key] = 0
+			end
+		end
 		return
 	end
 	for _, board in BOARDS do
@@ -145,10 +169,14 @@ function Boards.refresh(here: { [number]: Profile.Profile })
 	for _, board in BOARDS do
 		local scores: { [number]: number } = {}
 		for _, row in saved(board.store) do
-			scores[row.userId] = row.score
+			if not isLeftOut(row.userId, here[row.userId]) then
+				scores[row.userId] = row.score
+			end
 		end
 		for userId, profile in here do
-			scores[userId] = board.score(profile)
+			if not isLeftOut(userId, profile) then
+				scores[userId] = board.score(profile)
+			end
 		end
 		local rows: { Row } = {}
 		for userId, score in scores do

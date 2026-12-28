@@ -50,7 +50,7 @@ local EFFECTS: { [string]: string } = {
 }
 local USES = { { "Plant", "plant" }, { "Sell", "sell" }, { "Brew", "brew" }, { "Drop", "drop" } }
 -- Where a player spends or earns, so the coins show at the top.
-local COIN_PAGES = { basket = true, shop = true, stall = true, potions = true }
+local COIN_PAGES = { basket = true, shop = true, stall = true, potions = true, tester = true }
 local ABOUT = {
 	boots = "Outrun the keepers of farther sections.",
 	charm = "Mud, cold, wind and the rest bother you less.",
@@ -70,6 +70,7 @@ local TITLES = {
 	wheel = "Ride Wheel",
 	awards = "Achievements",
 	stats = "Your stats",
+	tester = "Tester",
 }
 local TOP = 52
 -- The band behind the title of each page.
@@ -114,6 +115,7 @@ export type Page =
 	| "wheel"
 	| "awards"
 	| "stats"
+	| "tester"
 export type Result = { looks: Signs.Looks, poisonous: boolean }
 
 local Panel = {}
@@ -670,6 +672,43 @@ local function countSpins(state: any): number
 	return state.rolls.free + (if state.mayBuyRolls then state.rolls.paid else 0)
 end
 
+-- Only testers get here, and the server checks it again for every press.
+local function drawTester(state: any)
+	Ui.text(content, "Free things to try out. Your account stays off the leaderboards.", { TextColor3 = Ui.MUTED })
+	local market = 0
+	for _, potion in state.potions do
+		market += if potion.fromMarket then 1 else 0
+	end
+	local choices = {
+		{ id = "coins", button = `+{shorten(Profile.TESTER_COINS)} coins`, text = `You have {shorten(state.coins)}` },
+		{
+			id = "rolls",
+			button = `+{Profile.TESTER_ROLLS} spins`,
+			text = `{countSpins(state)} spins for the ride wheel`,
+		},
+		{ id = "potion", button = "+1 Speed Potion", text = `{market} in your potions` },
+		{
+			id = "basket",
+			button = if state.hasBigBasket then "Turn off" else "Turn on",
+			text = `Big Basket is {if state.hasBigBasket then "on" else "off"}, until you leave`,
+		},
+	}
+	if Extras.portals then
+		table.insert(
+			choices,
+			{ id = "portal", button = "Open a portal", text = "It hides in a section, for anyone to find" }
+		)
+	end
+	for order, choice in choices do
+		local card = row(order)
+		Ui.text(card, choice.text, { LayoutOrder = 1 })
+		Ui.button(card, choice.button, Ui.AMBER, function()
+			Act:FireServer("tester", choice.id)
+		end).LayoutOrder =
+			2
+	end
+end
+
 local function addRide(card: Frame, ride: Rides.Ride, isRiding: boolean)
 	local holder, column = pictureLine(card, 122, 100)
 	Pictures.ride(holder, ride, true, 100)
@@ -1006,6 +1045,8 @@ local function contents(state: any, friend: Player?): any
 		}
 	elseif page == "stats" then
 		return { state.speed, state.pace, state.fight }
+	elseif page == "tester" then
+		return { state.coins, state.rolls, state.potions, state.hasBigBasket }
 	elseif page == "stall" then
 		return { stall, state.coins }
 	elseif page == "notebook" then
@@ -1070,6 +1111,8 @@ function Panel.draw(state: any, results: { Result })
 		drawPotions(state, friend)
 	elseif page == "stats" then
 		drawStats(state)
+	elseif page == "tester" then
+		drawTester(state)
 	elseif page == "stall" then
 		drawStall(state)
 	elseif page == "notebook" then
